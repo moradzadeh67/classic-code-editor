@@ -18,22 +18,62 @@ import 'hover_tooltip.dart';
 
 /// Font size of the code editor's text.
 ///
-/// Shared with the gutter so its rows line up exactly with the code. The gutter
-/// used to hardcode a row height of `19.0` while the editor renders
-/// `13 * 1.45 = 18.85` per line, which drifts about 0.15px per line (roughly
-/// 45px over a 300-line file) and makes the breakpoint bullets and the
-/// paused-line marker land on the wrong row.
+/// Shared with the gutter so its rows line up exactly with the code.
 const double editorFontSize = 13.0;
 
-/// Line-height multiplier applied to [editorFontSize].
-const double editorLineHeightFactor = 1.45;
+/// Height of one rendered line of code, in logical pixels.
+///
+/// Flutter rounds a paragraph's line height to the nearest **whole** logical
+/// pixel, so a nominal `13 * 1.45 = 18.85` actually paints as `19`. Using the
+/// nominal value made every gutter row 0.15px shorter than the code line beside
+/// it, and the error accumulated (~1.4px by line 10, ~4.5px by line 30) until
+/// the numbers visibly detached from their lines.
+const double editorLineHeight = 19.0;
 
-/// Height of a single line of code, in logical pixels.
-const double editorLineHeight = editorFontSize * editorLineHeightFactor;
+/// Line-height multiplier passed to `TextStyle.height` / `StrutStyle.height`.
+///
+/// Derived from [editorLineHeight] so the multiplier and the gutter's row
+/// height can never disagree.
+const double editorLineHeightFactor = editorLineHeight / editorFontSize;
+
+/// Letter spacing that the editor text really renders with.
+///
+/// [CodeField] merges its `textStyle` onto the ambient Material `bodyLarge`
+/// style, which contributes `letterSpacing: 0.5`. That extra half pixel per
+/// character is *not* part of a default `TextStyle`, so measuring wrap width
+/// with a bare `TextStyle(fontFamily: 'Menlo', fontSize: 13)` under-reported
+/// each character as 7.827px instead of the 8.327px the editor really paints.
+/// The gutter then believed ~92 characters fit on a line while the editor
+/// wrapped at ~87, so every long line gained an invisible extra row and pushed
+/// the numbering below it out of step. Pinned explicitly so the value cannot
+/// drift again and so the gutter can measure with it.
+const double editorLetterSpacing = 0.5;
+
+/// The one text style the code is measured *and* rendered with.
+///
+/// Both the gutter's wrap measurement and the editor field must use this, so
+/// the two can never disagree about how wide a character is.
+const TextStyle editorTextStyle = TextStyle(
+  fontFamily: 'Menlo',
+  fontSize: editorFontSize,
+  height: editorLineHeightFactor,
+  letterSpacing: editorLetterSpacing,
+);
+
+/// The strut that pins every line to exactly [editorLineHeight].
+const StrutStyle editorStrutStyle = StrutStyle(
+  fontFamily: 'Menlo',
+  fontSize: editorFontSize,
+  height: editorLineHeightFactor,
+  forceStrutHeight: true,
+);
 
 /// Gutter width and the gap between the gutter and the editor surface.
 const double gutterWidth = 52.0;
 const double gutterGap = 4.0;
+
+/// Font size of the gutter's line numbers.
+const double lineNumberFontSize = 11.0;
 
 /// Memoised wrap measurement for the gutter (see `_gutterRows`).
 class _GutterRowsCache {
@@ -87,6 +127,11 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
 
   /// Memoised result of the last gutter wrap measurement.
   _GutterRowsCache? _gutterRowsCache;
+
+  /// Measured advance of one monospace character, and the scale it was
+  /// measured at. See `_charAdvance`.
+  double? _charAdvanceCache;
+  TextScaler? _charAdvanceScaler;
 
   bool get _showAutocomplete => _completionItems.isNotEmpty;
   bool get _showHover => _hoverInfo != null;
@@ -566,12 +611,39 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
   }
 
   /// Text metrics shared with the editor. Wrapping must be measured with the
-  /// same font/size/height the field renders with, or the gutter drifts.
-  TextStyle get _editorTextStyle => const TextStyle(
-    fontFamily: 'Menlo',
-    fontSize: editorFontSize,
-    height: editorLineHeightFactor,
-  );
+  /// exact style the field renders with — including its letter spacing — or
+  /// the gutter predicts the wrong number of wrapped rows.
+  TextStyle get _editorTextStyle => editorTextStyle;
+
+  /// Width the editor gives one character, measured with the exact style the
+  /// code is rendered in (see [editorTextStyle]) instead of guessed.
+  ///
+  /// Menlo is monospace, so this single number lets `_gutterRows` decide which
+  /// lines are short enough to skip text layout. Guessing it is what caused the
+  /// gutter to drift: a `fontSize * 0.62` estimate gave 8.06px per character
+  /// while the editor really paints 8.33px (the glyph advance plus the theme's
+  /// 0.5px letter spacing), so a line of, say, 90 characters looked like it fit
+  /// on one row when the editor had already wrapped it onto two — and every
+  /// line number below it came up one row short.
+  ///
+  /// Measuring keeps the gate exact even if the font, size or letter spacing
+  /// change, because it uses the same style the editor does.
+  double _charAdvance(TextScaler scaler) {
+    if (_charAdvanceCache != null && _charAdvanceScaler == scaler) {
+      return _charAdvanceCache!;
+    }
+    final painter = TextPainter(
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    );
+    painter.text = const TextSpan(text: '0000000000', style: editorTextStyle);
+    painter.layout();
+    final advance = painter.width / 10;
+    painter.dispose();
+    _charAdvanceCache = advance;
+    _charAdvanceScaler = scaler;
+    return advance;
+  }
 
   /// Flat gutter rows: the logical line number for the first visual row of a
   /// line, and `0` for every continuation row produced by wrapping.
@@ -592,14 +664,18 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
     final rows = <int>[];
     // Menlo is monospace, so a line can only wrap once its character count
     // exceeds what fits; this cheap gate keeps most lines out of text layout.
-    final unwrappedCharLimit = (maxWidth / (editorFontSize * 0.62)).floor();
+    // The limit uses the *measured* character advance, so a line this short is
+    // guaranteed to fit on one row — over-estimating the advance can only cost
+    // a little extra layout, never an unmeasured wrapped line.
+    final unwrappedCharLimit = (maxWidth / _charAdvance(scaler)).floor();
     TextPainter? painter;
 
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
+      // flutter_code_editor converts tabs to 2 spaces for display.
+      final line = lines[i].replaceAll('\t', '  ');
       var visualRows = 1;
 
-      if (line.length > unwrappedCharLimit || line.contains('\t')) {
+      if (line.length > unwrappedCharLimit) {
         painter ??= TextPainter(
           textDirection: TextDirection.ltr,
           textScaler: scaler,
@@ -733,7 +809,11 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 2,
                                       ),
-                                      alignment: Alignment.centerRight,
+                                      // Top-aligned: the number's line box
+                                      // starts on the same row grid as the
+                                      // code, so line 1 of both begin at the
+                                      // same y and every row below matches.
+                                      alignment: Alignment.topRight,
                                       child: Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
@@ -786,9 +866,17 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
                                           ),
                                           Text(
                                             '$lineNumber',
+                                            // The very same strut the code uses:
+                                            // it fixes the row height AND the
+                                            // baseline position, so the digit
+                                            // sits on the code's baseline by
+                                            // construction. A bare `height`
+                                            // only resizes the box and left the
+                                            // digits ~1.8px above the code.
+                                            strutStyle: editorStrutStyle,
                                             style: TextStyle(
-                                              fontSize: 11,
                                               fontFamily: 'Menlo',
+                                              fontSize: lineNumberFontSize,
                                               color: ThemeService
                                                   .instance
                                                   .colors
@@ -849,21 +937,13 @@ class _CodeEditorPanelState extends State<CodeEditorPanel> {
                                           maxLines: null,
                                           expands: true,
                                           // Pin every line to exactly
-                                          // [editorLineHeight]. Without a forced
-                                          // strut the paragraph renders slightly
-                                          // taller per line than the gutter, which
-                                          // accumulates into a visible drift on
-                                          // long files (measured: 19.0 vs 18.857).
-                                          strutStyle: StrutStyle(
-                                            fontFamily: 'Menlo',
-                                            fontSize: editorFontSize,
-                                            height: editorLineHeightFactor,
-                                            forceStrutHeight: true,
-                                          ),
-                                          style: TextStyle(
-                                            fontFamily: 'Menlo',
-                                            fontSize: editorFontSize,
-                                            height: editorLineHeightFactor,
+                                          // [editorLineHeight]; Flutter rounds
+                                          // a paragraph's line height to a whole
+                                          // logical pixel, so the strut keeps
+                                          // the render and the gutter on the
+                                          // same grid.
+                                          strutStyle: editorStrutStyle,
+                                          style: editorTextStyle.copyWith(
                                             color: ThemeService
                                                 .instance
                                                 .colors
