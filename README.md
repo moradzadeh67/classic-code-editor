@@ -90,6 +90,15 @@ Switching between the authentic themes — the same IDE shell, restyled to each 
 |:---:|:---:|:---:|
 | <img src="assets/screenshots/vb6-editor.png" width="280" /> | <img src="assets/screenshots/vb6-debugger.png" width="280" /> | <img src="assets/screenshots/vb6-terminal.png" width="280" /> |
 
+### Turbo Pascal 7.0 (ARM64 Assembly)
+
+DOS-blue desktop with Turbo Vision gray-cyan chrome and a cyan line-number column — here driving the
+ARM64 Assembly support: highlighting, Run, and the LLDB debugger with its register window.
+
+| Editor | Debugger | Terminal |
+|:---:|:---:|:---:|
+| <img src="assets/screenshots/tp-editor.png" width="280" /> | <img src="assets/screenshots/tp-debugger.png" width="280" /> | <img src="assets/screenshots/tp-terminal.png" width="280" /> |
+
 ## ✨ Features
 
 ### 🎨 Authentic Retro UI
@@ -388,7 +397,7 @@ Details: [docs/PRIVACY.md](docs/PRIVACY.md) · Vulnerability reports: [SECURITY.
 
 ### Download Pre-built Release
 
-1. Download the latest `.dmg` (`Classic.Code.Editor-1.1.0+3.dmg`) from [Releases](https://github.com/moradzadeh67/classic-code-editor/releases/latest)
+1. Download the latest `.dmg` (`Classic.Code.Editor-1.3.0+5.dmg`) from [Releases](https://github.com/moradzadeh67/classic-code-editor/releases/latest)
 2. Open the `.dmg` and drag `Classic Code Editor.app` to `Applications`
 3. **First launch (Gatekeeper):** the app is not notarized, so macOS blocks it — click **Done** on the dialog, then open **System Settings → Privacy & Security → Open Anyway** ([Apple: Safely open apps on your Mac](https://support.apple.com/en-us/102445))
 
