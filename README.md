@@ -139,6 +139,8 @@ ARM64 Assembly support: highlighting, Run, and the LLDB debugger with its regist
 - **Edit Menu:** Select All (`Cmd + A`), Go to Line (`Cmd + L`), Toggle Comment
   (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
 - **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
+- **Editor Font:** `View > Font` picks **Menlo** (default) or **Recursive Mono Casual**;
+  the choice is remembered and applies to the code *and* the gutter line numbers
 
 ### 🐛 Real Multi-Language Debuggers
 - **Debug Controls:** Debug, Stop, Step Over, Step Into, Step Out, Continue
@@ -229,21 +231,26 @@ The suite runs fully offline — no language server, compiler or VM is spawned.
 # Static analysis must report zero issues
 flutter analyze
 
-# Unit + widget tests (230 tests; 1 opt-in integration test is skipped)
+# Unit + widget tests (329 tests; 6 opt-in integration tests are skipped)
 flutter test
 
 # Opt-in: really spawn a Dart VM and attach over a real WebSocket
 BORLAND_REAL_VM_TEST=1 flutter test test/integration/dart_vm_pause_test.dart
 
-# Opt-in: really assemble a .s file with clang and drive lldb (Apple Silicon)
-BORLAND_REAL_ASM_TEST=1 flutter test test/integration/asm_debug_test.dart
+# Opt-in: really compile + debug with clang/lldb (asm, C, C++, session lifecycle)
+BORLAND_REAL_ASM_TEST=1 flutter test \
+  test/integration/asm_debug_test.dart \
+  test/integration/arm64_asm_breakpoint_test.dart \
+  test/integration/lldb_session_lifecycle_test.dart
 ```
 
 `DebuggerEnvironment` short-circuits every debugger while `FLUTTER_TEST` is set,
 so the default `flutter test` run never launches `dart`, `python` or
-`clang`/`lldb`. The opt-in test above flips that guard on for a single run so the
-real attach/pause chain can be exercised. See [docs/DEBUGGING.md](docs/DEBUGGING.md)
-for the full debugging architecture and troubleshooting guide.
+`clang`/`lldb`. An opt-in test must therefore also set
+`DebuggerEnvironment.allowRealProcesses = true` in `setUp`; the env gate alone
+leaves the debugger short-circuited. See
+[docs/DEBUGGING.md](docs/DEBUGGING.md) for the full debugging architecture,
+the lldb command queue and troubleshooting guide.
 
 ## 🔧 Build & Release
 
@@ -258,9 +265,9 @@ scripts/release_gate/04_launch_smoke.sh # launch the built app
 scripts/release_gate/05_make_dmg.sh     # package the .app into a DMG (hdiutil)
 ```
 
-`05_make_dmg.sh` names the artifact `Classic.Code.Editor-<version>.dmg` from `pubspec.yaml`, so **the
-pubspec version, the git tag and the DMG name stay in sync** (`1.1.0+3` → tag `v1.1.0` →
-`Classic.Code.Editor-1.1.0+3.dmg`).
+`05_make_dmg.sh` names the artifact `Classic Code Editor-<version>.dmg` from `pubspec.yaml`, so **the
+pubspec version, the git tag and the DMG name stay in sync** (`1.4.0+6` → tag `v1.4.0` →
+`Classic Code Editor-1.4.0+6.dmg`).
 
 > [!NOTE]
 > The app is **unsigned and not notarized** (that needs a paid Apple Developer account). Every user must
@@ -367,7 +374,8 @@ lib/
 - **2px borders** for 3D raised/sunken effects
 - **No gradients, no transparency**
 - **Dense spacing** (4-8px padding)
-- **Fonts:** Arial for UI, Menlo for code
+- **Fonts:** Arial for UI; code uses Menlo (default) or Recursive Mono Casual — see
+  [Fonts and licensing](#-fonts-and-licensing)
 - **Button height:** 22px (fixed)
 - **Colors come from ThemeService** — never hardcoded
 
@@ -375,7 +383,7 @@ lib/
 
 | Platform | Status | Notes |
 |---|:---:|---|
-| 🖥️ macOS | ✅ Released | macOS 12+ (Monterey or later), Apple Silicon for ARM64 assembly — v1.3.0 · [download the DMG](https://github.com/moradzadeh67/classic-code-editor/releases/latest) |
+| 🖥️ macOS | ✅ Released | macOS 12+ (Monterey or later), Apple Silicon for ARM64 assembly — v1.4.0 · [download the DMG](https://github.com/moradzadeh67/classic-code-editor/releases/latest) |
 | 🪟 Windows | 🔜 Planned | Next major target (v1.x) |
 | 🐧 Linux | 🔜 Planned | After Windows |
 | 📱 iOS / Android | ❌ Not planned | An IDE needs a keyboard and a real shell |
@@ -397,7 +405,7 @@ Details: [docs/PRIVACY.md](docs/PRIVACY.md) · Vulnerability reports: [SECURITY.
 
 ### Download Pre-built Release
 
-1. Download the latest `.dmg` (`Classic.Code.Editor-1.3.0+5.dmg`) from [Releases](https://github.com/moradzadeh67/classic-code-editor/releases/latest)
+1. Download the latest `.dmg` (`Classic Code Editor-1.4.0+6.dmg`) from [Releases](https://github.com/moradzadeh67/classic-code-editor/releases/latest)
 2. Open the `.dmg` and drag `Classic Code Editor.app` to `Applications`
 3. **First launch (Gatekeeper):** the app is not notarized, so macOS blocks it — click **Done** on the dialog, then open **System Settings → Privacy & Security → Open Anyway** ([Apple: Safely open apps on your Mac](https://support.apple.com/en-us/102445))
 
@@ -420,7 +428,7 @@ flutter build macos --release
 
 ### System Requirements
 
-- macOS 12+ (Monterey or later), **Apple Silicon (arm64)** for the ARM64 Assembly support
+- macOS 12+ (Monterey or later), **Universal** (Intel and Apple Silicon Macs); ARM64 Assembly run/debug requires Apple Silicon (arm64)
 - Dart SDK (bundled with Flutter — used at runtime for executing Dart code)
 - Python 3 (for running Python code)
 - Clang (for running C/C++ code — comes with Xcode Command Line Tools)
@@ -477,6 +485,15 @@ Visual Basic 6.0 and Turbo Pascal 7.0. See [Retro Design System](#-retro-design-
 
 Use the **Theme ▾** button in the toolbar (or the View menu). The choice is saved to a small
 `.retro_theme_config.json` next to where you launched the app.
+</details>
+
+<details>
+<summary><b>6. How do I change the editor font?</b></summary>
+
+**View → Font** offers Menlo (default) and Recursive Mono Casual; the choice is saved in
+`editor_settings.json` and applies to the code and the gutter line numbers. If a settings file from an
+older build still names Monaco, the editor falls back to Menlo. See
+[Fonts and licensing](#-fonts-and-licensing).
 </details>
 
 ## 💻 Development Environment
@@ -556,6 +573,31 @@ Contributions, issues, and feature requests are welcome! Feel free to check the
 Security problems: please **do not** open a public issue — see [SECURITY.md](SECURITY.md).
 Release history: [CHANGELOG.md](CHANGELOG.md).
 
+## 🔤 Fonts and licensing
+
+The editor offers two faces (`View > Font`). Both are monospace, so the gutter
+measures one character advance and stays aligned with the code.
+
+| Font | Source | License |
+|---|---|---|
+| **Menlo** (default) | macOS system font | Bundled with macOS, not redistributed by this app |
+| **Recursive Mono Casual** | Bundled in `assets/fonts/` (static faces) | SIL Open Font License 1.1 |
+
+Monaco is deliberately **not** offered: it ships no real bold or italic (macOS
+synthesizes both), and its metrics let the row height follow the fallback font of
+a Persian glyph. A settings file that still asks for it falls back to Menlo.
+
+The four bundled Recursive faces (`RecursiveMonoCslSt-{Regular,Bold,Italic,
+BdItalic}.ttf`, Mono Casual Static) are declared under the family alias
+`RecursiveMonoCasual`, so the lookup never depends on a font installed on the
+host. The full license text ships with them as
+[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Recursive is © 2020 The Recursive Project Authors
+(<https://github.com/arrowtype/recursive>), licensed under the SIL Open Font
+License, Version 1.1.
+
 ## 🙏 Credits & Attribution
 
 Built on top of [Flutter](https://flutter.dev), 
@@ -564,6 +606,8 @@ Built on top of [Flutter](https://flutter.dev),
 the [Dart Language Server](https://github.com/dart-lang/sdk/tree/main/pkg/analysis_server), 
 the [Dart VM Service](https://github.com/dart-lang/sdk/tree/main/pkg/vm_service), 
 and [LLDB](https://lldb.llvm.org/). 
+Editor fonts: [Recursive](https://github.com/arrowtype/recursive) (SIL OFL 1.1),
+plus the macOS system face Menlo.
 Design inspired by Visual C++ 6.0, Borland Delphi, and Visual Basic 6.0.
 
 ## 📄 License

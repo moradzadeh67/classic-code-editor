@@ -9,11 +9,11 @@ web/mobile distribution (see Platform Support in the README).
 
 | Platform | Distribution | Signing |
 |---|---|---|
-| macOS | `Classic.Code.Editor-<version>.dmg` on the [Releases page](https://github.com/moradzadeh67/classic-code-editor/releases/latest) | **Unsigned and not notarized** — Gatekeeper requires "Open Anyway" on first launch |
+| macOS | `Classic Code Editor-<version>.dmg` on the [Releases page](https://github.com/moradzadeh67/classic-code-editor/releases/latest) | **Unsigned and not notarized** — Gatekeeper requires "Open Anyway" on first launch |
 | Windows / Linux | Not released (planned) | — |
 
-Latest: **v1.3.0** (`Classic.Code.Editor-1.3.0+5.dmg`, universal build).
-Previous: v1.2.0+4, v1.1.0+3.
+Latest: **v1.4.0** (`Classic Code Editor-1.4.0+6.dmg`, universal build).
+Previous: v1.3.0+5, v1.2.0+4, v1.1.0+3.
 
 ## How the DMG is built
 
@@ -21,15 +21,15 @@ The release gate lives in `scripts/release_gate/` and runs the whole chain in or
 
 ```bash
 scripts/release_gate/01_analyze.sh      # flutter analyze (must be clean)
-scripts/release_gate/02_test.sh         # flutter test (offline; 230 tests, 1 opt-in skipped)
+scripts/release_gate/02_test.sh         # flutter test (offline; 329 tests, 6 opt-in skipped)
 scripts/release_gate/03_build_macos.sh  # flutter build macos --release
 scripts/release_gate/04_launch_smoke.sh # launches the built app as a smoke test
 scripts/release_gate/05_make_dmg.sh     # packages the .app into a DMG via hdiutil
 ```
 
 `05_make_dmg.sh` reads `version:` from `pubspec.yaml` and names the artifact
-`Classic.Code.Editor-<version>.dmg`, so the **pubspec version, the git tag and the DMG name must agree**
-(e.g. `1.3.0+5` → tag `v1.3.0` → `Classic.Code.Editor-1.3.0+5.dmg`).
+`Classic Code Editor-<version>.dmg`, so the **pubspec version, the git tag and the DMG name must agree**
+(e.g. `1.4.0+6` → tag `v1.4.0` → `Classic Code Editor-1.4.0+6.dmg`).
 
 ## Checklist before every release
 
