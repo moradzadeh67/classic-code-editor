@@ -70,6 +70,14 @@ Classic Code Editor is my attempt at a **production-quality IDE** with a retro s
 
 Switching between the authentic themes — the same IDE shell, restyled to each 90s environment.
 
+<p align="center">
+  <img src="docs/media/autocomplete.gif" width="860" alt="Inline completion demo: print() is completed from pri, then Timer from import 'dart:async'">
+</p>
+
+<p align="center">
+  <a href="#media">🎬 Inline completion: type <code>print(</code>, press <code>⌥/Option I</code> (auto-complete), edit it, and close it with <code>Esc</code></a>
+</p>
+
 ## 📸 Screenshots
 
 ### VC++ 6.0
@@ -98,6 +106,30 @@ ARM64 Assembly support: highlighting, Run, and the LLDB debugger with its regist
 | Editor | Debugger | Terminal |
 |:---:|:---:|:---:|
 | <img src="assets/screenshots/tp-editor.png" width="280" /> | <img src="assets/screenshots/tp-debugger.png" width="280" /> | <img src="assets/screenshots/tp-terminal.png" width="280" /> |
+
+### Modern languages (Dart / LSP)
+
+The retro shell now driving real LSP + an integrated Explorer. Two of the three media assets on
+this page belong here: the Explorer with its tab bar and new-tab “+”, and a Dart buffer with the
+Console output of its run.
+
+**🗂️ Explorer**
+
+| Explorer | Tabs and the new-tab “+” |
+|:---:|:---:|
+| <img src="docs/media/explorer-tabs.png" width="380" alt="Explorer with an open project and its folder tree"> | <img src="docs/media/explorer-tabbar.png" width="380" alt="Tab bar with three open files and the + new-tab button"> |
+
+**✨ Inline completion (also a full-screen walkthrough above)**
+
+| Inline completion |
+|:---:|
+| <img src="docs/media/autocomplete.gif" width="860" alt="Inline completion: print() is completed from pri, then Timer from import 'dart:async', with the docs panel open"> |
+
+**💡 Dart editor and Console**
+
+| Editor | Console |
+|:---:|:---:|
+| <img src="docs/media/colorful-dart.png" width="380" alt="Dart buffer with syntax colours and a breakpoint bullet in the gutter"> | <img src="docs/media/console-output.png" width="380" alt="Console panel showing a Dart program's run output and exit code 0"> |
 
 ## ✨ Features
 
@@ -314,7 +346,9 @@ pubspec version, the git tag and the DMG name stay in sync** (`1.5.0+10` → tag
 
 > [!NOTE]
 > The app is **unsigned and not notarized** (that needs a paid Apple Developer account). Every user must
-> therefore use **System Settings → Privacy & Security → Open Anyway** once on first launch.
+> therefore use **System Settings → Privacy & Security → Open Anyway** once on first launch, or clear the
+> quarantine flag from a terminal:
+> `xattr -dr com.apple.quarantine "/Applications/Classic Code Editor.app"`
 
 Full details and the pre-release checklist: [docs/RELEASE.md](docs/RELEASE.md).
 
@@ -456,6 +490,11 @@ Details: [docs/PRIVACY.md](docs/PRIVACY.md) · Vulnerability reports: [SECURITY.
 1. Download the latest `.dmg` (`Classic Code Editor-1.5.0+10.dmg`) from [Releases](https://github.com/moradzadeh67/classic-code-editor/releases/latest)
 2. Open the `.dmg` and drag `Classic Code Editor.app` to `Applications`
 3. **First launch (Gatekeeper):** the app is not notarized, so macOS blocks it — click **Done** on the dialog, then open **System Settings → Privacy & Security → Open Anyway** ([Apple: Safely open apps on your Mac](https://support.apple.com/en-us/102445))
+4. **Or skip the dialog from a terminal** — the quarantine flag is the only thing macOS is enforcing, so removing it once is enough:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Classic Code Editor.app"
+```
 
 ### Build from Source
 
@@ -527,6 +566,13 @@ yours wins; only a file this app generated in its old broken format is repaired.
 The DMG is unsigned. Click **Done** on the dialog, then open **System Settings → Privacy & Security**,
 scroll to the security section and choose **Open Anyway** for *Classic Code Editor*. You only need to do
 this once. See [Apple's guide](https://support.apple.com/en-us/102445).
+
+If you prefer the terminal, one command does the same thing (it removes the download's quarantine flag,
+which is what macOS is enforcing):
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Classic Code Editor.app"
+```
 </details>
 
 <details>
