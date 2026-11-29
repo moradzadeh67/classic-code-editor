@@ -249,6 +249,13 @@ class RetroMenuBar extends StatelessWidget {
                       EditorFontFamily.menlo,
                 ),
                 RetroMenuItem<String>(
+                  value: 'font_monaco',
+                  label: 'Font: Monaco',
+                  checked:
+                      EditorSettingsService.instance.fontFamily ==
+                      EditorFontFamily.monaco,
+                ),
+                RetroMenuItem<String>(
                   value: 'font_recursive',
                   label: 'Font: Recursive Mono Casual',
                   checked:
@@ -320,6 +327,10 @@ class RetroMenuBar extends StatelessWidget {
                 } else if (value == 'font_menlo') {
                   EditorSettingsService.instance.setFontFamily(
                     EditorFontFamily.menlo,
+                  );
+                } else if (value == 'font_monaco') {
+                  EditorSettingsService.instance.setFontFamily(
+                    EditorFontFamily.monaco,
                   );
                 } else if (value == 'font_recursive') {
                   EditorSettingsService.instance.setFontFamily(

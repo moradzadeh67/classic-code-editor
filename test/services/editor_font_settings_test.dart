@@ -11,21 +11,21 @@ void main() {
   group('EditorFontFamily', () {
     test('ids are the stable strings written to disk', () {
       expect(EditorFontFamily.menlo.id, 'menlo');
+      expect(EditorFontFamily.monaco.id, 'monaco');
       expect(EditorFontFamily.recursive.id, 'recursive');
-      expect(EditorFontFamily.values, hasLength(2));
+      expect(EditorFontFamily.values, hasLength(3));
     });
 
     test('resolved family names are the ones Flutter looks up', () {
       // Menlo keeps its real system family name; the bundled faces use our own
       // alias so the lookup cannot depend on what is installed.
       expect(EditorFontFamily.menlo.fontFamily, 'Menlo');
+      expect(EditorFontFamily.monaco.fontFamily, 'Monaco');
       expect(EditorFontFamily.recursive.fontFamily, 'RecursiveMonoCasual');
     });
 
-    test('the retired monaco id resolves to menlo', () {
-      // A file written while Monaco was still offered (or hand-edited) must
-      // never leave the editor without a font.
-      expect(EditorFontFamily.fromId('monaco'), EditorFontFamily.menlo);
+    test('the monaco id resolves to monaco, a wrong-case one to menlo', () {
+      expect(EditorFontFamily.fromId('monaco'), EditorFontFamily.monaco);
       expect(EditorFontFamily.fromId('Monaco'), EditorFontFamily.menlo);
     });
 
@@ -164,7 +164,7 @@ void main() {
           '{"fontSize": 14, "fontFamily": ""}',
           '{"fontSize": 14, "fontFamily": null}',
           '{"fontSize": 14, "fontFamily": 7}',
-          '{"fontSize": 14, "fontFamily": {"id": "monaco"}}',
+          '{"fontSize": 14, "fontFamily": {"id": "menlo"}}',
         ]) {
           await (await settingsFile()).writeAsString(raw);
           final reloaded = EditorSettingsService.forTesting(
@@ -207,13 +207,13 @@ void main() {
       expect(notifications, 1);
     });
 
-    test('a file still selecting the retired monaco loads as menlo', () async {
+    test('a file selecting monaco loads as monaco', () async {
       await (await settingsFile()).writeAsString('{"fontFamily": "monaco"}');
       final reloaded = EditorSettingsService.forTesting(
         directoryProvider: () async => tempDir,
       );
       await reloaded.load();
-      expect(reloaded.fontFamily, EditorFontFamily.menlo);
+      expect(reloaded.fontFamily, EditorFontFamily.monaco);
     });
   });
 }

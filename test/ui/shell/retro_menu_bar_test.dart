@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Theme: Visual Basic 6.0'), findsOneWidget);
     expect(find.text('Theme: Turbo Pascal'), findsOneWidget);
     expect(find.text('Font: Menlo'), findsOneWidget);
-    expect(find.text('Font: Monaco'), findsNothing);
+    expect(find.text('Font: Monaco'), findsOneWidget);
     expect(find.text('Font: Recursive Mono Casual'), findsOneWidget);
 
     var checked = _checkedLabels(tester);

@@ -169,6 +169,11 @@
   rules emit the brace/bracket class names directly, and Standard maps all three
   onto the same `#031CFC` so the classic palette stays byte-identical. Never
   collapse them back into one rule or Colorful loses its accent colors
+- highlight 0.7 never re-lexes the character that **ends** a mode: without a
+  flag the mode swallows it, and `excludeEnd` hands it to the parent as plain
+  text. A mode ending on `{` (Dart/C++ `class`, C++ `function`) therefore uses
+  `returnEnd: true` (never together with `excludeEnd`, which prints it twice)
+  so the shared brace rule paints it (`class_brace_colors_test.dart`)
 - Verify a grammar change on a **whole small file** (function bodies included),
   not on a snippet: a mode that fails to close only shows up when the next lines
   lose their colors
@@ -294,8 +299,8 @@ assets/
 `assets/fonts/` holds the four static Recursive Mono Casual faces declared in
 `pubspec.yaml` under the family alias `RecursiveMonoCasual` (OFL 1.1; never
 redistribute a face without `OFL.txt`). Menlo is a macOS system font and is
-**not** bundled. `EditorFontFamily` offers exactly two faces (`menlo`,
-`recursive`); adding a third means updating the enum, the View > Font rows, the
+**not** bundled, and neither is Monaco. `EditorFontFamily` offers exactly three
+faces (`menlo`, `monaco`, `recursive`); adding a fourth means updating the enum, the View > Font rows, the
 font tests and this file. Details: `THIRD_PARTY_NOTICES.md`, README > Fonts and
 licensing. Font drift is measured on the real app with
 `flutter run -d macos -t tool/probe_font_drift.dart`.

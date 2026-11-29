@@ -2074,7 +2074,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     return false;
   }
 
-  /// The two keys of the "end the statement" chord (physical, so it works on
+  /// The two keys of the "go to end of line" chord (physical, so it works on
   /// any keyboard layout).
   static final Set<PhysicalKeyboardKey> _statementChordKeys =
       <PhysicalKeyboardKey>{PhysicalKeyboardKey.keyJ, PhysicalKeyboardKey.keyK};
@@ -2084,7 +2084,8 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   final Map<PhysicalKeyboardKey, String?> _chordKeyCharacters =
       <PhysicalKeyboardKey, String?>{};
 
-  /// J and K held down together: go to the end of the line and add `;`.
+  /// J and K held down together: move the caret to the end of its line.
+  /// Nothing is added to the text.
   ///
   /// Only a real chord counts (the other key is still held when this one goes
   /// down), so typing `k` and then `j` normally is left alone. Returns true
@@ -2103,13 +2104,6 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     final other = _statementChordKeys.firstWhere((k) => k != key);
     if (!keyboard.physicalKeysPressed.contains(other)) return false;
 
-    final language = LanguageConfig.resolve(
-      _filePath,
-      _controller.text,
-      preferredLanguage: widget.languageOverride,
-    ).language.highlightLanguage;
-    if (!semicolonLanguages.contains(language)) return false;
-
     final selection = _controller.selection;
     if (!selection.isValid || !selection.isCollapsed) return false;
 
@@ -2125,11 +2119,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       caret -= typed.length;
     }
 
-    final result = endStatement(text: text, caret: caret);
+    final end = lineEndOffset(text: text, caret: caret);
     // A real edit (not `_programmaticText`): the tab must see it.
     _controller.value = TextEditingValue(
-      text: result.text,
-      selection: TextSelection.collapsed(offset: result.caret),
+      text: text,
+      selection: TextSelection.collapsed(offset: end),
     );
     _dismissCompletion();
     _dismissHover();

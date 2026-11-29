@@ -232,7 +232,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Edit Menu:** Select All (`Cmd + A`), Go to Line (`Cmd + L`), Toggle Comment
   (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
 - **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
-- **Editor Font:** `View > Font` picks **Menlo** (default) or **Recursive Mono Casual**;
+- **Editor Font:** `View > Font` picks **Menlo** (default), **Monaco** or **Recursive Mono Casual**;
   the choice is remembered and applies to the code *and* the gutter line numbers
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
   (the classic colors, default) and **Colorful** (twelve high-contrast colors) live in all
@@ -503,7 +503,7 @@ lib/
 - **2px borders** for 3D raised/sunken effects
 - **No gradients, no transparency**
 - **Dense spacing** (4-8px padding)
-- **Fonts:** Arial for UI; code uses Menlo (default) or Recursive Mono Casual — see
+- **Fonts:** Arial for UI; code uses Menlo (default), Monaco or Recursive Mono Casual — see
   [Fonts and licensing](#-fonts-and-licensing)
 - **Button height:** 22px (fixed)
 - **Colors come from ThemeService** — never hardcoded
@@ -670,9 +670,8 @@ Use the **Theme ▾** button in the toolbar (or the View menu). The choice is sa
 <details>
 <summary><b>6. How do I change the editor font?</b></summary>
 
-**View → Font** offers Menlo (default) and Recursive Mono Casual; the choice is saved in
-`editor_settings.json` and applies to the code and the gutter line numbers. If a settings file from an
-older build still names Monaco, the editor falls back to Menlo. See
+**View → Font** offers Menlo (default), Monaco and Recursive Mono Casual; the choice is saved in
+`editor_settings.json` and applies to the code and the gutter line numbers. See
 [Fonts and licensing](#-fonts-and-licensing).
 </details>
 
@@ -760,17 +759,18 @@ Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔤 Fonts and licensing
 
-The editor offers two faces (`View > Font`). Both are monospace, so the gutter
+The editor offers three faces (`View > Font`). All are monospace, so the gutter
 measures one character advance and stays aligned with the code.
 
 | Font | Source | License |
 |---|---|---|
 | **Menlo** (default) | macOS system font | Bundled with macOS, not redistributed by this app |
+| **Monaco** | macOS system font | Bundled with macOS, not redistributed by this app |
 | **Recursive Mono Casual** | Bundled in `assets/fonts/` (static faces) | SIL Open Font License 1.1 |
 
-Monaco is deliberately **not** offered: it ships no real bold or italic (macOS
-synthesizes both), and its metrics let the row height follow the fallback font of
-a Persian glyph. A settings file that still asks for it falls back to Menlo.
+Monaco ships no real bold or italic (macOS synthesizes both), so bold keywords look
+heavier and less crisp than in Menlo. Its row height no longer follows the
+fallback font of a Persian glyph because the strut is forced for every family.
 
 The four bundled Recursive faces (`RecursiveMonoCslSt-{Regular,Bold,Italic,
 BdItalic}.ttf`, Mono Casual Static) are declared under the family alias
@@ -792,7 +792,7 @@ the [Dart Language Server](https://github.com/dart-lang/sdk/tree/main/pkg/analys
 the [Dart VM Service](https://github.com/dart-lang/sdk/tree/main/pkg/vm_service), 
 and [LLDB](https://lldb.llvm.org/). 
 Editor fonts: [Recursive](https://github.com/arrowtype/recursive) (SIL OFL 1.1),
-plus the macOS system face Menlo.
+plus the macOS system faces Menlo and Monaco.
 Design inspired by Visual C++ 6.0, Borland Delphi, and Visual Basic 6.0.
 
 ## 📄 License

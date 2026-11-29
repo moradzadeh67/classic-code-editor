@@ -1273,14 +1273,15 @@ void main() {
       expect(fileService.fileContent, 'a\nbc\nbc\nd');
     });
 
-    testWidgets('J+K together ends the statement in Dart', (tester) async {
+    testWidgets('J+K together jumps to the end of the line, no ;', (
+      tester,
+    ) async {
       final controller = await pumpEditor(tester, "print('hi')\nx", caret: 3);
 
       await pressChord(tester);
 
-      expect(controller.text, "print('hi');\nx");
-      expect(controller.selection, const TextSelection.collapsed(offset: 12));
-      expect(fileService.fileContent, "print('hi');\nx");
+      expect(controller.text, "print('hi')\nx");
+      expect(controller.selection, const TextSelection.collapsed(offset: 11));
     });
 
     testWidgets('K then J typed one after the other is not a chord', (
@@ -1357,13 +1358,16 @@ void main() {
       expect(controller.text, ' worldhello');
     });
 
-    testWidgets('J+K does nothing in Python', (tester) async {
+    testWidgets('J+K jumps to the end of the line in Python too', (
+      tester,
+    ) async {
       fileService.openFilePath('/tmp/script.py', '');
       final controller = await pumpEditor(tester, 'print(1)', caret: 2);
 
       await pressChord(tester);
 
-      expect(controller.text, isNot(contains(';')));
+      expect(controller.text, 'print(1)');
+      expect(controller.selection, const TextSelection.collapsed(offset: 8));
     });
   });
 }
