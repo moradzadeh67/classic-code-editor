@@ -481,6 +481,34 @@ class MultiLanguageHighlighter {
       functionMode.compiled = false;
     }
 
+    // block-opener fix (Dart/C++ `class`, C++ function): the mode ends on `{`
+    // (C++ class: `{ ; :`, C++ function: `{ ; =`).
+    // highlight 0.7 never re-lexes that end character: it is either swallowed
+    // by the class mode or, with `excludeEnd`, appended to the parent's buffer
+    // as plain text. Either way the opening brace stayed in the default text
+    // color and not bold, while the closing `}` got the curly-brace rule, so
+    // `class A {}` showed two different braces. `returnEnd` closes the mode
+    // without consuming the character, so the parent's shared rules (curly
+    // brace, operator for `;` and `:`) paint it. It must NOT be combined with
+    // `excludeEnd`, which would also queue the character as plain text and
+    // print it twice.
+    for (final (language, className) in <(Mode, String)>[
+      (dart, 'class'),
+      (cpp, 'class'),
+      (cpp, 'function'),
+    ]) {
+      final opener = firstWhereOrNull(
+        language.contains,
+        (m) => m.className == className,
+      );
+      if (opener != null) {
+        opener.excludeEnd = false;
+        opener.returnEnd = true;
+        opener.compiled = false;
+      }
+    }
+
+    dart.compiled = false;
     cpp.compiled = false; // recompile everything touched above
   }
 

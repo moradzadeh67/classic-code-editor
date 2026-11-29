@@ -54,14 +54,13 @@ void main() {
       .map((row) => row.label)
       .toList();
 
-  testWidgets('the two fonts are listed in the View menu', (tester) async {
+  testWidgets('the three fonts are listed in the View menu', (tester) async {
     await tester.pumpWidget(wrap());
     await openView(tester);
 
     expect(find.text('Font: Menlo'), findsOneWidget);
+    expect(find.text('Font: Monaco'), findsOneWidget);
     expect(find.text('Font: Recursive Mono Casual'), findsOneWidget);
-    // Monaco is no longer offered at all.
-    expect(find.text('Font: Monaco'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

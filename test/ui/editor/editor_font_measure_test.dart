@@ -87,6 +87,7 @@ void main() {
     for (final family in EditorFontFamily.values) {
       final path = switch (family) {
         EditorFontFamily.menlo => '/System/Library/Fonts/Menlo.ttc',
+        EditorFontFamily.monaco => '/System/Library/Fonts/Monaco.ttf',
         EditorFontFamily.recursive =>
           'assets/fonts/RecursiveMonoCslSt-Regular.ttf',
       };

@@ -12,20 +12,20 @@ import '../models/syntax_scheme.dart';
 ///
 /// [id] is what `editor_settings.json` stores, so renaming a label (or even the
 /// Flutter family) can never invalidate a user's saved choice. [fontFamily] is
-/// the name Flutter resolves: Menlo is a macOS system font used by its real
-/// family name, while the bundled Recursive faces live under our own alias so
-/// the lookup never depends on a family installed on the host.
+/// the name Flutter resolves: Menlo and Monaco are macOS system fonts used by
+/// their real family names, while the bundled Recursive faces live under our
+/// own alias so the lookup never depends on a family installed on the host.
 ///
 /// Measured line heights (see `test/ui/editor/editor_font_measure_test.dart`)
-/// are 12/19/47 px at sizes 8/13/32 for both, which is exactly what
+/// are 12/19/47 px at sizes 8/13/32, which is exactly what
 /// `EditorMetrics.lineHeight` predicts.
 ///
-/// Monaco is **not** offered: it has no real bold/italic (both are synthesized),
-/// and its metrics made the row height depend on the fallback font of a Persian
-/// glyph. A file that still says `"fontFamily": "monaco"` resolves to [menlo]
-/// through [fromId]'s fallback, so no user is left without a font.
+/// Monaco has no real bold/italic (macOS synthesizes both). Its row height used
+/// to follow the fallback font of a Persian glyph; that is now prevented by the
+/// forced strut (`forceStrutHeight: true` for every family).
 enum EditorFontFamily {
   menlo('menlo', 'Menlo', 'Menlo'),
+  monaco('monaco', 'Monaco', 'Monaco'),
   recursive('recursive', 'Recursive Mono Casual', 'RecursiveMonoCasual');
 
   const EditorFontFamily(this.id, this.label, this.fontFamily);
@@ -41,9 +41,9 @@ enum EditorFontFamily {
 
   /// Resolves a persisted [id].
   ///
-  /// Anything unknown - a corrupt file, a font removed in a later version (e.g.
-  /// the retired `monaco`), an old file with no key at all - falls back to
-  /// [menlo], the default the editor has always used.
+  /// Anything unknown - a corrupt file, a font removed in a later version, an
+  /// old file with no key at all - falls back to [menlo], the default the
+  /// editor has always used.
   static EditorFontFamily fromId(Object? id) {
     for (final family in values) {
       if (family.id == id) return family;

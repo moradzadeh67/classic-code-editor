@@ -29,15 +29,13 @@ the authoritative copy.
 
 ---
 
-## Menlo
+## Menlo and Monaco
 
-Menlo (the editor's default) is a font bundled with macOS. This project does
-**not** redistribute it: it is referenced by its system family name and is only
-ever used from the host installation, so its licensing stays with Apple and
-macOS.
-
-Monaco was offered in an earlier build but has been removed from the editor; no
-Monaco font file is bundled or shipped by this project.
+Menlo (the editor's default) and Monaco are fonts bundled with macOS. This
+project does **not** redistribute either of them: they are referenced by their
+system family names and are only ever used from the host installation, so their
+licensing stays with Apple and macOS. No Monaco font file is bundled or shipped
+by this project.
 
 ---
 
