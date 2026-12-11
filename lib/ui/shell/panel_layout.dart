@@ -17,6 +17,8 @@ import '../console/console_panel.dart';
 import '../analyzer/diagnostics_panel.dart';
 import '../terminal/terminal_panel.dart';
 import '../debugger/debugger_sidebar.dart';
+import '../debugger/live_values_controller.dart';
+import '../debugger/live_values_panel.dart';
 import '../explorer/file_explorer_panel.dart';
 import '../../services/terminal_service.dart';
 import '../../services/git_controller.dart';
@@ -87,6 +89,10 @@ class PanelLayout extends StatefulWidget {
   /// position.
   final void Function(int line, int column)? onCaretChanged;
 
+  /// Shared open/closed state of the Live Values pane (toolbar button, View
+  /// menu and this layout). When null the layout keeps its own.
+  final LiveValuesController? liveValues;
+
   const PanelLayout({
     super.key,
     required this.showFileExplorer,
@@ -109,6 +115,7 @@ class PanelLayout extends StatefulWidget {
     this.gitController,
     this.editorKey,
     this.onCaretChanged,
+    this.liveValues,
   });
 
   @override
@@ -130,6 +137,17 @@ class PanelLayoutState extends State<PanelLayout> {
     }
   }
 
+  /// Whether the Live Values pane is open is [LiveValuesController.isOpen]:
+  /// the toolbar button, the View menu and an Animate session open it, and it
+  /// then stays (showing the last values) until the user closes it, even after
+  /// the session ended.
+  final LiveValuesController _ownLiveValues = LiveValuesController();
+  LiveValuesController get _live => widget.liveValues ?? _ownLiveValues;
+
+  void _onLiveValuesChanged() {
+    if (mounted) setState(() {});
+  }
+
   /// Last tab whose dropdown value this panel painted, so a tab switch (or a
   /// dropdown change) rebuilds it without rebuilding on every keystroke.
   int _lastTabIndex = -1;
@@ -139,6 +157,7 @@ class PanelLayoutState extends State<PanelLayout> {
   void initState() {
     super.initState();
     widget.debugger?.addListener(_onDebuggerChanged);
+    _live.addListener(_onLiveValuesChanged);
     _syncLanguageFromTab();
     widget.fileService.addListener(_onFileChanged);
   }
@@ -151,6 +170,12 @@ class PanelLayoutState extends State<PanelLayout> {
       oldWidget.debugger?.removeListener(_onDebuggerChanged);
       widget.debugger?.addListener(_onDebuggerChanged);
     }
+    if (oldWidget.liveValues != widget.liveValues) {
+      (oldWidget.liveValues ?? _ownLiveValues).removeListener(
+        _onLiveValuesChanged,
+      );
+      _live.addListener(_onLiveValuesChanged);
+    }
     if (oldWidget.fileService != widget.fileService) {
       oldWidget.fileService.removeListener(_onFileChanged);
       widget.fileService.addListener(_onFileChanged);
@@ -162,6 +187,8 @@ class PanelLayoutState extends State<PanelLayout> {
   void dispose() {
     widget.fileService.removeListener(_onFileChanged);
     widget.debugger?.removeListener(_onDebuggerChanged);
+    _live.removeListener(_onLiveValuesChanged);
+    _ownLiveValues.dispose();
     super.dispose();
   }
 
@@ -186,7 +213,11 @@ class PanelLayoutState extends State<PanelLayout> {
   /// Rebuilds when a session starts or ends so the debugger sidebar appears
   /// only while something is actually being debugged.
   void _onDebuggerChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // An Animate session always opens the pane (the user may have closed it
+    // after a previous one).
+    if (_animatedSessionActive) _live.show();
+    setState(() {});
   }
 
   void _onExplorerResize(double delta) {
@@ -204,6 +235,15 @@ class PanelLayoutState extends State<PanelLayout> {
     });
   }
 
+  /// Whether the active debugger is running a `Run > Animate` session.
+  bool get _animatedSessionActive {
+    final debugger = widget.debugger;
+    return debugger != null &&
+        debugger.animatedSession &&
+        (debugger.state == DebugState.running ||
+            debugger.state == DebugState.paused);
+  }
+
   /// The diagnostics of the active document, from the single resolver both this
   /// panel and the status bar use.
   DiagnosticsView get _diagnosticsView => resolveDiagnostics(
@@ -213,13 +253,18 @@ class PanelLayoutState extends State<PanelLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final showBottom = widget.showConsole || widget.showDiagnostics;
+    // An Animate session shows its values next to the Console instead of in
+    // the debugger sidebar, so the bottom area must be there to hold them.
+    final animated = _animatedSessionActive;
+    final showBottom =
+        widget.showConsole || widget.showDiagnostics || _live.isOpen;
     // Only an actual debug session earns the sidebar. Breakpoints alone are a
     // gutter concept - clicking one while merely editing used to pop the whole
     // debugger panel open, which read as "why did the debugger open?".
     final debuggerState = widget.debugger?.state;
     final showDebugger =
         widget.debugger != null &&
+        !animated &&
         (debuggerState == DebugState.running ||
             debuggerState == DebugState.paused);
 
@@ -365,6 +410,41 @@ class PanelLayoutState extends State<PanelLayout> {
           ),
         ),
         const SizedBox(height: 2),
+        Expanded(child: _withLiveValues(_buildBottomBody(diagnosticsView))),
+      ],
+    );
+  }
+
+  /// Puts the Live Values pane on the right quarter of the bottom area while
+  /// an Animate session runs.
+  Widget _withLiveValues(Widget body) {
+    final debugger = widget.debugger;
+    if (!_live.isOpen || debugger == null) return body;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth * 0.25).clamp(180.0, 420.0);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: body),
+            const SizedBox(width: 2),
+            SizedBox(
+              width: width,
+              child: LiveValuesPanel(
+                key: ObjectKey(debugger),
+                debugger: debugger,
+                onClose: _live.hide,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomBody(DiagnosticsView diagnosticsView) {
+    return Column(
+      children: [
         Expanded(
           child: _activeBottomTab == 0
               ? ConsolePanel(dartRunnerService: widget.dartRunnerService)

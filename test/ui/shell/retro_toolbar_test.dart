@@ -1,8 +1,43 @@
+import 'package:classic_code_editor/models/debugger_models.dart';
+import 'package:classic_code_editor/services/base_debugger.dart';
+import 'package:classic_code_editor/services/debug_animator.dart';
 import 'package:classic_code_editor/services/theme_service.dart';
 import 'package:classic_code_editor/ui/shell/retro_toolbar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// A debugger already paused on a line, so Animate needs no new session.
+class _PausedDebugger extends BaseDebugger {
+  _PausedDebugger({this.animatable = true}) {
+    state = DebugState.paused;
+    currentPausedLine = 1;
+  }
+
+  final bool animatable;
+  int stepIntoCalls = 0;
+
+  @override
+  bool get supportsAnimation => animatable;
+
+  @override
+  Future<void> startDebugging(String filePath, {String? content}) async {}
+
+  @override
+  Future<void> stepInto() async => stepIntoCalls++;
+
+  @override
+  Future<void> stepOver() async {}
+
+  @override
+  Future<void> stepOut() async {}
+
+  @override
+  Future<void> continueExecution() async {}
+
+  @override
+  Future<void> stopDebugging() async {}
+}
 
 void main() {
   late List<String> pressed;
@@ -91,5 +126,69 @@ void main() {
       );
       expect(icon.center.dy, closeTo(button.center.dy, 0.5), reason: name);
     }
+  });
+
+  group('Animate', () {
+    Future<DebugAnimator> pumpDebugToolbar(
+      WidgetTester tester,
+      BaseDebugger debugger,
+    ) async {
+      final animator = DebugAnimator();
+      addTearDown(animator.dispose);
+      addTearDown(debugger.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 1400,
+              child: RetroToolbar(debugger: debugger, animator: animator),
+            ),
+          ),
+        ),
+      );
+      return animator;
+    }
+
+    testWidgets('the button toggles the animation and swaps its icon', (
+      tester,
+    ) async {
+      final animator = await pumpDebugToolbar(tester, _PausedDebugger());
+      expect(find.byKey(const ValueKey('toolbar-animate')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('toolbar-animate')));
+      await tester.pump();
+      expect(animator.isAnimating, isTrue);
+      expect(find.byKey(const ValueKey('toolbar-animate')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('toolbar-pauseAnimation')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('toolbar-pauseAnimation')));
+      await tester.pump();
+      expect(animator.isAnimating, isFalse);
+      expect(find.byKey(const ValueKey('toolbar-animate')), findsOneWidget);
+    });
+
+    testWidgets('a manual Step Into takes over from the animation', (
+      tester,
+    ) async {
+      final debugger = _PausedDebugger();
+      final animator = await pumpDebugToolbar(tester, debugger);
+      await tester.tap(find.byKey(const ValueKey('toolbar-animate')));
+      await tester.pump();
+      expect(animator.isAnimating, isTrue);
+
+      await tester.tap(find.byKey(const ValueKey('toolbar-stepInto')));
+      await tester.pump();
+      expect(animator.isAnimating, isFalse);
+      expect(debugger.stepIntoCalls, 1, reason: 'only the manual step');
+    });
+
+    testWidgets('there is no Animate button for assembly', (tester) async {
+      await pumpDebugToolbar(tester, _PausedDebugger(animatable: false));
+      expect(find.byKey(const ValueKey('toolbar-animate')), findsNothing);
+      expect(find.byKey(const ValueKey('toolbar-stepInto')), findsOneWidget);
+    });
   });
 }

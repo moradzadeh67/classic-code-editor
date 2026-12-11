@@ -114,6 +114,10 @@ class CDebugger extends BaseDebugger {
   int? _entryBreakpointId;
   bool _awaitingEntryBreakpointId = false;
 
+  /// The last resume was a user step (`step` / `next` / `finish`) and no
+  /// source-level stop has been published since.
+  bool _steppingFromUser = false;
+
   /// The path the caller supplied, used to match gutter breakpoints.
   String? _sourcePath;
 
@@ -202,6 +206,7 @@ class CDebugger extends BaseDebugger {
     }
 
     _sourcePath = filePath;
+    lastReturn = null;
     _isCpp =
         LanguageRunnerService.resolveLanguage(
           filePath,
@@ -439,8 +444,22 @@ class CDebugger extends BaseDebugger {
     if (snapshot.filePath.isEmpty ||
         snapshot.line <= 0 ||
         snapshot.line == invalidLineNumber) {
+      // A user step can also land here: Step Into/Over on `main`'s last line
+      // returns into `dyld`start`. The process is really stopped, but nothing
+      // is published, so the session hung with the toolbar saying "running".
+      // There is no user code left to show, so let the program finish.
+      if (_steppingFromUser) {
+        _steppingFromUser = false;
+        enqueueLldbUnit(
+          'continue',
+          const <String>['continue'],
+          userAction: true,
+          retryOnTimeout: false,
+        );
+      }
       return;
     }
+    _steppingFromUser = false;
 
     // The same bogus location also shows up as an outer frame (the C runtime's
     // `start`), so drop any frame that has no usable source location.
@@ -459,6 +478,9 @@ class CDebugger extends BaseDebugger {
     variables
       ..clear()
       ..addAll(snapshot.variables);
+    // Sticky: the last returned value stays visible until another function
+    // returns (the next line usually is not a return).
+    if (snapshot.returned != null) lastReturn = snapshot.returned;
     currentPausedLine = snapshot.line;
     state = DebugState.paused;
     emitOutput(
@@ -500,6 +522,7 @@ class CDebugger extends BaseDebugger {
       userAction: true,
       retryOnTimeout: false,
     );
+    _steppingFromUser = command != 'continue';
     state = DebugState.running;
     currentPausedLine = null;
     notifyListeners();
@@ -710,6 +733,44 @@ class CDebugger extends BaseDebugger {
     }
   }
 
+  /// Lines lldb prints around every stop; hidden in an animated session so the
+  /// Console reads like Run's.
+  static final List<RegExp> _lldbChatter = <RegExp>[
+    RegExp(r'^Current executable set'),
+    RegExp(r'^Stop hook #'),
+    RegExp(r'^Breakpoint \d+:'),
+    RegExp(r'^Process \d+ (launched|resuming|exited)'),
+    RegExp(r'^error: Process must be launched'),
+    RegExp(r'^\[Paused at '),
+    RegExp(r'^-> \d+'),
+    RegExp(r'^\S+`\S+:$'), // dyld`start:
+    RegExp(r'^\s*(->)?\s+0x[0-9a-fA-F]+ <\+\d+>:'), // disassembly
+    RegExp(r'^\[lldb session ended'),
+    RegExp(r'^\[(C|C\+\+) debugging stopped\]$'),
+  ];
+
+  @override
+  @protected
+  String? quietLine(String line) {
+    final language = isCpp ? 'C++' : 'C';
+    final compiler = isCpp ? 'clang++' : 'clang';
+    if (line.startsWith('[Compiling with ')) {
+      return '[Compiling $language code with $compiler...]';
+    }
+    if (line.startsWith('[Debugging ')) {
+      return '[Running $language executable...]';
+    }
+    final exited = RegExp(r'^\[(C|C\+\+) program exited with code (-?\d+)\]$')
+        .firstMatch(line);
+    if (exited != null) {
+      return '\n[Process exited with code: ${exited.group(2)}]';
+    }
+    for (final pattern in _lldbChatter) {
+      if (pattern.hasMatch(line)) return null;
+    }
+    return line;
+  }
+
   void _emitBlock(String block) {
     for (final line in const LineSplitter().convert(block)) {
       if (line.trim().isNotEmpty) emitOutput(line);
@@ -742,6 +803,23 @@ class CDebugger extends BaseDebugger {
 const String _lldbHelperSource = r'''import json
 import sys
 
+import lldb
+
+# Depth and function of the previous stop: when the depth shrinks after a step,
+# the function we just left has returned and its value is still in the return
+# register (lldb only reports it for step-out/finish, not for step-in).
+_previous = {"depth": 0, "function": None}
+
+_MAX_CHILDREN = 16
+_SIGNED = (
+    lldb.eBasicTypeSignedChar,
+    lldb.eBasicTypeChar,
+    lldb.eBasicTypeShort,
+    lldb.eBasicTypeInt,
+    lldb.eBasicTypeLong,
+    lldb.eBasicTypeLongLong,
+)
+
 
 def _location(entity):
     entry = entity.GetLineEntry()
@@ -749,6 +827,77 @@ def _location(entity):
         "file": entry.GetFileSpec().GetFilename(),
         "line": entry.GetLine(),
     }
+
+
+def _format(value, depth=0):
+    # Structs and arrays have no value of their own, only children: show them
+    # as {x = 1, y = 2} / {10, 20, 30}. Pointers show their address (or the
+    # string a char* points at) instead of being followed.
+    summary = value.GetSummary()
+    count = value.GetNumChildren()
+    if value.GetType().IsPointerType() or count == 0 or depth > 2:
+        return value.GetValue() or summary or ""
+    if summary:
+        return summary
+    is_array = value.GetType().IsArrayType()
+    parts = []
+    for index in range(min(count, _MAX_CHILDREN)):
+        child = value.GetChildAtIndex(index)
+        text = _format(child, depth + 1)
+        parts.append(text if is_array else "%s = %s" % (child.GetName(), text))
+    if count > _MAX_CHILDREN:
+        parts.append("...")
+    return "{" + ", ".join(parts) + "}"
+
+
+def _plain_name(name):
+    return (name or "").split("(")[0]
+
+
+def _returned(target, thread, frame, depth):
+    # Only right after a finished step; a breakpoint hit in the caller leaves
+    # garbage in the register.
+    previous = _previous["function"]
+    if (
+        previous is None
+        or depth >= _previous["depth"]
+        or thread.GetStopReason() != lldb.eStopReasonPlanComplete
+    ):
+        return None
+    contexts = target.FindFunctions(_plain_name(previous))
+    if contexts.GetSize() == 0:
+        return None
+    function = contexts.GetContextAtIndex(0).GetFunction()
+    if not function.IsValid():
+        return None
+    kind = function.GetType().GetFunctionReturnType()
+    if not kind.IsValid():
+        return None
+    arm = "arm64" in target.GetTriple() or "aarch64" in target.GetTriple()
+    basic = kind.GetCanonicalType().GetBasicType()
+    size = kind.GetByteSize()
+    text = None
+    if kind.IsPointerType():
+        reg = frame.FindRegister("x0" if arm else "rax")
+        text = "0x%x" % reg.GetValueAsUnsigned() if reg.IsValid() else None
+    elif basic == lldb.eBasicTypeBool:
+        reg = frame.FindRegister("x0" if arm else "rax")
+        if reg.IsValid():
+            text = "true" if reg.GetValueAsUnsigned() & 1 else "false"
+    elif basic in (lldb.eBasicTypeFloat, lldb.eBasicTypeDouble) and arm:
+        reg = frame.FindRegister("s0" if basic == lldb.eBasicTypeFloat else "d0")
+        text = reg.GetValue() if reg.IsValid() else None
+    elif basic != lldb.eBasicTypeInvalid and basic != lldb.eBasicTypeVoid and size:
+        reg = frame.FindRegister("x0" if arm else "rax")
+        if reg.IsValid():
+            bits = size * 8
+            number = reg.GetValueAsUnsigned() & ((1 << bits) - 1)
+            if basic in _SIGNED and number >= (1 << (bits - 1)):
+                number -= 1 << bits
+            text = str(number)
+    if text is None:
+        return None
+    return {"function": _plain_name(previous), "value": text}
 
 
 def borland_snapshot(debugger, command, result, internal_dict):
@@ -769,7 +918,7 @@ def borland_snapshot(debugger, command, result, internal_dict):
                 continue
             variables.append({
                 "name": name,
-                "value": var.GetValue() or "",
+                "value": _format(var),
                 "type": var.GetTypeName() or "",
             })
 
@@ -784,6 +933,15 @@ def borland_snapshot(debugger, command, result, internal_dict):
         })
 
     location = _location(frame) if frame is not None else {"file": "", "line": 0}
+    depth = thread.GetNumFrames()
+    returned = None
+    if frame is not None:
+        try:
+            returned = _returned(target, thread, frame, depth)
+        except Exception:
+            returned = None
+        _previous["depth"] = depth
+        _previous["function"] = frame.GetFunctionName()
     payload = {
         "file": location["file"],
         "line": location["line"],
@@ -791,6 +949,8 @@ def borland_snapshot(debugger, command, result, internal_dict):
         "vars": variables,
         "stack": stack,
     }
+    if returned is not None:
+        payload["returned"] = returned
     sys.stdout.write("@@BORLAND_SNAP " + json.dumps(payload) + "\n")
     sys.stdout.flush()
 ''';

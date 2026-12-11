@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 
+import '../../services/base_debugger.dart';
 import '../../services/dart_runner_service.dart';
+import '../../services/debug_animator.dart';
 import '../../services/file_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/theme_service.dart';
@@ -17,7 +19,9 @@ import '../../utils/toggle_comment.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_about_dialog.dart';
+import '../debugger/live_values_controller.dart';
 import 'retro_menu_item.dart';
+import 'retro_toolbar.dart';
 
 class RetroMenuBar extends StatelessWidget {
   final VoidCallback? onToggleFileExplorer;
@@ -50,6 +54,13 @@ class RetroMenuBar extends StatelessWidget {
   final DartRunnerService? dartRunnerService;
   final CodeController? codeEditorController;
 
+  /// The active tab's debugger and the animator for `Run > Animate`.
+  final BaseDebugger? debugger;
+  final DebugAnimator? animator;
+
+  /// View > Live Values: shows or hides the Live Values pane.
+  final LiveValuesController? liveValues;
+
   const RetroMenuBar({
     super.key,
     this.onToggleFileExplorer,
@@ -69,7 +80,30 @@ class RetroMenuBar extends StatelessWidget {
     this.onTriggerCompletion,
     this.onUndo,
     this.onRedo,
+    this.debugger,
+    this.animator,
+    this.liveValues,
   });
+
+  /// `Run > Animate` / `Pause Animation`.
+  void _toggleAnimation() {
+    final animator = this.animator;
+    final debugger = this.debugger;
+    if (animator == null || debugger == null) return;
+    if (animator.isAnimating) {
+      animator.pause();
+      return;
+    }
+    animator.start(
+      debugger,
+      startSession: () => RetroToolbar.startDebugSession(
+        debugger: debugger,
+        fileService: fileService,
+        dartRunnerService: dartRunnerService,
+        animated: true,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +243,12 @@ class RetroMenuBar extends StatelessWidget {
                   value: 'toggle_diagnostics',
                   label: 'Toggle Diagnostics',
                 ),
+                if (liveValues != null)
+                  RetroMenuItem<String>(
+                    value: 'toggle_live_values',
+                    label: 'Live Values',
+                    checked: liveValues!.isOpen,
+                  ),
                 const RetroMenuSeparator<String>(),
                 const RetroMenuItem<String>(
                   value: 'font_increase',
@@ -312,6 +352,8 @@ class RetroMenuBar extends StatelessWidget {
                   onToggleConsole?.call();
                 } else if (value == 'toggle_diagnostics') {
                   onToggleDiagnostics?.call();
+                } else if (value == 'toggle_live_values') {
+                  liveValues?.toggle();
                 } else if (value == 'font_increase') {
                   EditorSettingsService.instance.increase();
                 } else if (value == 'font_decrease') {
@@ -356,13 +398,31 @@ class RetroMenuBar extends StatelessWidget {
             _buildMenuHeader(
               context: context,
               label: 'Run',
-              items: () => const <PopupMenuEntry<String>>[
-                RetroMenuItem<String>(
+              // Built when the popup opens, so the Animate label and the speed
+              // check mark are always live.
+              items: () => <PopupMenuEntry<String>>[
+                const RetroMenuItem<String>(
                   value: 'run',
                   label: 'Run',
                   shortcut: 'F5',
                 ),
-                RetroMenuItem<String>(value: 'stop', label: 'Stop'),
+                const RetroMenuItem<String>(value: 'stop', label: 'Stop'),
+                if (animator != null) ...[
+                  const RetroMenuSeparator<String>(),
+                  RetroMenuItem<String>(
+                    value: 'animate',
+                    label: animator!.isAnimating
+                        ? 'Pause Animation'
+                        : 'Animate',
+                    enabled: debugger?.supportsAnimation ?? false,
+                  ),
+                  for (final speed in AnimationSpeed.values)
+                    RetroMenuItem<String>(
+                      value: 'animate_speed_${speed.id}',
+                      label: 'Speed: ${speed.label}',
+                      checked: animator!.speed == speed,
+                    ),
+                ],
               ],
               onSelected: (value) {
                 if (value == 'run') {
@@ -377,6 +437,13 @@ class RetroMenuBar extends StatelessWidget {
                       debugPrint('Run menu clicked, executing code...');
                       dartRunnerService!.runCode(path, content);
                     }
+                  }
+                } else if (value == 'animate') {
+                  _toggleAnimation();
+                } else if (value.startsWith('animate_speed_')) {
+                  final id = value.substring('animate_speed_'.length);
+                  for (final speed in AnimationSpeed.values) {
+                    if (speed.id == id) animator?.setSpeed(speed);
                   }
                 } else if (value == 'stop') {
                   if (onStop != null) {

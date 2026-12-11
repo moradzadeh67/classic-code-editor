@@ -5,11 +5,13 @@ import '../../services/file_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/theme_service.dart';
 import '../../services/base_debugger.dart';
+import '../../services/debug_animator.dart';
 import '../../services/debug_service.dart';
 import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_toolbar_icons.dart';
+import '../debugger/live_values_controller.dart';
 
 class RetroToolbar extends StatelessWidget {
   final VoidCallback? onNew;
@@ -26,6 +28,13 @@ class RetroToolbar extends StatelessWidget {
   final VoidCallback? onCopy;
   final VoidCallback? onPaste;
   final BaseDebugger? debugger;
+
+  /// Drives `Animate` (slow-motion Step Into); null hides the button.
+  final DebugAnimator? animator;
+
+  /// Opens / closes the Live Values pane (works with any debug session, not
+  /// only Animate); null hides the button.
+  final LiveValuesController? liveValues;
   final FileService? fileService;
   final AnalyzerService? analyzerService;
   final DartRunnerService? dartRunnerService;
@@ -44,6 +53,8 @@ class RetroToolbar extends StatelessWidget {
     this.onCopy,
     this.onPaste,
     this.debugger,
+    this.animator,
+    this.liveValues,
     this.fileService,
     this.analyzerService,
     this.dartRunnerService,
@@ -100,9 +111,34 @@ class RetroToolbar extends StatelessWidget {
     // 28px tall ≈ Delphi 6 toolbar (22px buttons + borders/padding). No
     // vertical padding; the 2px border leaves a 24px content region.
     return ListenableBuilder(
-      listenable: Listenable.merge([?debugger, ThemeService.instance]),
+      listenable: Listenable.merge([
+        ?debugger,
+        ?animator,
+        ?liveValues,
+        ThemeService.instance,
+      ]),
       builder: (context, _) {
         final isDebugging = debugger?.state != DebugState.inactive;
+        final animating = animator?.isAnimating ?? false;
+        final animateButton =
+            animator != null && debugger != null && debugger!.supportsAnimation
+            ? <Widget>[
+                const SizedBox(width: 3),
+                _toolbarButton(
+                  iconType: animating
+                      ? RetroToolbarIconType.pauseAnimation
+                      : RetroToolbarIconType.animate,
+                  tooltip: animating ? 'Pause Animation' : 'Animate',
+                  onPressed: animating
+                      ? animator!.pause
+                      : () => animator!.start(
+                          debugger!,
+                          startSession: () =>
+                              _startDebugSession(animated: true),
+                        ),
+                ),
+              ]
+            : const <Widget>[];
 
         return Container(
           height: 35,
@@ -195,76 +231,68 @@ class RetroToolbar extends StatelessWidget {
                   _toolbarButton(
                     iconType: RetroToolbarIconType.debug,
                     tooltip: 'Start Debugging',
-                    onPressed: () {
-                      // Untitled/unsaved buffers have no path; fall back to the
-                      // displayed file name so they are debuggable too.
-                      final String? path =
-                          fileService?.currentFilePath ?? fileService?.fileName;
-                      final content =
-                          fileService?.activeTab?.content ??
-                          fileService?.fileContent ??
-                          '';
-                      if (path == null || content.trim().isEmpty) {
-                        debugPrint('Nothing to debug: no file or empty buffer');
-                        return;
-                      }
-                      // A buffer whose content clearly belongs to another
-                      // language is never compiled: same one-line answer as
-                      // Run, from the same resolver.
-                      final resolution = LanguageConfig.resolveTab(
-                        fileService?.activeTab,
-                      );
-                      if (resolution.hasMismatch) {
-                        dartRunnerService?.clearConsole();
-                        dartRunnerService?.emitOutput(
-                          resolution.mismatchMessage(
-                            fileName: path.split('/').last,
-                          ),
-                        );
-                        return;
-                      }
-                      // Printed so the IDE log shows which engine handles the
-                      // file (AsmDebugger for .s, DartDebugger for .dart).
-                      debugPrint(
-                        'Debug button clicked: ${debugger.runtimeType} -> $path',
-                      );
-                      // A debug session writes to the same Console: start it
-                      // from a clean slate like Run does.
-                      dartRunnerService?.clearConsole();
-                      debugger?.startDebugging(path, content: content);
-                    },
+                    onPressed: () => _startDebugSession(),
                   )
                 else ...[
+                  // Any manual debugger command takes over from Animate.
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stop,
                     tooltip: 'Stop Debugging',
-                    onPressed: () => debugger?.stopDebugging(),
+                    onPressed: () {
+                      animator?.pause();
+                      debugger?.stopDebugging();
+                    },
                   ),
                   const SizedBox(width: 3),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stepOver,
                     tooltip: 'Step Over',
-                    onPressed: () => debugger?.stepOver(),
+                    onPressed: () {
+                      animator?.pause();
+                      debugger?.stepOver();
+                    },
                   ),
                   const SizedBox(width: 3),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stepInto,
                     tooltip: 'Step Into',
-                    onPressed: () => debugger?.stepInto(),
+                    onPressed: () {
+                      animator?.pause();
+                      debugger?.stepInto();
+                    },
                   ),
                   const SizedBox(width: 3),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stepOut,
                     tooltip: 'Step Out',
-                    onPressed: () => debugger?.stepOut(),
+                    onPressed: () {
+                      animator?.pause();
+                      debugger?.stepOut();
+                    },
                   ),
                   const SizedBox(width: 3),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.resume,
                     tooltip: 'Continue',
-                    onPressed: () => debugger?.continueExecution(),
+                    onPressed: () {
+                      animator?.pause();
+                      debugger?.continueExecution();
+                    },
                   ),
                 ],
+                ...animateButton,
+              ],
+              if (liveValues != null) ...[
+                const SizedBox(width: 5),
+                _buildSeparator(),
+                const SizedBox(width: 5),
+                _toolbarButton(
+                  iconType: RetroToolbarIconType.liveValues,
+                  tooltip: liveValues!.isOpen
+                      ? 'Hide Live Values'
+                      : 'Show Live Values',
+                  onPressed: liveValues!.toggle,
+                ),
               ],
               const SizedBox(width: 8),
               // Theme selector lives in the remaining space and SCROLLS
@@ -284,6 +312,57 @@ class RetroToolbar extends StatelessWidget {
         );
       },
     );
+  }
+
+  bool _startDebugSession({bool animated = false}) {
+    final debugger = this.debugger;
+    if (debugger == null) return false;
+    return startDebugSession(
+      debugger: debugger,
+      fileService: fileService,
+      dartRunnerService: dartRunnerService,
+      animated: animated,
+    );
+  }
+
+  /// Starts a debug session for the active tab (the Debug button, and the
+  /// first press of Animate from the toolbar or the Run menu). Returns false
+  /// when there is nothing to debug.
+  static bool startDebugSession({
+    required BaseDebugger debugger,
+    FileService? fileService,
+    DartRunnerService? dartRunnerService,
+    bool animated = false,
+  }) {
+    // Untitled/unsaved buffers have no path; fall back to the displayed file
+    // name so they are debuggable too.
+    final String? path = fileService?.currentFilePath ?? fileService?.fileName;
+    final content =
+        fileService?.activeTab?.content ?? fileService?.fileContent ?? '';
+    if (path == null || content.trim().isEmpty) {
+      debugPrint('Nothing to debug: no file or empty buffer');
+      return false;
+    }
+    // A buffer whose content clearly belongs to another language is never
+    // compiled: same one-line answer as Run, from the same resolver.
+    final resolution = LanguageConfig.resolveTab(fileService?.activeTab);
+    if (resolution.hasMismatch) {
+      dartRunnerService?.clearConsole();
+      dartRunnerService?.emitOutput(
+        resolution.mismatchMessage(fileName: path.split('/').last),
+      );
+      return false;
+    }
+    // Printed so the IDE log shows which engine handles the file (AsmDebugger
+    // for .s, DartDebugger for .dart).
+    debugPrint('Debug button clicked: ${debugger.runtimeType} -> $path');
+    // A debug session writes to the same Console: start it from a clean slate
+    // like Run does.
+    dartRunnerService?.clearConsole();
+    // Set first: it decides how the session's very first output lines read.
+    debugger.animatedSession = animated;
+    debugger.startDebugging(path, content: content);
+    return true;
   }
 
   /// One flat toolbar button with its pixel icon and tooltip.
