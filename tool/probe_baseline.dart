@@ -20,7 +20,8 @@ import 'package:classic_code_editor/services/file_service.dart';
 import 'package:classic_code_editor/services/lsp_service.dart';
 import 'package:classic_code_editor/ui/editor/code_editor_panel.dart';
 import 'package:classic_code_editor/ui/editor/editor_metrics.dart';
-import 'package:flutter/material.dart';
+import 'package:classic_code_editor/ui/retro/retro_theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -37,8 +38,10 @@ class _QuietLspService extends LspService {
   Future<List<CompletionItem>> requestCompletion(
     String filePath,
     int line,
-    int column,
-  ) async => const <CompletionItem>[];
+    int column, {
+    int? triggerKind,
+    String? triggerCharacter,
+  }) async => const <CompletionItem>[];
 
   @override
   Future<HoverInfo?> requestHover(
@@ -87,6 +90,8 @@ class _ProbeAppState extends State<_ProbeApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    // The app's real theme: it changes how Monaco's strut is rounded.
+    theme: RetroTheme.theme,
     home: Scaffold(
       body: RepaintBoundary(
         key: _boundary,

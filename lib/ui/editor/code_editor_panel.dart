@@ -2362,6 +2362,20 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     });
   }
 
+  /// Gives a gutter digit a box exactly one row tall, top-aligned.
+  ///
+  /// `TextPainter` floors the strut's ascent and descent halves, so with Monaco
+  /// the digit's own box is 1-3 px shorter than a row. Left to the row's
+  /// centering, that put the digit at a half-pixel offset below the code and its
+  /// current-line band. A full-row box keeps the digit's top on the row's top
+  /// for every font, the way Menlo and Recursive already sit.
+  Widget _pinnedToEditorBaseline(Widget digit) {
+    return SizedBox(
+      height: _metrics.lineHeight,
+      child: Align(alignment: Alignment.topLeft, child: digit),
+    );
+  }
+
   bool _gutterRebuildQueued = false;
   int _gutterRebuildAttempts = 0;
 
@@ -2690,72 +2704,76 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                               // Numbers first: the gutter's own
                                               // scrollbar owns the right edge, so
                                               // digits stay clear of it.
-                                              Text(
-                                                '$lineNumber',
-                                                // The very same strut the code uses:
-                                                // it fixes the row height AND the
-                                                // baseline position, so the digit
-                                                // sits on the code's baseline by
-                                                // construction.
-                                                strutStyle: _metrics.strutStyle,
-                                                // Proportional leading, set
-                                                // explicitly so the ambient
-                                                // `TextHeightBehavior` cannot move
-                                                // the digit off the code's baseline.
-                                                textHeightBehavior:
-                                                    const TextHeightBehavior(
-                                                      leadingDistribution:
-                                                          TextLeadingDistribution
-                                                              .proportional,
-                                                    ),
-                                                // The caret's line is emphasised in
-                                                // the gutter too, the way Xcode and
-                                                // VS Code show the active line.
-                                                style: TextStyle(
-                                                  // Same family as the code, so a
-                                                  // number never looks foreign
-                                                  // beside the text it labels.
-                                                  fontFamily:
-                                                      _metrics.fontFamily,
-                                                  fontFamilyFallback: const [
-                                                    EditorMetrics
-                                                        .fallbackFamily,
-                                                  ],
-                                                  fontSize: _metrics
-                                                      .lineNumberFontSize,
-                                                  height:
-                                                      _metrics.lineHeight /
-                                                      _metrics
-                                                          .lineNumberFontSize,
-                                                  fontWeight:
-                                                      lineNumber == _caretLine
-                                                      ? FontWeight.bold
-                                                      : null,
-                                                  // The caret's line uses the
-                                                  // theme's strong text colour;
-                                                  // the rest are dimmed so the
-                                                  // code stays the focus, except
-                                                  // lines with a diagnostic
-                                                  // marker or the paused line.
-                                                  color:
-                                                      lineNumber == _caretLine
-                                                      ? ThemeService
-                                                            .instance
-                                                            .colors
-                                                            .text
-                                                      : (markerColor != null ||
-                                                            isPausedLine)
-                                                      ? ThemeService
-                                                            .instance
-                                                            .colors
-                                                            .editorLineNumberText
-                                                      : ThemeService
-                                                            .instance
-                                                            .colors
-                                                            .editorLineNumberText
-                                                            .withValues(
-                                                              alpha: 0.7,
-                                                            ),
+                                              _pinnedToEditorBaseline(
+                                                Text(
+                                                  '$lineNumber',
+                                                  // The very same strut the code uses:
+                                                  // it fixes the row height AND the
+                                                  // baseline position, so the digit
+                                                  // sits on the code's baseline by
+                                                  // construction.
+                                                  strutStyle:
+                                                      _metrics.strutStyle,
+                                                  // Proportional leading, set
+                                                  // explicitly so the ambient
+                                                  // `TextHeightBehavior` cannot move
+                                                  // the digit off the code's baseline.
+                                                  textHeightBehavior:
+                                                      const TextHeightBehavior(
+                                                        leadingDistribution:
+                                                            TextLeadingDistribution
+                                                                .even,
+                                                      ),
+                                                  // The caret's line is emphasised in
+                                                  // the gutter too, the way Xcode and
+                                                  // VS Code show the active line.
+                                                  style: TextStyle(
+                                                    // Same family as the code, so a
+                                                    // number never looks foreign
+                                                    // beside the text it labels.
+                                                    fontFamily:
+                                                        _metrics.fontFamily,
+                                                    fontFamilyFallback: const [
+                                                      EditorMetrics
+                                                          .fallbackFamily,
+                                                    ],
+                                                    fontSize: _metrics
+                                                        .lineNumberFontSize,
+                                                    height:
+                                                        _metrics.lineHeight /
+                                                        _metrics
+                                                            .lineNumberFontSize,
+                                                    fontWeight:
+                                                        lineNumber == _caretLine
+                                                        ? FontWeight.bold
+                                                        : null,
+                                                    // The caret's line uses the
+                                                    // theme's strong text colour;
+                                                    // the rest are dimmed so the
+                                                    // code stays the focus, except
+                                                    // lines with a diagnostic
+                                                    // marker or the paused line.
+                                                    color:
+                                                        lineNumber == _caretLine
+                                                        ? ThemeService
+                                                              .instance
+                                                              .colors
+                                                              .text
+                                                        : (markerColor !=
+                                                                  null ||
+                                                              isPausedLine)
+                                                        ? ThemeService
+                                                              .instance
+                                                              .colors
+                                                              .editorLineNumberText
+                                                        : ThemeService
+                                                              .instance
+                                                              .colors
+                                                              .editorLineNumberText
+                                                              .withValues(
+                                                                alpha: 0.7,
+                                                              ),
+                                                  ),
                                                 ),
                                               ),
                                               // Flexible so a three-digit line
