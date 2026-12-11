@@ -21,6 +21,18 @@ abstract class BaseDebugger extends ChangeNotifier {
   final List<Variable> variables = [];
   final List<StackFrame> callStack = [];
 
+  /// True for a session started by `Run > Animate` (false for a normal Debug).
+  ///
+  /// Such a session is a "watch it run" view: the Console shows only what Run
+  /// would show (see [quietLine]), the debugger sidebar stays closed, and the
+  /// Live Values panel next to the Console shows [variables] and [lastReturn].
+  /// Set before [startDebugging]; the toolbar and the Run menu do that.
+  bool animatedSession = false;
+
+  /// The function that returned just before the current stop and what it
+  /// returned, or null. Only debuggers that can read it fill this in (C/C++).
+  ReturnValue? lastReturn;
+
   final StreamController<String> _outputController =
       StreamController<String>.broadcast();
 
@@ -38,10 +50,22 @@ abstract class BaseDebugger extends ChangeNotifier {
   /// to pass plain single-line text (no trailing newline).
   @protected
   void emitOutput(String line) {
-    if (!_outputController.isClosed) {
-      _outputController.add(line);
-    }
+    if (_outputController.isClosed) return;
+    final shown = animatedSession ? quietLine(line) : line;
+    if (shown != null) _outputController.add(shown);
   }
+
+  /// How an output [line] reads in an [animatedSession]: the line itself, a
+  /// replacement (e.g. a Run-style banner), or null to hide debugger chatter.
+  /// The default keeps everything; debuggers with noisy output override it.
+  @protected
+  String? quietLine(String line) => line;
+
+  /// Whether `Run > Animate` may drive this debugger with repeated Step Into.
+  ///
+  /// True for the line-level debuggers (Dart, Python, C/C++). A debugger whose
+  /// step is not a source line (ARM64 assembly steps one instruction) opts out.
+  bool get supportsAnimation => true;
 
   // Abstract methods that each language debugger must implement
   Future<void> startDebugging(String filePath, {String? content});

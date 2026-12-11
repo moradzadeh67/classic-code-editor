@@ -40,6 +40,18 @@ class Variable {
   }
 }
 
+/// What a function returned, shown by the Live Values panel as
+/// `add() → 21`.
+class ReturnValue {
+  final String function;
+  final String value;
+
+  const ReturnValue({required this.function, required this.value});
+
+  @override
+  String toString() => '$function() → $value';
+}
+
 /// Represents a stack frame in the call stack.
 class StackFrame {
   final String name;

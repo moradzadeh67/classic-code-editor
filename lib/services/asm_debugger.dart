@@ -39,6 +39,11 @@ import 'debugger_environment.dart';
 class AsmDebugger extends CDebugger {
   AsmDebugger({super.clangPath = 'clang', super.lldbPath = 'lldb'});
 
+  /// Assembly is stepped one instruction at a time, not one source line, so
+  /// `Run > Animate` is not offered for it.
+  @override
+  bool get supportsAnimation => false;
+
   Arm64AsmMap? _asmMap;
   int? _baseAddress;
   int? _entryLine;

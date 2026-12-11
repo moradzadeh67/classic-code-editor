@@ -2124,5 +2124,28 @@ Python (pyright), C/C++ (clangd) and the offline keyword lists all take the same
 piece is `dart_snippets.snippetCompletions`, which decides *which built-in snippets exist*, not how an
 accepted snippet is inserted.
 
+### TASK-104: Animate — slow-motion Step Into (Dart, Python, C, C++)
+**Status:** ✅ DONE
+**Completed:**
+
+New `DebugAnimator` (`lib/services/debug_animator.dart`): on every pause of the active debugger it
+waits `AnimationSpeed.delay` (Slow 1200 / Normal 700 / Fast 300 ms) and calls `stepInto()`, so the
+existing `▶` marker and paused-line band move through the program in execution order. It only uses the
+`BaseDebugger` API (Rule 11), never queues two steps, cancels a waiting step when the debugger resumes
+for another reason, and stops itself when the session ends. `BaseDebugger.supportsAnimation` (false in
+`AsmDebugger`) keeps ARM64 out. UI: a toolbar button (new pixel icons `animate` / `pauseAnimation`),
+*Run > Animate* / *Pause Animation* and *Run > Speed* rows with a live check mark; a manual Step,
+Continue or Stop pauses the animation first. The Debug button's start logic moved into
+`RetroToolbar.startDebugSession` so the toolbar and the Run menu share it.
+
+Checked on the real debuggers before building: Dart's Step Into never enters `dart:` code (order
+`1, 2, 3, 6, 7, 7, 8, 4, 5`), so `DartDebugger` needed no change. C/C++ did: a step past `main`'s
+last line stopped in `dyld`start` (no source line), that stop was dropped and the session hung;
+`CDebugger` now sends `continue` for a sourceless stop that follows a user step.
+
+Tests: `debug_animator_test.dart` (9), toolbar Animate group (3), `run_menu_animate_test.dart` (3),
+opt-in `debug_animator_real_test.dart` (`BORLAND_REAL_ANIMATE_TEST=1`: Dart, Python, C, C++ all pass)
+and a Step Into case in `dart_vm_pause_test.dart` (`BORLAND_REAL_VM_TEST=1`).
+
 
 

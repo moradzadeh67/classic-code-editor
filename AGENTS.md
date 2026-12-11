@@ -76,6 +76,15 @@
   real `EditableText` (`editor_font_fallback_drift_test.dart`) and verify in the
   running app with `flutter run -d macos -t tool/probe_font_drift.dart` —
   `flutter_tester` has no system fonts, so a green suite proves nothing here
+- The strut keeps `leadingDistribution: TextLeadingDistribution.even`. With the
+  default split Monaco's ascent and descent were rounded separately under the
+  app's real `RetroTheme` and a code row came out 22 px instead of 23 (size 16),
+  drifting 1 px per line from the gutter. `probe_font_drift.dart` and the
+  default Material theme did **not** show it: measure with
+  `flutter run -d macos -t tool/probe_baseline.dart` (it uses `RetroTheme` and
+  prints `PITCH <font>@<size> code=<px> gutter=<px>`; the two must be equal for
+  every font at every size). Each gutter number sits in a box exactly one row
+  tall, top-aligned (`_pinnedToEditorBaseline`)
 - `View > Font` rows must be built when the popup opens (not in `build()`),
   or the check mark goes stale
 
@@ -237,7 +246,7 @@ lib/
 │   ├── console/ ← ConsolePanel (program + debug output)
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
-│   ├── debugger/ ← variables / call stack / breakpoints panels
+│   ├── debugger/ ← variables / call stack / breakpoints panels, live_values_panel (Animate)
 │   └── explorer/ ← File explorer panel
 │
 ├── services/ ← Business logic, SDK interaction
@@ -262,6 +271,7 @@ lib/
 │   ├── asm_debugger.dart            (ARM64 assembly debugger: registers + step-inst)
 │   ├── debugger_factory.dart        (language → debugger dispatch)
 │   ├── debugger_manager.dart        (active debugger follows the active tab)
+│   ├── debug_animator.dart          (Run > Animate: timed Step Into, not for ARM64)
 │   ├── debugger_snapshot.dart       (shared stop-payload decoder)
 │   ├── debugger_environment.dart    (FLUTTER_TEST real-process gate)
 │   └── lldb_command_queue.dart      (the only writer to lldb stdin: gate + ack + retry)

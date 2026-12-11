@@ -23,6 +23,15 @@ enum RetroToolbarIconType {
   stepInto,
   stepOut,
   resume,
+
+  /// `Animate`: a green arrow with motion lines (slow-motion stepping).
+  animate,
+
+  /// Shown instead of [animate] while the animation runs.
+  pauseAnimation,
+
+  /// Opens / closes the Live Values pane: rings around a green dot.
+  liveValues,
 }
 
 /// Classic 16-color palette (plus brown and amber for the clipboard and the
@@ -38,6 +47,7 @@ const Map<String, Color> _palette = <String, Color>{
   'u': Color(0xFF996633), // brown (clipboard)
   'r': Color(0xFFFF0000), // red
   'G': Color(0xFF008000), // green
+  'l': Color(0xFF00FF00), // lime (the Live Values dot)
 };
 
 const List<String> _newFile = <String>[
@@ -287,9 +297,71 @@ const List<String> _resume = <String>[
   '................',
 ];
 
-/// The 16 rows of [type]'s pixel icon, or null for the vector icons: the two
-/// arrows (Undo, Redo, [_UTurnArrowPainter]) and the Debug bug
-/// ([_BugPainter]).
+const List<String> _animate = <String>[
+  '................',
+  '................',
+  '................',
+  '.........G......',
+  '.........GG.....',
+  '..dd.....GGG....',
+  '.....GGGGGGGG...',
+  'dddd.GGGGGGGGG..',
+  '.....GGGGGGGG...',
+  '..dd.....GGG....',
+  '.........GG.....',
+  '.........G......',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const List<String> _pauseAnimation = <String>[
+  '................',
+  '................',
+  '................',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '....nnn..nnn....',
+  '................',
+  '................',
+  '................',
+];
+
+/// Live Values: a dark disc with two white rings and a lime dot in the middle.
+/// The one icon on an 18x18 grid (the button has room for it); it is drawn in
+/// an 18 px box, still one logical pixel per icon pixel.
+const List<String> _liveValues = <String>[
+  '........ww........',
+  '.....wwwwwwww.....',
+  '...wwwkkkkkkwww...',
+  '..wwwkkkkkkkkwww..',
+  '..wwkkkwwwwkkkww..',
+  '.wwkkkwkkkkwkkkww.',
+  '.wkkkwkkkkkkwkkkw.',
+  '.wkkwkkkllkkkwkkw.',
+  'wwkkwkkllllkkwkkww',
+  'wwkkwkkllllkkwkkww',
+  '.wkkwkkkllkkkwkkw.',
+  '.wkkkwkkkkkkwkkkw.',
+  '.wwkkkwkkkkwkkkww.',
+  '..wwkkkwwwwkkkww..',
+  '..wwwkkkkkkkkwww..',
+  '...wwwkkkkkkwww...',
+  '.....wwwwwwww.....',
+  '........ww........',
+];
+
+/// The rows of [type]'s pixel icon (16 rows of 16, 18 of 18 for Live Values),
+/// or null for the vector icons: the two arrows (Undo, Redo,
+/// [_UTurnArrowPainter]) and the Debug bug ([_BugPainter]).
 List<String>? retroToolbarIconRows(RetroToolbarIconType type) => switch (type) {
   RetroToolbarIconType.newFile => _newFile,
   RetroToolbarIconType.open => _open,
@@ -306,6 +378,9 @@ List<String>? retroToolbarIconRows(RetroToolbarIconType type) => switch (type) {
   RetroToolbarIconType.stepInto => _stepInto,
   RetroToolbarIconType.stepOut => _stepOut,
   RetroToolbarIconType.resume => _resume,
+  RetroToolbarIconType.animate => _animate,
+  RetroToolbarIconType.pauseAnimation => _pauseAnimation,
+  RetroToolbarIconType.liveValues => _liveValues,
 };
 
 /// Whether [symbol] is a pixel color of the icon palette (`.` is
@@ -313,11 +388,12 @@ List<String>? retroToolbarIconRows(RetroToolbarIconType type) => switch (type) {
 bool isRetroIconPaletteSymbol(String symbol) =>
     symbol == '.' || _palette.containsKey(symbol);
 
-/// Whole-pixel shift that centers the drawn pixels of [rows] in the 16x16
+/// Whole-pixel shift that centers the drawn pixels of [rows] in their square
 /// cell (the artwork itself may sit a little high or low in its grid).
 @visibleForTesting
 ({int dx, int dy}) centeringShift(List<String> rows) {
-  var minX = 16, maxX = -1, minY = 16, maxY = -1;
+  final cell = rows.length;
+  var minX = cell, maxX = -1, minY = cell, maxY = -1;
   for (var y = 0; y < rows.length; y++) {
     for (var x = 0; x < rows[y].length; x++) {
       if (rows[y][x] == '.') continue;
@@ -330,11 +406,13 @@ bool isRetroIconPaletteSymbol(String symbol) =>
   if (maxX < 0) return (dx: 0, dy: 0);
   final width = maxX - minX + 1;
   final height = maxY - minY + 1;
-  return (dx: (16 - width) ~/ 2 - minX, dy: (16 - height) ~/ 2 - minY);
+  return (dx: (cell - width) ~/ 2 - minX, dy: (cell - height) ~/ 2 - minY);
 }
 
-/// One toolbar icon at [size] (16 = one logical pixel per icon pixel),
-/// always centered in its box.
+/// One toolbar icon at [size] (16 = one logical pixel per icon pixel; the
+/// 18x18 Live Values icon is drawn at `size * 18 / 16`), always centered in
+/// its box.
+///
 class RetroToolbarIcon extends StatelessWidget {
   const RetroToolbarIcon(this.type, {super.key, this.size = 16});
 
@@ -349,9 +427,10 @@ class RetroToolbarIcon extends StatelessWidget {
         : type == RetroToolbarIconType.debug
         ? const _BugPainter()
         : _UTurnArrowPainter(mirrored: type == RetroToolbarIconType.redo);
+    final side = rows == null ? size : size * rows.length / 16;
     return SizedBox(
-      width: size,
-      height: size,
+      width: side,
+      height: side,
       child: CustomPaint(painter: painter),
     );
   }
@@ -365,7 +444,7 @@ class _PixelIconPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pixel = size.width / 16;
+    final pixel = size.width / rows.length;
     final paint = Paint()..isAntiAlias = false;
     for (var y = 0; y < rows.length; y++) {
       final row = rows[y];

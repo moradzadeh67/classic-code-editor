@@ -240,6 +240,22 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 
 ### 🐛 Real Multi-Language Debuggers
 - **Debug Controls:** Debug, Stop, Step Over, Step Into, Step Out, Continue
+- **Live Values:** the table button on the toolbar (or `View > Live Values`)
+  opens a pane on the right quarter of the bottom area with the variables of the
+  current stop. It works with any Debug session, not only Animate, keeps the last
+  values after the program ends, and closes with the button, the menu or its ×
+- **Animate (slow motion):** the green arrow button on the toolbar (or
+  `Run > Animate`) starts a debug session and Steps Into automatically, so the
+  `▶` marker walks through the program in execution order (e.g. 1 → 4 → 5 → 2)
+  while the Variables panel updates. `Run > Speed` picks Slow (1.2 s), Normal
+  (0.7 s) or Fast (0.3 s) per line. Press the button again (it turns into a
+  pause icon) to stop on the current line. While it runs, the debugger sidebar
+  stays closed, the Console shows only what Run would show, and a **Live Values**
+  pane on the right quarter of the bottom area lists the current variables
+  (structs and arrays expanded: `p = {x = 1, y = 2}`) and, for C/C++, the value a
+  function just returned (`add() → 21`); any manual Step, Continue or Stop
+  takes over. Available for Dart, Python, C and C++ (not ARM64 assembly, which
+  steps one instruction at a time)
 - **Breakpoint Gutter:** Click a line number to set/unset a breakpoint; the
   paused line shows a `▶` marker drawn alongside the `●` bullet (drawn as a
   painted dot, twice the size of the old glyph)

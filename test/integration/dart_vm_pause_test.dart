@@ -100,7 +100,63 @@ void main() {
       // ignore: avoid_print
       print('Console transcript:\n${console.join('\n')}');
     }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('repeated Step Into walks user code and never hangs in the SDK', () async {
+      // `print` lives in `dart:core`: a Step Into on line 7 must come back to
+      // user code (or end the program), never stay silently paused in the SDK.
+      await File(scriptPath).writeAsString(
+        'void main() {\n'
+        '  var a = 1;\n'
+        '  greet(a);\n'
+        '  print("done");\n'
+        '}\n'
+        'void greet(int n) {\n'
+        '  print("hi \$n");\n'
+        '}\n',
+      );
+      final debugger = DartDebugger();
+      addTearDown(debugger.dispose);
+      final console = <String>[];
+      final subscription = debugger.output.listen(console.add);
+      addTearDown(subscription.cancel);
+
+      await debugger.startDebugging(scriptPath);
+      expect(await _waitForPause(debugger), isTrue, reason: console.join('\n'));
+
+      final visited = <int>[debugger.currentPausedLine!];
+      for (var step = 0; step < 40; step++) {
+        await debugger.stepInto();
+        final settled = await _waitForPauseOrEnd(debugger);
+        if (!settled) {
+          fail(
+            'Step Into never settled after lines $visited.\n'
+            'Console:\n${console.join('\n')}',
+          );
+        }
+        if (debugger.state == DebugState.inactive) break;
+        visited.add(debugger.currentPausedLine!);
+      }
+
+      // ignore: avoid_print
+      print('Step Into order: $visited\nConsole:\n${console.join('\n')}');
+      expect(debugger.state, DebugState.inactive, reason: 'program ended');
+      expect(visited, contains(7), reason: 'stepped into greet');
+      expect(visited, contains(4), reason: 'came back to main');
+    }, timeout: const Timeout(Duration(minutes: 2)));
   }, skip: enabled ? null : 'set BORLAND_REAL_VM_TEST=1 to run this test');
+}
+
+/// Polls until [debugger] is paused or the session ended; false after ~10s
+/// of neither (a step that got stuck).
+Future<bool> _waitForPauseOrEnd(DartDebugger debugger) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    if (debugger.state == DebugState.paused ||
+        debugger.state == DebugState.inactive) {
+      return true;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  return false;
 }
 
 /// Polls [debugger] until it reports [DebugState.paused] or ~20s elapse.

@@ -315,11 +315,13 @@ the shell never needs to know which languages exist. See
 | `dart_debugger.dart` | Drives the real **Dart VM Service** through `VmServiceClient`. |
 | `python_debugger.dart` | Runs a generated `sys.settrace` tracer driver. |
 | `asm_debugger.dart` | ARM64 Assembly: assembles with `clang -g -arch arm64` and drives the same `lldb` driver, reporting `x0`..`x28`/`fp`/`lr`/`sp`/`pc`/`cpsr` as Variables plus a one-instruction disassembly. |
-| `c_debugger.dart` | Compiles with `clang -g -O0` and attaches `lldb`, injecting a helper stop-hook. |
+| `c_debugger.dart` | Compiles with `clang -g -O0` and attaches `lldb`, injecting a helper stop-hook. A user step that stops in code with no source line (Step past `main`'s last line lands in `dyld`start`) sends `continue`, so the program finishes instead of hanging. |
 | `lldb_command_queue.dart` | The only writer to lldb's stdin: one command in flight behind a quiet-window gate, an `@@ACK n` sentinel per non-resuming command, one idempotent retry, and `close()` for Stop. Owns the inferior pid parsed from `Process <pid> launched`. |
 | `debugger_factory.dart` | Maps a `LanguageConfig` (extension) to one of the four debuggers (Dart, Python, C/C++, ARM64); instances are reused so breakpoints survive tab/language switches. |
 | `debugger_manager.dart` | Keeps the active debugger in sync with the active tab. Stops a *running* session when the language changes; never clears breakpoints. |
-| `debugger_snapshot.dart` | One shared JSON decoder for the `@@BORLAND_SNAP` / `@@BORLAND_PAUSED` stop payloads. |
+| `debug_animator.dart` | `Run > Animate`: on every pause of the active debugger it waits `AnimationSpeed.delay` (1200/700/300 ms) and calls `stepInto()`. Only uses the `BaseDebugger` API; stops itself when the session ends, and any manual Step/Continue/Stop calls `pause()` first. Never more than one step queued. Debuggers opt out through `BaseDebugger.supportsAnimation` (false for `AsmDebugger`). |
+| `debugger_snapshot.dart` | One shared JSON decoder for the `@@BORLAND_SNAP` / `@@BORLAND_PAUSED` stop payloads (optionally `returned: {function, value}`). |
+| `base_debugger.dart` (Animate) | `animatedSession` marks a session started by Run > Animate: `emitOutput` then passes each line through `quietLine` (C/C++ drops lldb chatter and rewrites banners to Run's wording), `PanelLayout` keeps the sidebar closed. `LiveValuesPanel` (right quarter of the bottom area) is independent of Animate: its open state is `LiveValuesController`, shared by the toolbar button, `View > Live Values` and `PanelLayout`; an animated session also opens it, and the panel keeps its own copy of the last stop so it survives the session's end. `lastReturn` is sticky until another function returns. The lldb helper formats structs/arrays from their children and reads the return register (`x0`/`s0`/`d0`, `rax` on x86_64) when a finished step leaves a function. |
 | `debugger_environment.dart` | Test seam: short-circuits real process spawns while `FLUTTER_TEST` is set (`BORLAND_REAL_VM_TEST=1` opts back in). |
 | `utils/vm_service_client.dart` | Minimal JSON-RPC client over `dart:io` `WebSocket` for the VM Service. |
 

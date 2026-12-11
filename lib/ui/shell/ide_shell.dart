@@ -17,6 +17,8 @@ import '../../services/lsp_service.dart';
 import '../../models/language_config.dart';
 import '../../services/terminal_service.dart';
 import '../../services/unsaved_buffer_workspace.dart';
+import '../../services/debug_animator.dart';
+import '../debugger/live_values_controller.dart';
 import '../../services/debugger_manager.dart';
 import '../../utils/app_shortcuts.dart';
 import '../../utils/line_edit.dart';
@@ -76,6 +78,13 @@ class _IDEShellState extends State<IDEShell> {
     _fileService,
     preferredLanguage: () => _fileService.activeLanguageOverride,
   );
+
+  /// `Run > Animate`: slow-motion Step Into on the active debugger.
+  final DebugAnimator _debugAnimator = DebugAnimator();
+
+  /// Open/closed state of the Live Values pane, shared by the toolbar button,
+  /// the View menu and the panel layout.
+  final LiveValuesController _liveValues = LiveValuesController();
 
   /// Forwards every language debugger's output into the shared Console stream.
   final List<StreamSubscription<String>> _debuggerOutputSubscriptions = [];
@@ -195,6 +204,8 @@ class _IDEShellState extends State<IDEShell> {
     for (final subscription in _debuggerOutputSubscriptions) {
       unawaited(subscription.cancel());
     }
+    _debugAnimator.dispose();
+    _liveValues.dispose();
     _debuggerManager.dispose();
     _dartRunnerService.dispose();
     _terminalService.dispose();
@@ -709,6 +720,9 @@ class _IDEShellState extends State<IDEShell> {
                         _editorKey.currentState?.triggerCompletionFromCommand(),
                     onUndo: () => _runEditorCommand(EditorCommand.undo),
                     onRedo: () => _runEditorCommand(EditorCommand.redo),
+                    debugger: _debuggerManager.activeDebugger,
+                    animator: _debugAnimator,
+                    liveValues: _liveValues,
                   ),
                   // NOTE: deliberately NOT `const` so their build() re-runs when
                   // the theme changes.
@@ -722,6 +736,8 @@ class _IDEShellState extends State<IDEShell> {
                     analyzerService: _analyzerService,
                     dartRunnerService: _dartRunnerService,
                     debugger: _debuggerManager.activeDebugger,
+                    animator: _debugAnimator,
+                    liveValues: _liveValues,
                   ),
                   Expanded(
                     child: PanelLayout(
@@ -748,6 +764,7 @@ class _IDEShellState extends State<IDEShell> {
                       codeEditorController: _codeController,
                       editorKey: _editorKey,
                       onCaretChanged: _onCaretChanged,
+                      liveValues: _liveValues,
                     ),
                   ),
                   RetroStatusBar(

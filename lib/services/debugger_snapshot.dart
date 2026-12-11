@@ -22,7 +22,12 @@ class DebugSnapshot {
     required this.reason,
     required this.variables,
     required this.stack,
+    this.returned,
   });
+
+  /// The function that returned just before this stop, if the runtime told us
+  /// (`"returned": {"function": ..., "value": ...}`).
+  final ReturnValue? returned;
 
   final String filePath;
   final int line;
@@ -74,12 +79,24 @@ class DebugSnapshot {
         }
       }
 
+      ReturnValue? returned;
+      final rawReturned = decoded['returned'];
+      if (rawReturned is Map &&
+          rawReturned['function'] is String &&
+          rawReturned['value'] is String) {
+        returned = ReturnValue(
+          function: rawReturned['function'] as String,
+          value: rawReturned['value'] as String,
+        );
+      }
+
       return DebugSnapshot(
         filePath: file,
         line: line,
         reason: reason,
         variables: variables,
         stack: stack,
+        returned: returned,
       );
     } catch (e) {
       debugPrint('[DebugSnapshot] Malformed payload: $e');
