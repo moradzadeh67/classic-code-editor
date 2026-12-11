@@ -84,6 +84,13 @@ class EditorMetrics {
       fontFamilyFallback: const <String>[fallbackFamily],
       fontSize: fontSize,
       height: lineHeightFactor,
+      // `even` is required for Monaco under the app's real ThemeData: with the
+      // default (proportional) split the strut's ascent and descent are
+      // rounded separately and Monaco came out 1-3 px short of [lineHeight]
+      // (22 instead of 23 at size 16), so the code drifted 1 px per line away
+      // from the gutter. Measured with tool/probe_baseline.dart (needs
+      // `theme: RetroTheme.theme`); Menlo and Recursive are exact either way.
+      leadingDistribution: TextLeadingDistribution.even,
       forceStrutHeight: forceStrutHeight,
     );
 
