@@ -1284,6 +1284,23 @@ void main() {
       expect(controller.selection, const TextSelection.collapsed(offset: 11));
     });
 
+    testWidgets('J+K+L together moves the caret one character forward', (
+      tester,
+    ) async {
+      final controller = await pumpEditor(tester, 'print(1)\nx', caret: 2);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyL);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyL);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+      await tester.pumpAndSettle();
+
+      expect(controller.text, 'print(1)\nx');
+      expect(controller.selection, const TextSelection.collapsed(offset: 3));
+    });
+
     testWidgets('K then J typed one after the other is not a chord', (
       tester,
     ) async {

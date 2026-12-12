@@ -327,6 +327,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('Cmd + /', 'Toggle Comment'),
         ('Ctrl + D', 'Duplicate Line (also Cmd + Shift + D)'),
         ('J + K together', 'Go to End of Line'),
+        ('J + K + L together', 'Move Caret One Character Forward'),
         ('Tab', 'Indent Line / Selection'),
         ('Shift + Tab', 'Outdent Line / Selection'),
         (

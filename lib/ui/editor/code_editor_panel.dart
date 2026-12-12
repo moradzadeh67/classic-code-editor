@@ -2092,8 +2092,13 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   /// when the key was consumed.
   bool _tryStatementChord(KeyDownEvent event) {
     final key = event.physicalKey;
-    if (!_statementChordKeys.contains(key)) return false;
+    if (!_statementChordKeys.contains(key) && key != _stepChordExtraKey) {
+      return false;
+    }
     _chordKeyCharacters[key] = event.character;
+    _chordPressOrder
+      ..remove(key)
+      ..add(key);
 
     final keyboard = HardwareKeyboard.instance;
     if (keyboard.isControlPressed ||
@@ -2101,8 +2106,16 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         keyboard.isAltPressed) {
       return false;
     }
+    final held = keyboard.physicalKeysPressed;
+    final allThree =
+        _statementChordKeys.every(held.contains) &&
+        held.contains(_stepChordExtraKey);
+    if (allThree) return _stepOneCharacter(key);
+
+    // J+K (without L): go to the end of the line.
+    if (key == _stepChordExtraKey) return false;
     final other = _statementChordKeys.firstWhere((k) => k != key);
-    if (!keyboard.physicalKeysPressed.contains(other)) return false;
+    if (!held.contains(other)) return false;
 
     final selection = _controller.selection;
     if (!selection.isValid || !selection.isCollapsed) return false;
@@ -2120,10 +2133,66 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     }
 
     final end = lineEndOffset(text: text, caret: caret);
+    // Remember where the caret was, in case L joins the chord: J+K+L must
+    // step one character from here, not from the end of the line.
+    _chordOrigin = (text: text, caret: caret, endCaret: end);
+    // This key was consumed; it typed nothing to take back later.
+    _chordKeyCharacters[key] = null;
     // A real edit (not `_programmaticText`): the tab must see it.
     _controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: end),
+    );
+    _dismissCompletion();
+    _dismissHover();
+    return true;
+  }
+
+  /// The third key of the "one character forward" chord (J+K+L).
+  static final PhysicalKeyboardKey _stepChordExtraKey =
+      PhysicalKeyboardKey.keyL;
+
+  /// Order in which the chord keys went down, newest last.
+  final List<PhysicalKeyboardKey> _chordPressOrder = <PhysicalKeyboardKey>[];
+
+  /// Where the caret was before J+K sent it to the end of the line, so a late
+  /// L can undo that jump. Only valid while the editor still shows exactly the
+  /// state the jump produced.
+  ({String text, int caret, int endCaret})? _chordOrigin;
+
+  /// J, K and L held together: move the caret exactly one character forward.
+  /// Nothing is added to the text.
+  bool _stepOneCharacter(PhysicalKeyboardKey key) {
+    final selection = _controller.selection;
+    if (!selection.isValid || !selection.isCollapsed) return false;
+
+    var text = _controller.text;
+    var caret = selection.start;
+
+    final origin = _chordOrigin;
+    _chordOrigin = null;
+    if (origin != null && origin.text == text && origin.endCaret == caret) {
+      // J+K already jumped to the end of the line: go back to where it began.
+      caret = origin.caret;
+    } else {
+      // Take back what the first two keys typed, in the order they were typed.
+      final typedKeys = _chordPressOrder.where((k) => k != key).toList();
+      final typed = typedKeys.map((k) => _chordKeyCharacters[k] ?? '').join();
+      if (typed.isNotEmpty &&
+          caret >= typed.length &&
+          text.substring(caret - typed.length, caret) == typed) {
+        text = text.replaceRange(caret - typed.length, caret, '');
+        caret -= typed.length;
+      }
+    }
+
+    // This key was consumed; it typed nothing to take back later.
+    _chordKeyCharacters[key] = null;
+    final next = caret < text.length ? caret + 1 : caret;
+    // A real edit (not `_programmaticText`): the tab must see it.
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: next),
     );
     _dismissCompletion();
     _dismissHover();
