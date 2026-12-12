@@ -2074,25 +2074,44 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     return false;
   }
 
-  /// The two keys of the "go to end of line" chord (physical, so it works on
-  /// any keyboard layout).
-  static final Set<PhysicalKeyboardKey> _statementChordKeys =
-      <PhysicalKeyboardKey>{PhysicalKeyboardKey.keyJ, PhysicalKeyboardKey.keyK};
+  /// Two-key chords (physical keys, so they work on any keyboard layout). Each
+  /// one moves the caret and adds nothing to the text:
+  ///  * J + K: to the end of the current line.
+  ///  * F + D: exactly one character forward (onto the next line when the
+  ///    caret is at the end of a line).
+  ///  * S + D: exactly one character back (onto the previous line when the
+  ///    caret is at the start of a line).
+  static final List<_CaretChord> _caretChords = <_CaretChord>[
+    _CaretChord(
+      PhysicalKeyboardKey.keyJ,
+      PhysicalKeyboardKey.keyK,
+      (text, caret) => lineEndOffset(text: text, caret: caret),
+    ),
+    _CaretChord(
+      PhysicalKeyboardKey.keyF,
+      PhysicalKeyboardKey.keyD,
+      (text, caret) => caret < text.length ? caret + 1 : caret,
+    ),
+    _CaretChord(
+      PhysicalKeyboardKey.keyS,
+      PhysicalKeyboardKey.keyD,
+      (text, caret) => caret > 0 ? caret - 1 : caret,
+    ),
+  ];
 
   /// Character each chord key typed when it went down, so the chord can take
   /// the first key's letter back out of the text.
   final Map<PhysicalKeyboardKey, String?> _chordKeyCharacters =
       <PhysicalKeyboardKey, String?>{};
 
-  /// J and K held down together: move the caret to the end of its line.
-  /// Nothing is added to the text.
+  /// Two keys held down together act on the caret (see [_caretChords]).
   ///
   /// Only a real chord counts (the other key is still held when this one goes
   /// down), so typing `k` and then `j` normally is left alone. Returns true
   /// when the key was consumed.
   bool _tryStatementChord(KeyDownEvent event) {
     final key = event.physicalKey;
-    if (!_statementChordKeys.contains(key)) return false;
+    if (!_caretChords.any((c) => c.a == key || c.b == key)) return false;
     _chordKeyCharacters[key] = event.character;
 
     final keyboard = HardwareKeyboard.instance;
@@ -2101,8 +2120,20 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         keyboard.isAltPressed) {
       return false;
     }
-    final other = _statementChordKeys.firstWhere((k) => k != key);
-    if (!keyboard.physicalKeysPressed.contains(other)) return false;
+    // D belongs to two chords: the partner that is held decides which one.
+    final held = keyboard.physicalKeysPressed;
+    _CaretChord? chord;
+    PhysicalKeyboardKey? other;
+    for (final c in _caretChords) {
+      if (c.a != key && c.b != key) continue;
+      final partner = c.a == key ? c.b : c.a;
+      if (held.contains(partner)) {
+        chord = c;
+        other = partner;
+        break;
+      }
+    }
+    if (chord == null || other == null) return false;
 
     final selection = _controller.selection;
     if (!selection.isValid || !selection.isCollapsed) return false;
@@ -2119,11 +2150,12 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       caret -= typed.length;
     }
 
-    final end = lineEndOffset(text: text, caret: caret);
+    // This key was consumed; it typed nothing to take back later.
+    _chordKeyCharacters[key] = null;
     // A real edit (not `_programmaticText`): the tab must see it.
     _controller.value = TextEditingValue(
       text: text,
-      selection: TextSelection.collapsed(offset: end),
+      selection: TextSelection.collapsed(offset: chord.target(text, caret)),
     );
     _dismissCompletion();
     _dismissHover();
@@ -3170,4 +3202,15 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       ),
     );
   }
+}
+
+/// A two-key caret chord: [a] and [b] held together move the caret to
+/// [target] (computed from the text and caret after the first key's letter
+/// has been taken back).
+class _CaretChord {
+  const _CaretChord(this.a, this.b, this.target);
+
+  final PhysicalKeyboardKey a;
+  final PhysicalKeyboardKey b;
+  final int Function(String text, int caret) target;
 }
