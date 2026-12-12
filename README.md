@@ -307,7 +307,8 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - `Cmd+Shift+D` — Duplicate line
 - `Ctrl+D` — Duplicate line (all languages)
 - `J` + `K` pressed together — Go to end of line (all languages, adds nothing)
-- `J` + `K` + `L` pressed together — Move the caret exactly one character forward (all languages, adds nothing; at the end of a line it steps onto the next line)
+- `F` + `D` pressed together — Move the caret exactly one character forward (all languages, adds nothing; at the end of a line it steps onto the next line)
+- `S` + `D` pressed together — Move the caret exactly one character back (all languages, adds nothing; at the start of a line it steps onto the previous line)
 - `Cmd+X` / `Cmd+C` / `Cmd+V` — Cut / Copy / Paste
 - `Cmd+` / `Cmd-` / `Cmd0` — Editor font size (increase / decrease / reset)
 - `↑` / `↓` — Navigate autocomplete
@@ -318,7 +319,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 
 > **Test coverage:** Automated tests cover the toolbar Cut / Copy / Paste / Undo / Redo buttons and their
 > raised / sunken press state, the explorer right-click menu (menu items, Rename, Move to Trash, New File),
-> `Ctrl+D`, `J` + `K` (not when typed one after the other), `J` + `K` + `L`, `Tab` /
+> `Ctrl+D`, `J` + `K`, `F` + `D` and `S` + `D` (not when typed one after the other), `Tab` /
 > `Shift+Tab` indent and popup navigation, `Enter` / `Esc` / `↑` / `↓` in autocomplete, the font zoom key
 > mapping, and `Cmd+Enter` to commit in Source Control. The key bindings handled by the IDE shell (`Cmd+S`,
 > `Cmd+N`, `Cmd+O`, `Cmd+Shift+O`, `Cmd+W`, `F5`, `Cmd+Shift+S`, `Cmd+Y`, `Cmd+L`, `Cmd+/`, `Cmd+Shift+D`,
