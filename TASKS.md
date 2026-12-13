@@ -2149,3 +2149,41 @@ and a Step Into case in `dart_vm_pause_test.dart` (`BORLAND_REAL_VM_TEST=1`).
 
 
 
+### TASK-105: C/C++ prompts are visible before stdin input (unbuffered stdout in Run)
+**Phase:** 29
+**Status:** ✅ DONE
+**Completed:**
+
+**Cause.** `_runC` / `_runCpp` in `lib/services/language_runner_service.dart` start the binary with
+`Process.start`, so the program's stdout is a **pipe** and C stdio fully buffers a pipe. A prompt without
+a newline (`printf("Enter two numbers: "); scanf(...)`) therefore stayed in the buffer while the program
+blocked in `scanf`: the Console showed only `[Running C executable...]`, and nothing told the user that
+the program was waiting for the Input bar.
+
+**Fix.** One shared constant, `kStdoutUnbufferSource`, holds a constructor-only translation unit:
+
+```c
+#include <stdio.h>
+__attribute__((constructor)) static void ide_unbuffer(void) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+}
+```
+
+`_runC` writes it to `ide_unbuffer.c` and `_runCpp` to `ide_unbuffer.cpp` inside the run's temp directory
+and appends it to the clang arguments (`['-o', execFile, sourceFile.path, unbufferFile.path]`, C++
+`-std=c++17` unchanged). The helper is a **second** compilation unit: the user's file is never modified or
+prepended to, so line numbers stay theirs, and nothing outside Run's C/C++ path changed (`c_debugger.dart`,
+the ASM runner and the UI are untouched; no new dependencies).
+
+**Tests.** New `test/services/language_runner_stdin_prompt_test.dart` uses the real toolchain (group
+skipped when `clang` / `clang++` is not installed) and, for both C and C++, waits for the prompt on
+`outputStream` **before** calling `sendInput('4 5')` (20 s timeout), then asserts `20`, the echoed `> 4 5`
+and exit code 0. A second case per language compiles a source whose line 3 is broken and asserts the
+compiler still reports `main.c:3:` / `main.cpp:3:` — proof the helper never shifts the user's lines.
+`tearDown` kills the run before awaiting it, so a failing test cannot leave a blocked `scanf` behind.
+Verified the tests fail without the fix: with the helper removed from the clang arguments both prompt
+cases time out with "stdout is still block-buffered", while the line-number cases keep passing.
+
+**Verification.** `flutter analyze` clean; full `flutter test` 779 pass / 14 skipped (the opt-in
+`BORLAND_REAL_*` gates and this file's compiler gates). `outputStream` is a broadcast stream, so the
+tests `pumpEventQueue()` after a run before asserting on the tail of the output.

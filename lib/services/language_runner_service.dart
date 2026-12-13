@@ -8,6 +8,27 @@ import '../models/language_config.dart';
 import 'file_service.dart';
 import 'tool_path_resolver.dart';
 
+/// Source of a tiny constructor-only translation unit that switches C stdio's
+/// stdout to unbuffered mode.
+///
+/// `Process.start` hands the program a pipe, and C stdio is **fully buffered**
+/// on a pipe, so `printf("Enter numbers: ")` without a newline sits in the
+/// buffer until the program exits (or 4 KB fill up). The Console therefore
+/// showed nothing while the program was blocked in `scanf`, and the user could
+/// not tell that it was waiting for input.
+///
+/// The fix is compiled **alongside** the user's file, never prepended to it:
+/// `__attribute__((constructor))` runs before `main`, so the prompt is flushed
+/// the moment it is printed, and every error line still points at the user's
+/// own line numbers.
+const String kStdoutUnbufferSource = '''
+#include <stdio.h>
+
+__attribute__((constructor)) static void ide_unbuffer(void) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+}
+''';
+
 /// A unified service responsible for executing code in multiple languages
 /// (Dart, Python, C, C++) by determining the configuration based on file extension,
 /// compiling if necessary, capturing stdout/stderr streams, and managing process lifecycle.
@@ -297,6 +318,11 @@ class LanguageRunnerService extends ChangeNotifier {
 
     final sourceFile = File('${tempDir.path}/main.c');
     await sourceFile.writeAsString(content);
+    // Unbuffered stdout for the *program*, as a second compilation unit: the
+    // user's file keeps its own bytes and line numbers (see
+    // [kStdoutUnbufferSource]).
+    final unbufferFile = File('${tempDir.path}/ide_unbuffer.c');
+    await unbufferFile.writeAsString(kStdoutUnbufferSource);
     final execFile = '${tempDir.path}/main_c_exec';
 
     _outputController.add('[Compiling C code with clang...]\n');
@@ -304,7 +330,7 @@ class LanguageRunnerService extends ChangeNotifier {
     try {
       final compileProcess = await Process.run(
         clangExec,
-        ['-o', execFile, sourceFile.path],
+        ['-o', execFile, sourceFile.path, unbufferFile.path],
         workingDirectory: tempDir.path,
         environment: await _childEnvironment(),
       );
@@ -347,6 +373,9 @@ class LanguageRunnerService extends ChangeNotifier {
 
     final sourceFile = File('${tempDir.path}/main.cpp');
     await sourceFile.writeAsString(content);
+    // Same helper as C, compiled with clang++ (see [kStdoutUnbufferSource]).
+    final unbufferFile = File('${tempDir.path}/ide_unbuffer.cpp');
+    await unbufferFile.writeAsString(kStdoutUnbufferSource);
     final execFile = '${tempDir.path}/main_cpp_exec';
 
     _outputController.add('[Compiling C++ code with clang++...]\n');
@@ -354,7 +383,7 @@ class LanguageRunnerService extends ChangeNotifier {
     try {
       final compileProcess = await Process.run(
         clangCppExec,
-        ['-std=c++17', '-o', execFile, sourceFile.path],
+        ['-std=c++17', '-o', execFile, sourceFile.path, unbufferFile.path],
         workingDirectory: tempDir.path,
         environment: await _childEnvironment(),
       );

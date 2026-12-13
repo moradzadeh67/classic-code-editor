@@ -291,6 +291,9 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Debug Output Bridge:** Debugger banners, pauses and exit codes stream into
   the Console, so a session is never silent
 - **Interactive Stdin:** Send input to running programs
+- **C/C++ prompts appear before you type:** Run compiles a tiny helper next to
+  your file (never inside it) whose constructor switches stdout to unbuffered,
+  so a `printf` without a newline shows up while the program waits in `scanf`
 - **Copy All / Copy Errors:** One-click clipboard export
 
 ### ⌨️ Keyboard Shortcuts
