@@ -394,7 +394,7 @@ output and a session is never silent.
 | CompileFlagsEnsurer | 23 | ✅ | Creates `compile_flags.txt` for clangd when missing (repairs its own old format) |
 | UnsavedBufferWorkspace | 24 | ✅ | `untitled.<ext>` documents in a temp workspace so servers can analyze unsaved buffers |
 | TerminalService | 12 | ✅ | Integrated terminal |
-| LanguageRunnerService | 14 | ✅ | Execute Python/C/C++ |
+| LanguageRunnerService | 14 | ✅ | Execute Python/C/C++ (C/C++ stdout unbuffered by a helper compiled alongside, never inside, the user's file) |
 | DartDebugger | 13/15 | ✅ | Dart debugging via the VM Service |
 | PythonDebugger | 15 | ✅ | Python debugging via `sys.settrace` |
 | CDebugger | 15 | ✅ | C/C++ debugging via `clang` + `lldb` |
