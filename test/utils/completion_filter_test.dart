@@ -460,4 +460,121 @@ void main() {
       expect(CompletionFilter.mruValueFor('item1'), greaterThan(0));
     });
   });
+
+  test(
+    'common statement keywords rank before rare ones with the same prefix',
+    () {
+      final items = [
+        CompletionItem(
+          label: 'restrict',
+          kind: 'keyword',
+          kindInt: 14,
+          sortText: '1',
+        ),
+        CompletionItem(
+          label: 'return expression;',
+          kind: 'snippet',
+          kindInt: 15,
+          insertTextFormat: 2,
+          insertText: r'return ${1:expression};',
+          sortText: '2',
+        ),
+        CompletionItem(
+          label: 'realpath',
+          kind: 'function',
+          kindInt: 3,
+          sortText: '0',
+        ),
+      ];
+      final result = CompletionFilter.filter(items, 're');
+      expect(result.first.label, 'return expression;');
+    },
+  );
+
+  group('context ranking', () {
+    test('a statement keyword sinks inside an expression', () {
+      final items = [
+        CompletionItem(label: 'return', kind: 'keyword', kindInt: 14),
+        CompletionItem(label: 'result', kind: 'variable', kindInt: 6),
+      ];
+      const text = 'long x = re';
+      final ranked = CompletionFilter.filter(
+        items,
+        're',
+        documentText: text,
+        offset: text.length,
+      );
+      expect(ranked.first.label, 'result');
+    });
+
+    test('words the file already uses come before unused ones', () {
+      final items = [
+        CompletionItem(label: 'towlower', kind: 'function', kindInt: 3),
+        CompletionItem(label: 'total', kind: 'variable', kindInt: 6),
+      ];
+      const text = 'long total;\nx = to';
+      final ranked = CompletionFilter.filter(
+        items,
+        'to',
+        documentText: text,
+        offset: text.length,
+      );
+      expect(ranked.first.label, 'total');
+    });
+
+    test('isStatementStart', () {
+      expect(CompletionFilter.isStatementStart('  re', 4), isTrue);
+      expect(CompletionFilter.isStatementStart('a; re', 5), isTrue);
+      expect(CompletionFilter.isStatementStart('x = re', 6), isFalse);
+      expect(CompletionFilter.isStatementStart('f(re', 4), isFalse);
+    });
+  });
+
+  group('preprocessor directives', () {
+    test('preprocessorPrefix only fires after a line-leading #', () {
+      expect(CompletionFilter.preprocessorPrefix('#', 1), '');
+      expect(CompletionFilter.preprocessorPrefix('int a;\n  #inc', 13), 'inc');
+      expect(CompletionFilter.preprocessorPrefix('x # y', 5), isNull);
+      expect(CompletionFilter.preprocessorPrefix('#include <', 10), isNull);
+    });
+
+    test('include is offered first', () {
+      final items = CompletionFilter.preprocessorCompletions();
+      expect(items.first.label, 'include <>');
+      final ranked = CompletionFilter.filter(items, 'in');
+      expect(ranked.first.label, 'include <>');
+      expect(ranked[1].label, 'include ""');
+    });
+  });
+
+  test('include <st: common headers first, stdio.h on top', () {
+    final items = [
+      for (final name in [
+        'standards.h>',
+        'stab.h>',
+        'stdalign.h>',
+        'stdbool.h>',
+        'stdio.h>',
+        'stdlib.h>',
+      ])
+        CompletionItem(
+          label: name,
+          kind: 'file',
+          kindInt: 17,
+          filterText: name,
+        ),
+    ];
+    const text = '#include <st';
+    final ranked = CompletionFilter.filter(
+      items,
+      'st',
+      documentText: text,
+      offset: text.length,
+    );
+    expect(ranked.map((i) => i.label).take(3).toList(), [
+      'stdio.h>',
+      'stdlib.h>',
+      'stdbool.h>',
+    ]);
+  });
 }

@@ -35,7 +35,9 @@ const Set<int> callableCompletionKinds = {2, 3, 4};
 ///   [collapseToEmptyCall].
 /// - Any other snippet (`insertTextFormat == 2`) is expanded through
 ///   [SnippetExpander] with [indent]; the server's own snippet is authoritative,
-///   so no parentheses are ever appended to it.
+///   so no parentheses are ever appended to it. With [emptyPlaceholders]
+///   (server snippets) the placeholder words are dropped, so `if` inserts
+///   `if () {…}` with the caret inside the parentheses.
 /// - A plain callable item (`method` = 2, `function` = 3, `constructor` = 4)
 ///   gets `()` and the caret is placed between them, unless the inserted text
 ///   already contains `(`, the document already has `(` right after the caret
@@ -49,6 +51,7 @@ CompletionInsertion buildCompletionInsertion({
   String? kind,
   String? indent,
   bool nextCharIsParen = false,
+  bool emptyPlaceholders = false,
 }) {
   if (insertText.isEmpty) {
     return const CompletionInsertion(text: '', caretOffset: 0);
@@ -65,7 +68,11 @@ CompletionInsertion buildCompletionInsertion({
       );
     }
 
-    final expanded = SnippetExpander.expand(insertText, indent: indent ?? '');
+    final expanded = SnippetExpander.expand(
+      insertText,
+      indent: indent ?? '',
+      emptyPlaceholders: emptyPlaceholders,
+    );
     return CompletionInsertion(text: expanded.$1, caretOffset: expanded.$2);
   }
 

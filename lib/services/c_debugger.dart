@@ -33,7 +33,10 @@ import 'lldb_command_queue.dart';
 /// Known limitations, documented deliberately:
 ///  * requires `clang`/`clang++` and `lldb` on the PATH (the same toolchain the
 ///    runner already relies on for compiling);
-///  * a program that reads stdin shares the command pipe with lldb;
+///  * the program reads stdin from its own FIFO (`target.input-path`), fed by
+///    [sendProgramInput]; without `mkfifo` it falls back to sharing lldb's
+///    command pipe, where `scanf` reads lldb commands instead of the user's
+///    input;
 ///  * breakpoints are set by source basename + line, matching how lldb resolves
 ///    locations from debug info.
 class CDebugger extends BaseDebugger {
@@ -268,6 +271,14 @@ class CDebugger extends BaseDebugger {
     final dir = await _newTempDirectory('borland_c_build_');
     final executable = '${dir.path}${Platform.pathSeparator}borland_c_exec';
     final compiler = _isCpp ? clangPlusPlusPath : clangPath;
+    // The same unbuffered-stdout helper Run compiles (a second translation
+    // unit, so the user's line numbers and breakpoints are untouched): a
+    // prompt without a newline must show before the program blocks in scanf.
+    final unbuffer = File(
+      '${dir.path}${Platform.pathSeparator}'
+      '${_isCpp ? 'ide_unbuffer.cpp' : 'ide_unbuffer.c'}',
+    );
+    await unbuffer.writeAsString(kStdoutUnbufferSource);
     final arguments = <String>[
       '-g',
       '-O0',
@@ -275,6 +286,7 @@ class CDebugger extends BaseDebugger {
       '-o',
       executable,
       source,
+      unbuffer.path,
     ];
 
     emitOutput('[Compiling with ${_basename(compiler)}...]');
@@ -319,6 +331,10 @@ class CDebugger extends BaseDebugger {
     // it lldb only stops at the loader entry - which carries no source line -
     // and then runs the program straight to completion, so no marker appears.
     _awaitingEntryBreakpointId = true;
+    final stdinPath = await _openStdinFifo();
+    if (stdinPath != null) {
+      commands.add('settings set target.input-path "$stdinPath"');
+    }
     commands
       ..add('breakpoint set --name main')
       ..add('run');
@@ -699,6 +715,16 @@ class CDebugger extends BaseDebugger {
     _stdoutSubscription = null;
     _stderrSubscription = null;
 
+    final fifo = _stdinFifo;
+    _stdinFifo = null;
+    if (fifo != null) {
+      try {
+        await fifo.close();
+      } on FileSystemException catch (e) {
+        debugPrint('[CDebugger] Failed to close the stdin FIFO: $e');
+      }
+    }
+
     await _cleanupTemp();
 
     state = DebugState.inactive;
@@ -712,6 +738,52 @@ class CDebugger extends BaseDebugger {
     // session only produces "No breakpoints exist to be deleted".
     _lldbBreakpointIds.clear();
     if (!_disposed) notifyListeners();
+  }
+
+  /// The write end of the program's stdin FIFO, while a session runs.
+  RandomAccessFile? _stdinFifo;
+
+  /// Creates the FIFO the program reads as stdin and keeps a write end open.
+  ///
+  /// Opened read/write (`FileMode.write`), so the open never blocks waiting
+  /// for a reader, and the program sees no EOF while the session is alive.
+  /// Not `FileMode.append`: it seeks to the end, and a FIFO cannot seek
+  /// (`Illegal seek`, caught by `debug_animator_real_test`).
+  /// Returns null (and the old shared-pipe behaviour) when `mkfifo` fails.
+  Future<String?> _openStdinFifo() async {
+    try {
+      final dir = await _newTempDirectory('borland_c_stdin_');
+      final path = '${dir.path}${Platform.pathSeparator}stdin';
+      final result = await Process.run('mkfifo', <String>[path]);
+      if (result.exitCode != 0) {
+        emitOutput('[Program input unavailable: mkfifo failed]');
+        return null;
+      }
+      _stdinFifo = await File(path).open(mode: FileMode.write);
+      return path;
+    } on Exception catch (e) {
+      emitOutput('[Program input unavailable: $e]');
+      return null;
+    }
+  }
+
+  @override
+  bool get acceptsProgramInput =>
+      _stdinFifo != null &&
+      (state == DebugState.running || state == DebugState.paused);
+
+  @override
+  bool sendProgramInput(String line) {
+    final fifo = _stdinFifo;
+    if (fifo == null) return false;
+    try {
+      fifo.writeStringSync('$line\n');
+      emitOutput('> $line');
+      return true;
+    } on FileSystemException catch (e) {
+      emitOutput('[Could not send input to the program: ${e.message}]');
+      return false;
+    }
   }
 
   Future<Directory> _newTempDirectory(String prefix) async {
@@ -912,13 +984,22 @@ def borland_snapshot(debugger, command, result, internal_dict):
 
     variables = []
     if frame is not None:
+        current_line = frame.GetLineEntry().GetLine()
         for var in frame.GetVariables(True, True, False, True):
             name = var.GetName()
             if not name or name.startswith("__"):
                 continue
+            # C reserves every local's stack slot at function entry, so a local
+            # declared on (or below) the line about to run holds stack garbage
+            # (h = 4294967297). Report it as not set instead of a fake number.
+            declared = var.GetDeclaration().GetLine()
+            if declared and current_line and declared >= current_line:
+                value = "(not set yet)"
+            else:
+                value = _format(var)
             variables.append({
                 "name": name,
-                "value": _format(var),
+                "value": value,
                 "type": var.GetTypeName() or "",
             })
 

@@ -146,6 +146,8 @@ class _IDEShellState extends State<IDEShell> {
   void initState() {
     super.initState();
     _fileService.addListener(_onFileServiceChanged);
+    // A missing or failing formatter is reported in the Console, not swallowed.
+    _fileService.onFormatWarning = _dartRunnerService.emitOutput;
     _explorerService.addListener(_onExplorerServiceChanged);
     // Mirror every language debugger's output into the Console stream so a
     // debug session is never silent.
@@ -153,13 +155,21 @@ class _IDEShellState extends State<IDEShell> {
       _debuggerOutputSubscriptions.add(
         debugger.output.listen(_dartRunnerService.emitOutput),
       );
+      // The Console input bar follows the debug session's stdin channel.
+      debugger.addListener(_dartRunnerService.refreshInputAvailability);
     }
+    // Console input reaches the debugged program while no Run process is up.
+    _dartRunnerService.debugInputAvailable = () =>
+        _debuggerManager.activeDebugger.acceptsProgramInput;
+    _dartRunnerService.debugInputSink = (line) =>
+        _debuggerManager.activeDebugger.sendProgramInput(line);
     // The language server is *not* started here: a `.app` opened from Finder or
     // Launchpad starts with `Directory.current == "/"`, and a server rooted
     // there (or at `$HOME`) indexes the whole tree, pegs a core and never
     // answers a completion inside its deadline. [_restoreSession] re-opens the
     // project folder first and roots the servers at it.
     _dartRunnerService.addListener(_flushPendingDocumentChange);
+    _dartRunnerService.addListener(_onRunnerChanged);
     // macOS routes Cmd+Q and the red window button through the engine's
     // cancelable exit request, so this is the single quit guard.
     _appLifecycle = AppLifecycleListener(
@@ -196,6 +206,7 @@ class _IDEShellState extends State<IDEShell> {
     _appLifecycle.dispose();
     _shellFocusNode.dispose();
     _dartRunnerService.removeListener(_flushPendingDocumentChange);
+    _dartRunnerService.removeListener(_onRunnerChanged);
     _fileService.removeListener(_onFileServiceChanged);
     _explorerService.removeListener(_onExplorerServiceChanged);
     _gitController.dispose();
@@ -206,12 +217,26 @@ class _IDEShellState extends State<IDEShell> {
     }
     _debugAnimator.dispose();
     _liveValues.dispose();
+    for (final debugger in _debuggerManager.factory.all) {
+      debugger.removeListener(_dartRunnerService.refreshInputAvailability);
+    }
     _debuggerManager.dispose();
     _dartRunnerService.dispose();
     _terminalService.dispose();
     _fileService.dispose();
     _analyzerService.dispose();
     super.dispose();
+  }
+
+  bool _runnerWasRunning = false;
+
+  /// A plain Run (F5, toolbar or menu) is not a debug session: the values of
+  /// the last debug stop would sit next to output they do not describe, so
+  /// Live Values is emptied when a run starts.
+  void _onRunnerChanged() {
+    final running = _dartRunnerService.isRunning;
+    if (running && !_runnerWasRunning) _liveValues.clearValues();
+    _runnerWasRunning = running;
   }
 
   /// Keeps the Git segment's folder in step with the explorer's open folder.
@@ -637,8 +662,11 @@ class _IDEShellState extends State<IDEShell> {
               isControlOrMeta) {
             unawaited(_handleGoToLine());
           }
-          // 3c. Toggle Comment (Cmd+/).
-          else if (event.logicalKey == LogicalKeyboardKey.slash &&
+          // 3c. Toggle Comment (Cmd+/, Ctrl+/, also with Shift = `?`).
+          // Matched on the physical key: with Shift or a Persian layout the
+          // logical key is no longer `slash`.
+          else if ((event.physicalKey == PhysicalKeyboardKey.slash ||
+                  event.logicalKey == LogicalKeyboardKey.slash) &&
               isControlOrMeta) {
             _handleToggleComment();
           }

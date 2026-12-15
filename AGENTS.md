@@ -163,7 +163,9 @@
 - `MultiLanguageHighlighter` owns the only color logic: `_categoryByClass`
   (token class → palette category) plus one color map per `SyntaxScheme`
   (`standard` = the classic palette, must stay byte-identical; `colorful` = the
-  twelve-color palette). A new language or token class is added to the map only —
+  twelve-color palette; `earth` = muted warm tones, pure black identifiers, one
+  slate color for all three bracket kinds). A new language or token class is
+  added to the map only —
   never with its own colors, and never per theme (all four themes share it)
 - A grammar patch must **never** put a `contains` rule that can match the
   enclosing mode's `end` character: `contains` wins over `end`, so the mode
