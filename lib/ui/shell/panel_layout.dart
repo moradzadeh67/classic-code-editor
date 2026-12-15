@@ -434,6 +434,7 @@ class PanelLayoutState extends State<PanelLayout> {
                 key: ObjectKey(debugger),
                 debugger: debugger,
                 onClose: _live.hide,
+                clearGeneration: _live.clearGeneration,
               ),
             ),
           ],

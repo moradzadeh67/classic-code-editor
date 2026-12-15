@@ -190,23 +190,82 @@ class MultiLanguageHighlighter {
     _SyntaxCategory.variable: TextStyle(color: Color(0xFF000000)),
   };
 
+  /// The Earth scheme: muted warm tones (teal keywords, plum types, burnt
+  /// orange calls, olive strings) — calmer than Colorful, unlike Standard's
+  /// purple/red. Tuned for the same `#fbfbf9` editor background.
+  static const Map<_SyntaxCategory, TextStyle> _earthStyleByCategory = {
+    _SyntaxCategory.keyword: TextStyle(
+      color: Color(0xFF1C6453),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.literal: TextStyle(color: Color(0xFF9E3B38)),
+    _SyntaxCategory.string: TextStyle(color: Color(0xFF6E5600)),
+    // Blue: well apart from the rust operators and the slate brackets.
+    _SyntaxCategory.number: TextStyle(color: Color(0xFF1A46C2)),
+    _SyntaxCategory.type: TextStyle(color: Color(0xFF80356A)),
+    _SyntaxCategory.builtIn: TextStyle(color: Color(0xFF5F4484)),
+    _SyntaxCategory.className: TextStyle(
+      color: Color(0xFF80356A),
+      fontWeight: FontWeight.w600,
+    ),
+    _SyntaxCategory.function: TextStyle(color: Color(0xFFA24B08)),
+    _SyntaxCategory.functionTitle: TextStyle(
+      color: Color(0xFFA24B08),
+      fontWeight: FontWeight.w600,
+    ),
+    _SyntaxCategory.annotation: TextStyle(color: Color(0xFF43596C)),
+    _SyntaxCategory.operator: TextStyle(color: Color(0xFF8B2F10)),
+    _SyntaxCategory.punctuation: TextStyle(
+      color: Color(0xFF404D5F),
+      fontWeight: FontWeight.bold,
+    ),
+    // Braces and square brackets share the parentheses' slate.
+    _SyntaxCategory.curlyBrace: TextStyle(
+      color: Color(0xFF404D5F),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.squareBracket: TextStyle(
+      color: Color(0xFF404D5F),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.comment: TextStyle(
+      color: Color(0xFF7C7C6C),
+      fontStyle: FontStyle.italic,
+    ),
+    // Identifiers are pure black.
+    _SyntaxCategory.params: TextStyle(color: Color(0xFF000000)),
+    _SyntaxCategory.variable: TextStyle(color: Color(0xFF000000)),
+  };
+
+  static Map<_SyntaxCategory, TextStyle> _stylesFor(SyntaxScheme scheme) =>
+      switch (scheme) {
+        SyntaxScheme.standard => _standardStyleByCategory,
+        SyntaxScheme.colorful => _colorfulStyleByCategory,
+        SyntaxScheme.earth => _earthStyleByCategory,
+      };
+
   /// Token-class styles for the editor, built from one class → category mapping.
   ///
   /// [scheme] defaults to [SyntaxScheme.standard] so existing callers (and
-  /// tests) keep the classic palette without passing anything.
+  /// tests) keep the classic palette without passing anything. With
+  /// [boldKeywords] false the keyword category keeps its color but is painted
+  /// at normal weight (Recursive Mono Casual's bold face reads too heavy).
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
+    bool boldKeywords = true,
   ]) {
-    final colorful = scheme == SyntaxScheme.colorful;
-    final byCategory = colorful
-        ? _colorfulStyleByCategory
-        : _standardStyleByCategory;
+    final standard = scheme == SyntaxScheme.standard;
+    final byCategory = _stylesFor(scheme);
 
     final styles = <String, TextStyle>{};
     _categoryByClass.forEach((className, category) {
-      if (!colorful && _unstyledInStandard.contains(className)) return;
-      final style = byCategory[category];
-      if (style != null) styles[className] = style;
+      if (standard && _unstyledInStandard.contains(className)) return;
+      var style = byCategory[category];
+      if (style == null) return;
+      if (!boldKeywords && category == _SyntaxCategory.keyword) {
+        style = style.copyWith(fontWeight: FontWeight.normal);
+      }
+      styles[className] = style;
     });
     return styles;
   }
@@ -218,9 +277,7 @@ class MultiLanguageHighlighter {
   /// a badge can never drift from the code it describes, and switching
   /// `View > Syntax Colors` repaints both at once.
   static Color completionColor(SyntaxScheme scheme, String tokenClass) {
-    final byCategory = scheme == SyntaxScheme.colorful
-        ? _colorfulStyleByCategory
-        : _standardStyleByCategory;
+    final byCategory = _stylesFor(scheme);
     final category = switch (tokenClass) {
       'function' => _SyntaxCategory.function,
       'number' => _SyntaxCategory.number,

@@ -189,8 +189,11 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   comments olive (`#596E48`), brackets blue (`#031CFC`). The **Colorful** scheme
   splits symbols further: operators olive (`#687d01`), curly braces
   (`#1e64d8`) and square brackets (`#00796f`), with parentheses kept blue;
-  its comments are neutral grey (`#666666`, still italic). The code surface is
-  `#fbfbf9` in both schemes and all four themes
+  its comments are neutral grey (`#666666`, still italic). The **Earth** scheme
+  uses muted warm tones: teal keywords (`#1C6453`), blue numbers (`#1A46C2`),
+  rust operators (`#8B2F10`), olive strings (`#6E5600`), one slate color for
+  `()` `{}` `[]` (`#404D5F`) and pure black identifiers. The code surface is
+  `#fbfbf9` in every scheme and all four themes
 - **Language Logos:** Real per-language icons in the panel header — including
   the `ASM` heptagon for ARM64 Assembly (with a vector fallback when an asset is
   missing)
@@ -203,11 +206,20 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   for Python. Servers are started once and stay warm while you switch tabs, and
   an untitled buffer is analyzed too (it is exposed to the server under a
   lowercase `untitled.<ext>` name in a temp workspace).
-- **Completion:** Server completions ranked by `sortText`, match tier and MRU,
-  with built-in Dart/Flutter snippets, `()` inserted with the caret inside for
-  functions and auto-import via the item's `additionalTextEdits`. Accept with
-  `Enter` or a click; `Tab` / `Shift+Tab` only move the highlight through the list
-  (repeated presses cycle through the suggestions); `Ctrl+Shift+Space` triggers it manually
+- **Completion:** Server completions ranked by match tier, then by the spot
+  being typed in (everyday statement keywords and types such as `return`, `if`,
+  `int` at the start of a statement; no statement keywords inside an
+  expression), then words the file already uses (`total`, `printf`), then MRU
+  and `sortText`. Built-in Dart/Flutter snippets, `()` inserted with the caret
+  inside for functions and auto-import via the item's `additionalTextEdits`.
+  Server snippets insert empty holes (`if ()`, not `if (condition)`). Accept
+  with `Enter` or a click; `Tab` / `Shift+Tab` and `↑` / `↓` move the highlight
+  and wrap at both ends; `Ctrl+Shift+Space` triggers it manually
+- **C/C++ preprocessor:** `#` at the start of a line lists the directives at
+  once (`include <>` first, then `include ""`, `define`, `ifndef`, `endif`,
+  `pragma once`, ...). Header names inside `#include <…>` are ranked by use
+  (`stdio.h`, `iostream`, `stdlib.h`, `string.h`, `math.h`, ...), shown without
+  the closing `>` / `"`, and accepting one adds the closer exactly once
 - **Documentation Panel:** the selected item's docs appear next to the list after
   the selection has stayed put for 2 s (`kCompletionDocPanelDelay`); any key press
   or move hides it, while the item itself is resolved in 150 ms so accepting is
@@ -230,20 +242,31 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Right-Click Menu:** Cut / Copy / Paste / Select All in the code area, in the app's
   retro menu style (also Control+click), with the same `Cmd` shortcuts
 - **Edit Menu:** Select All (`Cmd + A`), Go to Line (`Cmd + L`), Toggle Comment
-  (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
+  (`Cmd + /` or `Ctrl + /`, also with `Shift` and on a Persian layout; every
+  selected line, `//` or `#` per language), Duplicate Line (`Cmd + Shift + D`),
+  Open (`Cmd + O`), Close Tab (`Cmd + W`)
+- **Format on Save:** `Cmd + S` formats the file the standard way of its
+  language: `dart format`, `clang-format` (found through `xcrun` when it is not
+  on PATH; a project `.clang-format` wins) and `black` for Python. A missing
+  formatter, or a file it rejects, is reported once in the Console and the file
+  is saved as typed
 - **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
 - **Editor Font:** `View > Font` picks **Menlo** (default), **Monaco** or **Recursive Mono Casual**;
-  the choice is remembered and applies to the code *and* the gutter line numbers
+  the choice is remembered and applies to the code *and* the gutter line numbers.
+  With Recursive Mono Casual keywords keep their color but are not bold
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
-  (the classic colors, default) and **Colorful** (twelve high-contrast colors) live in all
-  four themes and for every language; the choice is remembered
+  (the classic colors, default), **Colorful** (twelve high-contrast colors) and
+  **Earth** (muted warm tones) live in all four themes and for every language; the
+  choice is remembered
 
 ### 🐛 Real Multi-Language Debuggers
 - **Debug Controls:** Debug, Stop, Step Over, Step Into, Step Out, Continue
 - **Live Values:** the table button on the toolbar (or `View > Live Values`)
   opens a pane on the right quarter of the bottom area with the variables of the
   current stop. It works with any Debug session, not only Animate, keeps the last
-  values after the program ends, and closes with the button, the menu or its ×
+  values after the program ends, and closes with the button, the menu or its ×.
+  A C/C++ local whose declaration has not run yet shows `(not set yet)` instead
+  of stack garbage, and a plain Run empties the pane
 - **Animate (slow motion):** the green arrow button on the toolbar (or
   `Run > Animate`) starts a debug session and Steps Into automatically, so the
   `▶` marker walks through the program in execution order (e.g. 1 → 4 → 5 → 2)
@@ -290,7 +313,9 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   Console (the previous program's output and banner are dropped first)
 - **Debug Output Bridge:** Debugger banners, pauses and exit codes stream into
   the Console, so a session is never silent
-- **Interactive Stdin:** Send input to running programs
+- **Interactive Stdin:** Send input to running programs, and to a C/C++ program
+  under Debug or Animate: it reads its own stdin FIFO (lldb
+  `target.input-path`), so `scanf` gets your input instead of lldb's commands
 - **C/C++ prompts appear before you type:** Run compiles a tiny helper next to
   your file (never inside it) whose constructor switches stdout to unbuffered,
   so a `printf` without a newline shows up while the program waits in `scanf`
@@ -306,7 +331,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - `Cmd+Z` / `Cmd+Y` — Undo / Redo
 - `Cmd+A` — Select all
 - `Cmd+L` — Go to line
-- `Cmd+/` — Toggle line comment
+- `Cmd+/` / `Ctrl+/` — Toggle line comment
 - `Cmd+Shift+D` — Duplicate line
 - `Ctrl+D` — Duplicate line (all languages)
 - `J` + `K` pressed together — Go to end of line (all languages, adds nothing)

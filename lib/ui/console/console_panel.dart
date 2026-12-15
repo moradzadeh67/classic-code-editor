@@ -255,7 +255,8 @@ class _ConsolePanelState extends State<ConsolePanel> {
           ListenableBuilder(
             listenable: widget.dartRunnerService,
             builder: (context, _) {
-              final isRunning = widget.dartRunnerService.isRunning;
+              // A Run process or a C/C++ debug session waiting for stdin.
+              final isRunning = widget.dartRunnerService.acceptsInput;
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: RetroBorder.sunken(

@@ -21,6 +21,19 @@ class LiveValuesController extends ChangeNotifier {
   /// Opens a closed pane and closes an open one.
   void toggle() => _set(!_open);
 
+  int _clearGeneration = 0;
+
+  /// Bumped by [clearValues]; the pane drops the values it kept from the last
+  /// debug stop whenever this changes.
+  int get clearGeneration => _clearGeneration;
+
+  /// Forgets the values of the previous session (a plain Run started, so they
+  /// no longer describe the program on screen).
+  void clearValues() {
+    _clearGeneration++;
+    notifyListeners();
+  }
+
   void _set(bool open) {
     if (_open == open) return;
     _open = open;
