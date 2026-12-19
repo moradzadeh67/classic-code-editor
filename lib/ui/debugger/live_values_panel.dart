@@ -15,7 +15,15 @@ import '../retro/retro_border.dart';
 /// to a process (Rule 2).
 class LiveValuesPanel extends StatefulWidget {
   /// Creates the pane for [debugger]; [onClose] is called by the × button.
-  const LiveValuesPanel({super.key, required this.debugger, this.onClose});
+  const LiveValuesPanel({
+    super.key,
+    required this.debugger,
+    this.onClose,
+    this.clearGeneration = 0,
+  });
+
+  /// [LiveValuesController.clearGeneration]: a new value empties the pane.
+  final int clearGeneration;
 
   /// The debugger whose variables are shown.
   final BaseDebugger debugger;
@@ -48,6 +56,9 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
       _variables = const <Variable>[];
       _returned = null;
       _capture();
+    } else if (oldWidget.clearGeneration != widget.clearGeneration) {
+      _variables = const <Variable>[];
+      _returned = null;
     }
   }
 

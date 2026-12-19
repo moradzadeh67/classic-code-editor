@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/language_config.dart';
 import '../models/tab_file.dart';
+import 'tool_path_resolver.dart';
 
 /// Reads the current bytes of a tab's file, or null when it is gone or
 /// unreadable.
@@ -205,57 +206,115 @@ class FileService extends ChangeNotifier {
     }
   }
 
+  /// Receives one Console line when a formatter is missing or rejects the
+  /// file (the shell forwards it to the Console). Each problem is reported
+  /// once per session, not on every save.
+  ValueChanged<String>? onFormatWarning;
+
+  final Set<String> _reportedFormatWarnings = {};
+
+  /// Formatter command lines per language, tried in order until one runs.
+  ///
+  /// `clang-format` is not on PATH on a stock macOS; Xcode ships it behind
+  /// `xcrun`. `black` may be installed as a module only (`pip3 install black`).
+  static List<List<String>> _formatterCandidates(
+    LanguageConfig config,
+    String? filePath,
+  ) {
+    switch (config.extension) {
+      case '.dart':
+        // `dart` from PATH, NOT Platform.resolvedExecutable: inside a packaged
+        // macOS app the latter is the app binary itself, so saving a .dart file
+        // launched a second copy of the IDE (the empty black window).
+        return [
+          ['dart', 'format', '--output=show'],
+        ];
+      case '.c':
+      case '.cpp':
+        // --assume-filename picks the right language and lets a project's
+        // own `.clang-format` win over the default LLVM style.
+        final assume = '--assume-filename=${filePath ?? 'untitled.c'}';
+        return [
+          ['clang-format', assume],
+          ['xcrun', 'clang-format', assume],
+        ];
+      case '.py':
+        return [
+          ['black', '-q', '-'],
+          ['python3', '-m', 'black', '-q', '-'],
+        ];
+      default:
+        return const [];
+    }
+  }
+
+  static const Map<String, String> _formatterInstallHints = {
+    '.c':
+        'clang-format not found: install Xcode Command Line Tools '
+        '(xcode-select --install).',
+    '.cpp':
+        'clang-format not found: install Xcode Command Line Tools '
+        '(xcode-select --install).',
+    '.py': 'Python formatter not found: install it with `pip3 install black`.',
+    '.dart': 'dart not found on PATH: Dart files are saved unformatted.',
+  };
+
+  void _warnFormatOnce(String message) {
+    if (!_reportedFormatWarnings.add(message)) return;
+    debugPrint(message);
+    onFormatWarning?.call(message);
+  }
+
   Future<String> _formatCode(String content, String? filePath) async {
     final config = LanguageConfig.fromExtension(filePath);
     if (config.formatCommand == null) return content;
 
-    try {
-      if (config.extension == '.dart') {
-        // `dart` from PATH, NOT Platform.resolvedExecutable: inside a packaged
-        // macOS app the latter is the app binary itself, so saving a .dart file
-        // launched a second copy of the IDE (the empty black window) and the
-        // formatted text came from a process that had never formatted anything.
-        final process = await Process.start('dart', [
-          'format',
-          '--output=show',
-        ]);
-        process.stdin.write(content);
-        await process.stdin.close();
-
-        final result = await process.stdout.transform(utf8.decoder).join();
-        final exitCode = await process.exitCode;
-
-        if (exitCode == 0 && result.isNotEmpty) {
-          return result;
-        }
-      } else if (config.extension == '.c' || config.extension == '.cpp') {
-        final process = await Process.start('clang-format', []);
-        process.stdin.write(content);
-        await process.stdin.close();
-
-        final result = await process.stdout.transform(utf8.decoder).join();
-        final exitCode = await process.exitCode;
-
-        if (exitCode == 0 && result.isNotEmpty) {
-          return result;
-        }
-      } else if (config.extension == '.py') {
-        final process = await Process.start('black', ['-q', '-']);
-        process.stdin.write(content);
-        await process.stdin.close();
-
-        final result = await process.stdout.transform(utf8.decoder).join();
-        final exitCode = await process.exitCode;
-
-        if (exitCode == 0 && result.isNotEmpty) {
-          return result;
-        }
+    // Found the way Run finds its tools: an app started from Finder, the Dock
+    // or an IDE only has launchd's PATH (`/usr/bin:/bin:...`), so `dart` from
+    // the Flutter SDK or a Homebrew `black` were invisible and every save
+    // silently skipped formatting.
+    final resolver = ToolPathResolver.instance;
+    final environment = await resolver.processEnvironment();
+    for (final command in _formatterCandidates(config, filePath)) {
+      final executable = await resolver.find(command.first);
+      if (executable == null) continue; // Not installed: try the next one.
+      final Process process;
+      try {
+        process = await Process.start(
+          executable,
+          command.sublist(1),
+          environment: environment,
+        );
+      } on ProcessException {
+        continue; // Not runnable after all: try the next candidate.
       }
-    } catch (e) {
-      debugPrint(
-        'Warning: Format command "${config.formatCommand}" failed or not installed: $e',
+      process.stdin.write(content);
+      await process.stdin.close();
+      final results = await Future.wait([
+        process.stdout.transform(utf8.decoder).join(),
+        process.stderr.transform(utf8.decoder).join(),
+      ]);
+      final exitCode = await process.exitCode;
+      if (exitCode == 0 && results[0].isNotEmpty) return results[0];
+
+      final stderr = results[1];
+      // `xcrun` / `python3 -m` exist even when the tool does not: move on.
+      if (stderr.contains('unable to find utility') ||
+          stderr.contains('No module named')) {
+        continue;
+      }
+      // The formatter ran but rejected the code (usually a syntax error):
+      // keep the user's text exactly as typed.
+      final firstLine = stderr.trim().split('\n').first;
+      _warnFormatOnce(
+        'Format on save skipped (${command.join(' ')}): '
+        '${firstLine.isEmpty ? 'exit code $exitCode' : firstLine}',
       );
+      return content;
     }
+
+    final hint = _formatterInstallHints[config.extension];
+    if (hint != null) _warnFormatOnce(hint);
     return content;
   }
 

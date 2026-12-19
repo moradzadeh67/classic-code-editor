@@ -405,11 +405,26 @@ output and a session is never silent.
 | SessionService | 20 | ✅ | Open tabs + 10-entry MRU in `session.json` |
 | EditorMetrics | 18/22 | ✅ | Font-size + family driven line-height / gutter metrics |
 | CodeEditorPanel rows | 22 | ✅ | Renderer-owned gutter rows, grid-snapped full-line band, Ln/Col reporting |
+| TuxStatusService | — | ✅ | Tux monitor state + random message (`setTuxState`), `enabled` for covered languages |
+| TuxActivityTracker | — | ✅ | Run banners + 60 s idle → Tux state; diagnostics read only when a build fails |
+| TuxSoundService | — | ✅ | Plays the state's `.wav` via `afplay` on a state switch, unless muted or hidden |
+
+### Tux status monitor data flow
+`LanguageRunnerService.outputStream` (banners), the Diagnostics counts
+(`resolveDiagnostics`, the same resolver as the panel and status bar) and
+keystrokes (`IDEShell._onFileServiceChanged`) → `TuxActivityTracker` →
+`TuxStatusService.setTuxState()` → `TuxStatusMonitor` (the strip under the
+bottom tabs, `PanelLayout`) and `TuxSoundService`. The shell sets
+`TuxStatusService.enabled` from the active tab's language (off for Python and
+ARM64); the strip shows only when that and `View > Tux Status Monitor` are on,
+and the bottom area grows by the strip's height so the Console keeps its space.
+Assets: `assets/tux_states/` (GIFs + `LICENSE_TUX.txt`), `assets/tux_sounds/`,
+`assets/fonts/ComicMono*.ttf` + `LICENSE_COMIC_MONO.txt`.
 
 ### Editor zoom and font data flow
 `EditorSettingsService.instance.fontSize` + `.fontFamily` -> `EditorMetrics.forFontSize(size, family:)` -> `metrics.textStyle/strutStyle/fontFamily/gutterWidth/lineHeight/markerFontSize/lineNumberFontSize`. `CodeEditorPanel` subscribes to the service, rebuilds with new metrics, invalidates `_charAdvance` and `_gutterRows` caches keyed by **both** `metrics.fontSize` and `metrics.fontFamily` (a new family changes the glyph advance at the same size), and schedules `_syncGutterScroll()` post-frame.
 
-`EditorFontFamily` (in `editor_settings_service.dart`) maps a stable persisted id (`menlo` | `monaco` | `recursive`) to the Flutter family name. Menlo and Monaco are macOS system families used by name; Recursive ships as four static faces under the alias `RecursiveMonoCasual` (`pubspec.yaml` `fonts:`), with `fontFamilyFallback: ['Menlo']`. Ligatures (`calt`/`liga`) are disabled for both. An unknown id resolves to `menlo`.
+`EditorFontFamily` (in `editor_settings_service.dart`) maps a stable persisted id (`menlo` | `monaco` | `recursive`) to the Flutter family name. Menlo and Monaco are macOS system families used by name; Recursive ships as four static faces under the alias `RecursiveMonoCasual` (`pubspec.yaml` `fonts:`), with `fontFamilyFallback: ['Menlo']`. `EditorMetrics.fontFeaturesFor(family)` enables the ligatures (`calt`, `liga`, `dlig`) for Recursive Mono Casual only and disables `calt`/`liga` for Menlo and Monaco; syntax spans set no `fontFeatures`, so they inherit the base style's. An unknown id resolves to `menlo`.
 
 The strut is **forced for every family** at the plain `lineHeight / fontSize` factor. Unforced, the row height follows the font of whichever glyph is on the line, so a line with Persian text (fallback font) grew the row by 1-2px while the gutter still reserved `lineHeight` - the code drifted away from the numbers over a long file. Do not "calibrate" the factor per family: `TextPainter.height` floors the strut halves and looks short, while the editor's `RenderEditable` rounds and renders exactly; the invariant is asserted on a real `EditableText` in `test/ui/editor/editor_font_fallback_drift_test.dart`, and `tool/probe_font_drift.dart` measures the running app.
 
@@ -543,8 +558,8 @@ Paused Line: #DCDCA8
 The editor surface does not read the per-theme `SyntaxColors` tables above; it
 loads `MultiLanguageHighlighter.getThemeStyles(scheme)`
 (`lib/utils/multi_language_highlighter.dart`) through `CodeThemeData`.
-`View > Syntax Colors` picks the scheme (`SyntaxScheme.standard` — the default —
-or `SyntaxScheme.colorful`), persisted as `syntaxScheme` in
+`View > Syntax Colors` picks the scheme (`SyntaxScheme.standard` — the default —,
+`SyntaxScheme.colorful` or `SyntaxScheme.earth`), persisted as `syntaxScheme` in
 `editor_settings.json` and applied live: only the `CodeThemeData` changes, the
 `CodeController`, its highlighted nodes, the cursor and the undo history are
 reused.
@@ -552,26 +567,34 @@ reused.
 Internally there is **one** token-class → category map (`_categoryByClass`) and
 one color map per scheme, so no language owns a palette:
 
-| Category | Standard | Colorful |
-|---|---|---|
-| keyword (`keyword`, `selector-tag`) | `#C842F5` bold | `#A800E0` bold |
-| literal (`literal`) | `#E65100` bold | `#8F5A00` bold |
-| string (`string`, `quote`, `meta-string`, `subst`) | `#C62828` | `#007A1F` |
-| number (`number`) | `#E65100` w600 | `#B34A00` |
-| type (`type`), C++ class name (`class`) | `#00796B` w600 / `#006699` bold | `#00718F` |
-| built-ins / registers (`built_in`) | `#00796B` w600 | `#C2185B` |
-| function (`function`, `title`, `title.function`) | `#0D47A1` | `#0050E6` |
-| annotation (`meta`, `meta-keyword`; `#include`, `@decorator`, `.globl`) | `#7B1FA2` bold | `#4B3FE0` |
-| operator (`operator`, `symbol`; `= + - * / % \ | & ^ ~ ! ? < > , . ; :` and combined `==`, `!=`, `<=`, `>=`, `=>`, `??`, `++`, `--`, `&&`, `||`, `->`, `::`, `..`, `...`, `@` when standalone) | `#00BF69` bold | `#687d01` bold |
-| curly braces (`{`, `}`) | `#031CFC` bold (same as brackets) | `#1e64d8` bold |
-| square brackets (`[`, `]`) | `#031CFC` bold (same as brackets) | `#00796f` bold |
-| brackets (`(` `)`) — parentheses unchanged | `#031CFC` bold | `#031CFC` bold |
-| comment (`comment`) | `#596E48` italic | `#666666` italic |
-| identifiers (`params`, `variable`) | `#283593` / `#1A237E` | default text |
+| Category (token classes) | Standard | Colorful | Earth |
+|---|---|---|---|
+| keyword (`keyword`, `selector-tag`) | `#C842F5` bold | `#A800E0` bold | `#FF0059` bold |
+| literal (`literal`: `true` `false` `null`) | `#E65100` bold | `#8F5A00` bold | `#0800FF` |
+| string (`string`, `quote`, `meta-string`) | `#C62828` | `#409175` | `#5C7A00` |
+| interpolation (`subst`: `$x`, `${e}`, f-string `{e}`) | `#0277BD` | `#B71C1C` | `#0277BD` |
+| number (`number`) | `#EB7E02` w600 | `#B34A00` | `#5C5239` |
+| type (`type`) / class name (`class`) | `#00796B` w600 / `#006699` bold | `#00718F` | `#9C1C8C` / `#9C1C8C` w600 |
+| built-ins / registers (`built_in`: `print`, `printf`, `x0`) | `#00796B` w600 | `#C2185B` | `#8800FF` |
+| function (`function`; `title` bold/w600) | `#0D47A1` | `#0050E6` | `#A24B08` |
+| preprocessor (`meta`, `meta-keyword`: `#include`, `.globl`) | `#7B1FA2` bold | `#4B3FE0` | `#B8860B` |
+| annotation (`annotation`: Dart `@override`, Python `@decorator`) | `#9C6500` bold | `#9C6500` | `#006E78` |
+| operator (`operator`, `symbol`; `= + - * / % \ | & ^ ~ ! ? < > , . ; :` and combined `==`, `!=`, `<=`, `>=`, `=>`, `??`, `++`, `--`, `&&`, `||`, `->`, `::`, `..`, `...`, `@` when standalone) | `#00BF69` bold | `#F78C00` bold | `#FF00F2` |
+| parentheses (`punctuation`) | `#031CFC` bold | `#031CFC` bold | `#3C00FF` bold |
+| curly braces (`curlyBrace`) | `#031CFC` bold | `#1E64D8` bold | `#3C00FF` bold |
+| square brackets (`squareBracket`) | `#031CFC` bold | `#1E64D8` bold | `#3C00FF` bold |
+| comment (`comment`; `doctag` = `TODO:` markers) | `#8F8F8F` italic | `#8F8F8F` italic | `#8A7056` italic |
+| doc comment (`docComment`: `///`, `/** */`) | `#3F5FBF` italic | `#3F5FBF` italic | `#6B5B8A` italic |
+| identifiers (`params`, `variable`) | `#283593` / `#1A237E` | `#000000` | `#000000` |
+| entry point (`entryPoint`: `main`, its `( )` and body `{ }`) | `#00B6BD` bold | `#00B6BD` bold | `#00B6BD` bold |
 
-Standard reproduces the classic palette byte for byte (an untouched settings file
-always resolves to it); `doctag` (Dart `///`) is deliberately unstyled there and
-only mapped in Colorful.
+An untouched settings file always resolves to Standard. Standard leaves `doctag`
+(the `TODO:` marker) unstyled, so it shows in the color of the comment around it.
+`docComment` and `annotation` exist only because `patchSymbolModes()` renames
+the Dart `///` / `/** */` and the Dart / Python `@` modes (and adds a C/C++
+`/** */` rule that leaves `/**/` alone); `meta` stays the preprocessor. The
+`main` body is a `starts` mode whose braces track nesting on the runtime mode
+stack (see AGENTS.md Rule 13).
 
 > highlight 0.7's Dart / C / C++ / Python grammars emit no `operator` /
 > `punctuation` classes of their own, so
@@ -600,7 +623,7 @@ only mapped in Colorful.
 > their own colors.
 
 ### Syntax scheme change flow
-`View > Syntax Colors > Standard | Colorful`
+`View > Syntax Colors > Standard | Colorful | Earth`
 → `EditorSettingsService.setSyntaxScheme()` (notifies + saves)
 → `CodeEditorPanel` rebuilds on that notification
 → `CodeThemeData(styles: getThemeStyles(scheme))` → `CodeTheme.updateShouldNotify`

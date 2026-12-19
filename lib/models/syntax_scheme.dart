@@ -8,7 +8,10 @@ enum SyntaxScheme {
   standard('standard', 'Standard'),
 
   /// A higher-contrast, eleven-color palette for long sessions.
-  colorful('colorful', 'Colorful');
+  colorful('colorful', 'Colorful'),
+
+  /// Warm, saturated tones (crimson keywords, magenta types, brown calls).
+  earth('earth', 'Earth');
 
   const SyntaxScheme(this.id, this.label);
 

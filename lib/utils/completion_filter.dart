@@ -234,7 +234,16 @@ class CompletionFilter {
 
   /// Filters [items] to those whose match text starts with [query], ignoring
   /// case, and orders them most-relevant first.
-  static List<CompletionItem> filter(List<CompletionItem> items, String query) {
+  ///
+  /// With [documentText] and the caret [offset] the order also follows the
+  /// spot being typed in (statement start vs. expression) and the words the
+  /// file already uses. Without them a statement start is assumed.
+  static List<CompletionItem> filter(
+    List<CompletionItem> items,
+    String query, {
+    String? documentText,
+    int? offset,
+  }) {
     if (query.isEmpty) return List<CompletionItem>.of(items);
 
     final q = query.toLowerCase();
@@ -253,10 +262,31 @@ class CompletionFilter {
         )
         .toList();
 
+    // Where the word is being typed, and which words this file already uses.
+    final statementStart = documentText == null || offset == null
+        ? true
+        : isStatementStart(documentText, offset);
+    final usage = documentText == null
+        ? const <String, int>{}
+        : _wordCounts(documentText, offset, query.length);
+
     matches.sort((a, b) {
       final tierA = _matchTier(a, query);
       final tierB = _matchTier(b, query);
       if (tierA != tierB) return tierA.compareTo(tierB);
+
+      // a2. What fits the spot: everyday statement keywords and types at the
+      // start of a statement (clangd ranks `restrict` above `return`), and no
+      // statement keywords in the middle of an expression.
+      final fitA = _contextScore(a, statementStart);
+      final fitB = _contextScore(b, statementStart);
+      if (fitA != fitB) return fitB.compareTo(fitA);
+
+      // a3. Words this file already uses (`total`, `printf`) before ones it
+      // never mentions.
+      final usedA = usage[_head(a)] ?? 0;
+      final usedB = usage[_head(b)] ?? 0;
+      if ((usedA > 0) != (usedB > 0)) return usedA > 0 ? -1 : 1;
 
       // b. Recently accepted first (higher MRU counter = better).
       final mruA = _CompletionMru.valueFor(a.displayLabel);
@@ -274,6 +304,294 @@ class CompletionFilter {
     });
 
     return matches;
+  }
+
+  /// Keywords and built-in types that start statements far more often than
+  /// any other word sharing their prefix.
+  static const Set<String> commonStatementKeywords = {
+    'break',
+    'case',
+    'char',
+    'class',
+    'const',
+    'continue',
+    'def',
+    'do',
+    'double',
+    'elif',
+    'else',
+    'final',
+    'float',
+    'for',
+    'if',
+    'import',
+    'int',
+    'long',
+    'return',
+    'struct',
+    'switch',
+    'unsigned',
+    'var',
+    'void',
+    'while',
+  };
+
+  /// Keywords that belong *inside* an expression, so they keep their place
+  /// there instead of sinking with the statement keywords.
+  static const Set<String> expressionKeywords = {
+    'and',
+    'await',
+    'False',
+    'false',
+    'in',
+    'is',
+    'lambda',
+    'new',
+    'None',
+    'not',
+    'NULL',
+    'null',
+    'nullptr',
+    'or',
+    'sizeof',
+    'this',
+    'True',
+    'true',
+  };
+
+  /// Library calls typed in almost every small program (C stdio/stdlib,
+  /// Python and Dart built-ins).
+  static const Set<String> commonCalls = {
+    'free',
+    'fgets',
+    'getchar',
+    'input',
+    'len',
+    'malloc',
+    'memset',
+    'print',
+    'printf',
+    'putchar',
+    'puts',
+    'range',
+    'scanf',
+    'strcmp',
+    'strcpy',
+    'strlen',
+  };
+
+  static bool _isKeywordLike(CompletionItem item) {
+    final kind = item.kindInt;
+    return kind == 14 ||
+        kind == 15 ||
+        item.kind == 'keyword' ||
+        item.kind == 'snippet';
+  }
+
+  /// The leading identifier of an item's match text: `return expression;`
+  /// without a filterText still counts as `return`.
+  /// Leading bullets or spaces (clangd's `•` marker) are skipped.
+  static String _head(CompletionItem item) =>
+      _headPattern.firstMatch(item.effectiveFilter)?.group(1) ??
+      item.effectiveFilter;
+
+  static final RegExp _headPattern = RegExp(
+    r'^[^A-Za-z_]*([A-Za-z_][A-Za-z0-9_]*)',
+  );
+
+  /// Headers in the order a small C/C++ program usually includes them.
+  /// clangd lists `#include <st` alphabetically, so `stdio.h` sat below
+  /// `standards.h`, `stab.h` and `stdalign.h`.
+  static const List<String> commonHeaders = [
+    'stdio',
+    'iostream',
+    'stdlib',
+    'string',
+    'math',
+    'vector',
+    'stdbool',
+    'ctype',
+    'time',
+    'stdint',
+    'limits',
+    'algorithm',
+    'map',
+    'cmath',
+    'cstdio',
+    'cstdlib',
+    'cstring',
+    'assert',
+    'errno',
+    'unistd',
+  ];
+
+  /// A header-name completion (`stdio.h>`): clangd reports kind File (17) or
+  /// Folder (19), and the inserted text ends with the closing `>` / `"`.
+  static bool _isHeader(CompletionItem item) {
+    final text = item.effectiveFilter.trimRight();
+    return item.kindInt == 17 ||
+        item.kindInt == 19 ||
+        text.endsWith('.h>') ||
+        text.endsWith('.h"');
+  }
+
+  /// Whether [item] completes a header name inside `#include <…>` / `"…"`.
+  static bool isHeaderCompletion(CompletionItem item) => _isHeader(item);
+
+  /// [text] without the closing `>` / `"` clangd appends to header names.
+  static String withoutHeaderCloser(String text) {
+    final trimmed = text.trimRight();
+    if (trimmed.endsWith('>') || trimmed.endsWith('"')) {
+      return trimmed.substring(0, trimmed.length - 1);
+    }
+    return text;
+  }
+
+  /// A header item shown and inserted as `stdio.h`, not `stdio.h>`: the
+  /// closer is added on accept, once (see [headerCloserFor]). Other items
+  /// are returned unchanged.
+  static CompletionItem headerWithoutCloser(CompletionItem item) {
+    if (!_isHeader(item)) return item;
+    String? strip(String? text) =>
+        text == null ? null : withoutHeaderCloser(text);
+    return CompletionItem(
+      label: withoutHeaderCloser(item.label),
+      kind: item.kind,
+      kindInt: item.kindInt,
+      detail: item.detail,
+      insertText: strip(item.insertText),
+      textEditNewText: strip(item.textEditNewText),
+      filterText: strip(item.filterText),
+      insertTextFormat: item.insertTextFormat,
+      sortText: item.sortText,
+      documentation: item.documentation,
+      additionalTextEdits: item.additionalTextEdits,
+      raw: item.raw,
+    );
+  }
+
+  /// Start of the header name being typed before [offset]: like
+  /// [currentWord], but also across `.`, `/`, `-` and `+` (`sys/ty`,
+  /// `stdio.`).
+  static int headerNameStart(String text, int offset) {
+    var start = offset;
+    while (start > 0) {
+      final ch = text[start - 1];
+      if (isIdentifierChar(ch) || './-+'.contains(ch)) {
+        start--;
+      } else {
+        break;
+      }
+    }
+    return start;
+  }
+
+  /// The closer (`>` or `"`) matching the opener just before a header name
+  /// that starts at [nameStart], or `''` when there is no opener.
+  static String headerCloserFor(String text, int nameStart) {
+    final opener = nameStart > 0 ? text[nameStart - 1] : '';
+    return switch (opener) {
+      '<' => '>',
+      '"' => '"',
+      _ => '',
+    };
+  }
+
+  /// How well [item] fits the spot: 2 = a word that usually goes exactly
+  /// here, 1 = neutral, 0 = a statement keyword inside an expression.
+  /// Common headers score above everything, most common first.
+  static int _contextScore(CompletionItem item, bool statementStart) {
+    final head = _head(item);
+    if (_isHeader(item)) {
+      final rank = commonHeaders.indexOf(head);
+      return rank < 0 ? 1 : 100 - rank;
+    }
+    if (_isKeywordLike(item)) {
+      if (statementStart) {
+        return commonStatementKeywords.contains(head) ? 2 : 1;
+      }
+      return expressionKeywords.contains(head) ? 1 : 0;
+    }
+    return commonCalls.contains(head) ? 2 : 1;
+  }
+
+  /// Whether the word ending at [offset] starts a statement: only whitespace
+  /// before it on its line, or it follows `;`, `{`, `}` or a Python `:`.
+  static bool isStatementStart(String text, int offset) {
+    if (offset < 0 || offset > text.length) return true;
+    final wordStart = offset - currentWord(text, offset).length;
+    var i = wordStart - 1;
+    while (i >= 0 && (text[i] == ' ' || text[i] == '\t')) {
+      i--;
+    }
+    if (i < 0) return true;
+    final ch = text[i];
+    return ch == '\n' || ch == ';' || ch == '{' || ch == '}' || ch == ':';
+  }
+
+  /// How often each identifier occurs in [text], not counting the word being
+  /// typed (the [wordLength] characters ending at [offset]).
+  static Map<String, int> _wordCounts(
+    String text,
+    int? offset,
+    int wordLength,
+  ) {
+    final counts = <String, int>{};
+    final typedStart = offset == null ? -1 : offset - wordLength;
+    for (final match in _identifier.allMatches(text)) {
+      if (match.start == typedStart) continue;
+      final word = match.group(0)!;
+      counts[word] = (counts[word] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  static final RegExp _identifier = RegExp(r'[A-Za-z_][A-Za-z0-9_]*');
+
+  /// Offset of the first character of the line holding [offset].
+  static int lineStartOf(String text, int offset) =>
+      offset <= 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
+
+  /// The directive typed after `#` at the start of a line (`''` right after
+  /// the `#`, `inc` in `#inc`), or `null` when the caret is not in one.
+  static String? preprocessorPrefix(String text, int offset) {
+    if (offset <= 0 || offset > text.length) return null;
+    final lineStart = lineStartOf(text, offset);
+    final match = RegExp(r'^[ \t]*#[ \t]*([A-Za-z_]*)$')
+        .firstMatch(text.substring(lineStart, offset));
+    return match?.group(1);
+  }
+
+  /// C/C++ preprocessor directives offered after `#`, most used first.
+  static List<CompletionItem> preprocessorCompletions() {
+    const directives = <(String, String, String)>[
+      ('include <>', r'include <$1>', 'system header'),
+      ('include ""', r'include "$1"', 'project header'),
+      ('define', r'define $1', 'macro'),
+      ('ifndef', r'ifndef $1', 'include guard / conditional'),
+      ('ifdef', r'ifdef $1', 'conditional'),
+      ('endif', 'endif', 'end conditional'),
+      ('if', r'if $1', 'conditional'),
+      ('else', 'else', 'conditional'),
+      ('elif', r'elif $1', 'conditional'),
+      ('pragma once', 'pragma once', 'include guard'),
+      ('undef', r'undef $1', 'remove macro'),
+      ('error', r'error $1', 'compile error'),
+    ];
+    var index = 0;
+    return [
+      for (final (label, body, detail) in directives)
+        CompletionItem(
+          label: label,
+          kind: 'snippet',
+          kindInt: 15,
+          detail: detail,
+          insertText: body,
+          insertTextFormat: 2,
+          filterText: label.split(' ').first,
+          sortText: (index++).toString().padLeft(2, '0'),
+        ),
+    ];
   }
 
   /// Records [label] as recently accepted (increments MRU counter).

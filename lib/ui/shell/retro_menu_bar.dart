@@ -249,6 +249,12 @@ class RetroMenuBar extends StatelessWidget {
                     label: 'Live Values',
                     checked: liveValues!.isOpen,
                   ),
+                // Rule 8: the check mark follows the live setting.
+                RetroMenuItem<String>(
+                  value: 'toggle_tux',
+                  label: 'Tux Status Monitor',
+                  checked: EditorSettingsService.instance.showTuxMonitor,
+                ),
                 const RetroMenuSeparator<String>(),
                 const RetroMenuItem<String>(
                   value: 'font_increase',
@@ -354,6 +360,10 @@ class RetroMenuBar extends StatelessWidget {
                   onToggleDiagnostics?.call();
                 } else if (value == 'toggle_live_values') {
                   liveValues?.toggle();
+                } else if (value == 'toggle_tux') {
+                  EditorSettingsService.instance.setShowTuxMonitor(
+                    !EditorSettingsService.instance.showTuxMonitor,
+                  );
                 } else if (value == 'font_increase') {
                   EditorSettingsService.instance.increase();
                 } else if (value == 'font_decrease') {

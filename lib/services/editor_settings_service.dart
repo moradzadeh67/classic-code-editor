@@ -83,6 +83,8 @@ class EditorSettingsService extends ChangeNotifier {
   double _consoleFontSize = defaultFontSize;
   EditorFontFamily _fontFamily = EditorFontFamily.menlo;
   SyntaxScheme _syntaxScheme = SyntaxScheme.standard;
+  bool _showTuxMonitor = true;
+  bool _tuxSoundMuted = false;
 
   double get fontSize => _fontSize;
 
@@ -135,6 +137,30 @@ class EditorSettingsService extends ChangeNotifier {
   void setFontFamily(EditorFontFamily v) {
     if (_fontFamily == v) return; // notify ONLY on change
     _fontFamily = v;
+    notifyListeners();
+    _save();
+  }
+
+  /// Whether the Tux status monitor is shown (View > Tux Status Monitor).
+  /// On by default.
+  bool get showTuxMonitor => _showTuxMonitor;
+
+  /// Shows or hides the Tux status monitor.
+  void setShowTuxMonitor(bool v) {
+    if (_showTuxMonitor == v) return; // notify ONLY on change
+    _showTuxMonitor = v;
+    notifyListeners();
+    _save();
+  }
+
+  /// Whether the Tux status sounds are muted (the speaker button on the
+  /// monitor). Sounds are on by default.
+  bool get tuxSoundMuted => _tuxSoundMuted;
+
+  /// Mutes or unmutes the Tux status sounds.
+  void setTuxSoundMuted(bool v) {
+    if (_tuxSoundMuted == v) return; // notify ONLY on change
+    _tuxSoundMuted = v;
     notifyListeners();
     _save();
   }
@@ -222,6 +248,21 @@ class EditorSettingsService extends ChangeNotifier {
         _syntaxScheme = scheme;
         notifyListeners();
       }
+
+      // Only an explicit `false` hides Tux: an older file without the key (or
+      // a corrupt value) keeps the default, which is on.
+      final showTux = data['showTuxMonitor'] != false;
+      if (_showTuxMonitor != showTux) {
+        _showTuxMonitor = showTux;
+        notifyListeners();
+      }
+
+      // Only an explicit `true` mutes: sounds stay on for older files.
+      final muted = data['tuxSoundMuted'] == true;
+      if (_tuxSoundMuted != muted) {
+        _tuxSoundMuted = muted;
+        notifyListeners();
+      }
     } catch (e) {
       debugPrint('EditorSettingsService load error: $e');
       // Never throws; corrupt/missing JSON falls back to default.
@@ -238,6 +279,8 @@ class EditorSettingsService extends ChangeNotifier {
         'consoleFontSize': _consoleFontSize,
         'fontFamily': _fontFamily.id,
         'syntaxScheme': _syntaxScheme.id,
+        'showTuxMonitor': _showTuxMonitor,
+        'tuxSoundMuted': _tuxSoundMuted,
       });
       final cached = _cachedFile;
       if (cached != null) {

@@ -185,12 +185,21 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Multi-Language Support:** Dart, Python, C, C++, ARM64 Assembly (`.s`,
   Apple Silicon)
 - **Syntax Highlighting:** Per-language syntax colors, IntelliJ-style —
-  keywords purple (`#C842F5`), operators emerald green (`#00BF69`),
-  comments olive (`#596E48`), brackets blue (`#031CFC`). The **Colorful** scheme
-  splits symbols further: operators olive (`#687d01`), curly braces
-  (`#1e64d8`) and square brackets (`#00796f`), with parentheses kept blue;
-  its comments are neutral grey (`#666666`, still italic). The code surface is
-  `#fbfbf9` in both schemes and all four themes
+  keywords purple (`#C842F5`), operators emerald green (`#00BF69`), numbers
+  orange (`#EB7E02`), comments grey (`#8F8F8F`, italic), brackets blue
+  (`#031CFC`). The **Colorful** scheme splits symbols further: operators orange
+  (`#F78C00`), curly braces and square brackets blue (`#1E64D8`), parentheses
+  `#031CFC`, comments grey (`#8F8F8F`). The **Earth** scheme uses keywords
+  `#FF0059`, literals `#0800FF`, operators `#FF00F2`, built-ins such as `print`
+  `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The code
+  surface is `#fbfbf9` in every scheme and all four themes
+- **Program entry point:** `main`, its `( )` and the `{ }` of its body are bold
+  `#00B6BD` in every scheme (Dart, C, C++); nested blocks inside keep the
+  ordinary brace color
+- **Extra token categories:** doc comments (`///`, `/** */`), string
+  interpolation (`$name`, `${expr}`, Python f-strings), annotations
+  (`@override`, `@decorator`) and preprocessor lines (`#include`, assembler
+  directives) each have their own color in all three schemes
 - **Language Logos:** Real per-language icons in the panel header — including
   the `ASM` heptagon for ARM64 Assembly (with a vector fallback when an asset is
   missing)
@@ -233,10 +242,12 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
 - **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
 - **Editor Font:** `View > Font` picks **Menlo** (default), **Monaco** or **Recursive Mono Casual**;
-  the choice is remembered and applies to the code *and* the gutter line numbers
+  the choice is remembered and applies to the code *and* the gutter line numbers.
+  Recursive Mono Casual renders its programming ligatures (`calt`, `liga`, `dlig`:
+  `=>`, `!=`, `->`, `>=`, `++`, `//` …); Menlo and Monaco keep them off
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
-  (the classic colors, default) and **Colorful** (twelve high-contrast colors) live in all
-  four themes and for every language; the choice is remembered
+  (the classic colors, default), **Colorful** and **Earth** live in all four themes and for
+  every language; the choice is remembered
 
 ### 🐛 Real Multi-Language Debuggers
 - **Debug Controls:** Debug, Stop, Step Over, Step Into, Step Out, Continue
@@ -279,6 +290,24 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   `main`, so Debug pauses inside your file instead of VM or linker internals
 - **Modular Architecture:** `BaseDebugger` interface + `DebuggerFactory`
   dispatch — the shell never learns which languages exist
+
+### 🐧 Tux Status Monitor
+- **A strip under the bottom panel tabs:** an animated 40 × 40 Tux on the right and
+  a witty two-line message (Comic Mono) in a framed readout on the left
+- **Reacts to real results, only on Run:** `success` (exit code 0),
+  `syntax_error` (the build failed and Diagnostics lists errors), `compile_error`
+  (any other build failure, or Dart exit code 254), `runtime_crash` (any other
+  non-zero exit or a signal such as SIGSEGV). Errors that appear *while you type*
+  never change it, and Stop is not a crash
+- **Idle:** after 60 s without typing Tux turns to `warning`; typing brings it back.
+  Coming back after more than 5 minutes gets a sarcastic wake-up message first
+- **Colors:** idle uses the active theme's panel and text colors; every other
+  state has its own fixed color, and `syntax_error` / `runtime_crash` shake
+- **Sounds:** six original retro sounds (synthesized, no third-party audio), one per
+  state change, played with macOS `afplay`; the speaker button mutes them and the
+  choice is remembered
+- **Dart, C and C++ only:** hidden and silent for Python and ARM64 tabs; turn it
+  off entirely with `View > Tux Status Monitor`
 
 ### 🖥️ Integrated Terminal & Console
 - **Terminal:** Full shell access with colored output
@@ -368,7 +397,7 @@ The suite runs fully offline — no language server, compiler or VM is spawned.
 # Static analysis must report zero issues
 flutter analyze
 
-# Unit + widget tests (520 tests; 8 opt-in integration tests are skipped)
+# Unit + widget tests (903 tests; 17 opt-in integration tests are skipped)
 flutter test
 
 # Opt-in: really spawn a Dart VM and attach over a real WebSocket
@@ -804,6 +833,18 @@ Recursive is © 2020 The Recursive Project Authors
 (<https://github.com/arrowtype/recursive>), licensed under the SIL Open Font
 License, Version 1.1.
 
+The Tux Status Monitor bundles two more third-party assets, each with its license
+next to the files and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md):
+
+| Asset | Files | License |
+|---|---|---|
+| **Comic Mono** (messages only, not an editor font) | `assets/fonts/ComicMono{,-Bold}.ttf` | MIT (`assets/fonts/LICENSE_COMIC_MONO.txt`) |
+| **Tux sprites**, adapted from SuperTux | `assets/tux_states/*.gif` | GPL-3.0 / CC BY-SA (`assets/tux_states/LICENSE_TUX.txt`) |
+
+The six Tux sounds in `assets/tux_sounds/` are original works of this project
+(synthesized from sine and square waves) under its MIT license. The sprite credit
+is also shown on *Help > About*.
+
 ## 🙏 Credits & Attribution
 
 Built on top of [Flutter](https://flutter.dev), 
@@ -814,6 +855,9 @@ the [Dart VM Service](https://github.com/dart-lang/sdk/tree/main/pkg/vm_service)
 and [LLDB](https://lldb.llvm.org/). 
 Editor fonts: [Recursive](https://github.com/arrowtype/recursive) (SIL OFL 1.1),
 plus the macOS system faces Menlo and Monaco.
+Tux Status Monitor: Tux sprites adapted from [SuperTux](https://www.supertux.org)
+(Tux created by Larry Ewing; GPL-3.0 / CC BY-SA, not endorsed by the SuperTux
+project) and the [Comic Mono](https://github.com/dtinth/comic-mono-font) font (MIT).
 Design inspired by Visual C++ 6.0, Borland Delphi, and Visual Basic 6.0.
 
 ## 📄 License

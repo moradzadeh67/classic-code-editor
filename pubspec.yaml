@@ -65,6 +65,13 @@ flutter:
   assets:
     - assets/icons/
     - assets/branding/
+    # Tux status monitor sprites, adapted from SuperTux (GPL-3.0 / CC BY-SA).
+    # LICENSE_TUX.txt sits in the same folder and is bundled with them.
+    - assets/tux_states/
+    # Tux status sounds: original, synthesized from math (no third-party audio).
+    - assets/tux_sounds/
+    # MIT notice for the bundled Comic Mono font, shipped inside the app.
+    - assets/fonts/LICENSE_COMIC_MONO.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -87,6 +94,13 @@ flutter:
           weight: 700
         - asset: assets/fonts/RecursiveMonoCslSt-BdItalic.ttf
           style: italic
+          weight: 700
+    # Tux status monitor messages only (not an editor font). MIT License,
+    # assets/fonts/LICENSE_COMIC_MONO.txt.
+    - family: ComicMono
+      fonts:
+        - asset: assets/fonts/ComicMono.ttf
+        - asset: assets/fonts/ComicMono-Bold.ttf
           weight: 700
 
   # For details regarding fonts from package dependencies,

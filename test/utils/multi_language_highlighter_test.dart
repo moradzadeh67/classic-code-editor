@@ -26,8 +26,12 @@ void main() {
       expect(styles['keyword']!.fontWeight, FontWeight.bold);
 
       expect(styles['comment']!.color, MultiLanguageHighlighter.commentColor);
-      expect(styles['comment']!.color, const Color(0xFF596E48));
+      expect(styles['comment']!.color, const Color(0xFF8F8F8F));
       expect(styles['comment']!.fontStyle, FontStyle.italic);
+
+      // Numbers got their own orange; true / false / null keep the old one.
+      expect(styles['number']!.color, const Color(0xFFEB7E02));
+      expect(styles['literal']!.color, const Color(0xFFE65100));
 
       expect(styles['symbol']!.color, MultiLanguageHighlighter.operatorColor);
       expect(

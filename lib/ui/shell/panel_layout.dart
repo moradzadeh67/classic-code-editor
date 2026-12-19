@@ -6,6 +6,8 @@ import '../../models/language_config.dart';
 import '../../services/dart_runner_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/diagnostics_source.dart';
+import '../../services/editor_settings_service.dart';
+import '../../services/tux_status_service.dart';
 import '../../services/lsp_service.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/file_service.dart';
@@ -26,6 +28,7 @@ import '../git/source_control_panel.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_watch_window.dart';
 import '../retro/language_logo.dart';
+import '../tux/tux_status_monitor.dart';
 import 'retro_menu_item.dart';
 import 'vertical_splitter.dart';
 import 'horizontal_splitter.dart';
@@ -230,10 +233,23 @@ class PanelLayoutState extends State<PanelLayout> {
     setState(() {
       // Keep a floor that still fits the tab strip, the "Console" header and
       // the stdin input bar; below that the output ListView collapses to a
-      // few pixels and the console looks empty.
+      // few pixels and the console looks empty. The Tux strip, when shown,
+      // is added on top of this height (see [_tuxStripExtent]).
       _consoleHeight = (_consoleHeight - delta).clamp(200, 400);
     });
   }
+
+  /// Extra height the bottom area gets for the Tux strip and its 2 px gap, so
+  /// showing Tux never takes space away from the Console.
+  double get _tuxStripExtent =>
+      _tuxStripVisible ? TuxStatusMonitor.stripHeight + 2 : 0;
+
+  /// The strip shows when View > Tux Status Monitor is on and the active tab
+  /// is in a covered language (not Python or ARM64, see
+  /// [TuxStatusService.enabled]).
+  bool get _tuxStripVisible =>
+      EditorSettingsService.instance.showTuxMonitor &&
+      TuxStatusService.instance.enabled;
 
   /// Whether the active debugger is running a `Run > Animate` session.
   bool get _animatedSessionActive {
@@ -335,17 +351,25 @@ class PanelLayoutState extends State<PanelLayout> {
             const SizedBox(height: 2),
             HorizontalSplitter(onDragUpdate: _onConsoleResize),
             const SizedBox(height: 2),
-            SizedBox(
-              height: _consoleHeight,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  widget.analyzerService,
-                  widget.lspService,
-                  widget.fileService,
-                  if (widget.gitController != null) widget.gitController!,
-                  ThemeService.instance,
-                ]),
-                builder: (context, _) => _buildBottomPanel(),
+            // Rebuilds when View > Tux Status Monitor is toggled or the active
+            // tab's language decides whether Tux is shown.
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                EditorSettingsService.instance,
+                TuxStatusService.instance,
+              ]),
+              builder: (context, _) => SizedBox(
+                height: _consoleHeight + _tuxStripExtent,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([
+                    widget.analyzerService,
+                    widget.lspService,
+                    widget.fileService,
+                    if (widget.gitController != null) widget.gitController!,
+                    ThemeService.instance,
+                  ]),
+                  builder: (context, _) => _buildBottomPanel(),
+                ),
               ),
             ),
           ],
@@ -410,6 +434,12 @@ class PanelLayoutState extends State<PanelLayout> {
           ),
         ),
         const SizedBox(height: 2),
+        // View > Tux Status Monitor (on by default): its own strip under the
+        // tabs, so the tab header keeps its original 44 px layout.
+        if (_tuxStripVisible) ...[
+          TuxStatusMonitor(),
+          const SizedBox(height: 2),
+        ],
         Expanded(child: _withLiveValues(_buildBottomBody(diagnosticsView))),
       ],
     );
@@ -434,6 +464,7 @@ class PanelLayoutState extends State<PanelLayout> {
                 key: ObjectKey(debugger),
                 debugger: debugger,
                 onClose: _live.hide,
+                clearGeneration: _live.clearGeneration,
               ),
             ),
           ],

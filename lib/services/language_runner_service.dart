@@ -135,7 +135,26 @@ class LanguageRunnerService extends ChangeNotifier {
     preferredLanguage: preferredLanguage,
   );
 
-  /// Sends user input to stdin of the active process.
+  /// Where Console input goes while no Run process owns stdin (a debug
+  /// session). The shell wires it to the active debugger; returns whether the
+  /// line was delivered.
+  bool Function(String line)? debugInputSink;
+
+  /// Whether [debugInputSink] can take a line right now.
+  bool Function()? debugInputAvailable;
+
+  /// Whether the Console input bar should be enabled: a Run process or a
+  /// debug session is waiting for stdin.
+  bool get acceptsInput =>
+      (_process != null && _isRunning) ||
+      (debugInputAvailable?.call() ?? false);
+
+  /// Call when [debugInputAvailable] may have changed (a debugger started or
+  /// stopped), so the Console re-reads [acceptsInput].
+  void refreshInputAvailability() => notifyListeners();
+
+  /// Sends user input to stdin of the active process, or to the debugged
+  /// program when only a debug session is running.
   void sendInput(String input) {
     if (_process != null && _isRunning) {
       try {
@@ -144,7 +163,9 @@ class LanguageRunnerService extends ChangeNotifier {
       } catch (e) {
         debugPrint('Error sending input to stdin: $e');
       }
+      return;
     }
+    debugInputSink?.call(input);
   }
 
   Future<String> _findExecutable(String name) async {

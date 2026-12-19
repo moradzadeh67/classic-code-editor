@@ -18,24 +18,43 @@ class MultiLanguageHighlighter {
   static const Color typeColor = Color(0xFF00796B);
   static const Color stringColor = Color(0xFFC62828);
   static const Color methodColor = Color(0xFF0D47A1);
-  static const Color numberColor = Color(0xFFE65100);
-  static const Color commentColor = Color(0xFF596E48);
+  static const Color numberColor = Color(0xFFEB7E02);
+
+  /// `///` and `/** */` documentation comments in Standard.
+  static const Color docCommentColor = Color(0xFF3F5FBF);
+
+  /// `@override` (Dart) / `@decorator` (Python) in Standard.
+  static const Color annotationColor = Color(0xFF9C6500);
+
+  /// `$name` / `${expr}` inside a string in Standard.
+  static const Color interpolationColor = Color(0xFF0277BD);
+
+  /// `true` / `false` / `null` in Standard (numbers had this color before).
+  static const Color literalColor = Color(0xFFE65100);
+  static const Color commentColor = Color(0xFF8F8F8F);
   static const Color operatorColor = Color(0xFF00BF69);
   static const Color bracketColor = Color(0xFF031CFC);
   static const Color variableColor = Color(0xFF1A237E);
+
+  /// `main`, its `( )` and its `{ }`, bold, the same in every scheme.
+  static const Color entryPointColor = Color(0xFF00B6BD);
 
   /// The palette category a token class belongs to.
   ///
   /// A scheme only has to describe these categories; every language then picks
   /// its colors through one shared mapping. That is why Assembly needs no
   /// palette work of its own: registers are tagged `built_in` (the built-in
-  /// category), directives `meta` (annotations) and labels `title` (functions).
+  /// category), directives `meta` (preprocessor) and labels `title`
+  /// (functions).
   /// New token classes the grammars start emitting are added to
   /// [_categoryByClass] only — never to a scheme's color list.
   static const Map<String, _SyntaxCategory> _categoryByClass = {
     // Order mirrors the classic palette so Standard keeps the exact same map.
-    'meta': _SyntaxCategory.annotation,
-    'meta-keyword': _SyntaxCategory.annotation,
+    // `meta` is `#include` / `#define` and assembler directives; the Dart and
+    // Python annotation modes are renamed `annotation` in [patchSymbolModes].
+    'meta': _SyntaxCategory.preprocessor,
+    'meta-keyword': _SyntaxCategory.preprocessor,
+    'annotation': _SyntaxCategory.annotation,
     'meta-string': _SyntaxCategory.string,
     'keyword': _SyntaxCategory.keyword,
     'selector-tag': _SyntaxCategory.keyword,
@@ -44,9 +63,9 @@ class MultiLanguageHighlighter {
     'class': _SyntaxCategory.className,
     'string': _SyntaxCategory.string,
     'quote': _SyntaxCategory.string,
-    // String interpolation expressions ($variable or ${expression}) emit 'subst';
-    // mapping to variable so interpolated variables stand out from the string.
-    'subst': _SyntaxCategory.variable,
+    // String interpolation expressions ($variable or ${expression}) emit 'subst',
+    // with their own color so they stand out from the string around them.
+    'subst': _SyntaxCategory.interpolation,
     'title': _SyntaxCategory.functionTitle,
     'title.function': _SyntaxCategory.functionTitle,
     'function': _SyntaxCategory.function,
@@ -69,10 +88,15 @@ class MultiLanguageHighlighter {
     // so curly braces and square brackets win their own Colorful colors.
     'curlyBrace': _SyntaxCategory.curlyBrace,
     'squareBracket': _SyntaxCategory.squareBracket,
-    // Emitted by the Dart grammar for `///` doc comments. The classic palette
-    // never styled it, so Standard must keep leaving it as plain text; only
-    // Colorful assigns it a category (see [_unstyledInStandard]).
+    // `TODO:` / `FIXME:` / `NOTE:` / `BUG:` / `XXX:` markers inside a comment
+    // (not doc comments - those are `docComment`). Standard leaves the marker
+    // unstyled, so it shows in the color of the comment around it (see
+    // [_unstyledInStandard]).
     'doctag': _SyntaxCategory.comment,
+    // `///` and `/** */`, renamed from `comment` in [patchSymbolModes].
+    'docComment': _SyntaxCategory.docComment,
+    // `main(` in Dart / C / C++ (see `entryPoint` in [patchSymbolModes]).
+    'entryPoint': _SyntaxCategory.entryPoint,
   };
 
   /// Classes that Standard deliberately leaves without a style, exactly as
@@ -81,15 +105,16 @@ class MultiLanguageHighlighter {
 
   /// Colors of the classic (Standard) palette, per category.
   ///
-  /// These values are what `View > Syntax Colors > Standard` renders and must
-  /// not change: several categories share a color on purpose.
+  /// These values are what `View > Syntax Colors > Standard` renders; change
+  /// them only on an explicit request (numbers `#EB7E02` and comments `#8F8F8F`
+  /// were). Several categories share a color on purpose.
   static const Map<_SyntaxCategory, TextStyle> _standardStyleByCategory = {
     _SyntaxCategory.keyword: TextStyle(
       color: keywordColor,
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.literal: TextStyle(
-      color: numberColor,
+      color: literalColor,
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.string: TextStyle(color: stringColor),
@@ -135,11 +160,27 @@ class MultiLanguageHighlighter {
       color: commentColor,
       fontStyle: FontStyle.italic,
     ),
-    _SyntaxCategory.annotation: TextStyle(
+    _SyntaxCategory.docComment: TextStyle(
+      color: docCommentColor,
+      fontStyle: FontStyle.italic,
+    ),
+    // `#include` and assembler directives keep the classic purple.
+    _SyntaxCategory.preprocessor: TextStyle(
       color: preprocessorColor,
       fontWeight: FontWeight.bold,
     ),
+    _SyntaxCategory.annotation: TextStyle(
+      color: annotationColor,
+      fontWeight: FontWeight.bold,
+    ),
     _SyntaxCategory.variable: TextStyle(color: variableColor),
+    _SyntaxCategory.interpolation: TextStyle(color: interpolationColor),
+    // The one deliberate addition to the classic palette (Rule 13): only
+    // `main(` uses it, every other token is unchanged.
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: entryPointColor,
+      fontWeight: FontWeight.bold,
+    ),
   };
 
   /// The Colorful scheme: accent colors tuned for the shared `#fbfbf9`
@@ -163,7 +204,13 @@ class MultiLanguageHighlighter {
     _SyntaxCategory.className: TextStyle(color: Color(0xFF00718F)),
     _SyntaxCategory.function: TextStyle(color: Color(0xFF0050E6)),
     _SyntaxCategory.functionTitle: TextStyle(color: Color(0xFF0050E6)),
-    _SyntaxCategory.annotation: TextStyle(color: Color(0xFF4B3FE0)),
+    _SyntaxCategory.preprocessor: TextStyle(color: Color(0xFF4B3FE0)),
+    _SyntaxCategory.annotation: TextStyle(color: Color(0xFF9C6500)),
+    _SyntaxCategory.docComment: TextStyle(
+      color: Color(0xFF3F5FBF),
+      fontStyle: FontStyle.italic,
+    ),
+    _SyntaxCategory.interpolation: TextStyle(color: Color(0xFFB71C1C)),
     _SyntaxCategory.operator: TextStyle(
       color: colorfulOperatorColor,
       fontWeight: FontWeight.bold,
@@ -188,25 +235,103 @@ class MultiLanguageHighlighter {
     // a parameter list nests inside the (colored) function node.
     _SyntaxCategory.params: TextStyle(color: Color(0xFF000000)),
     _SyntaxCategory.variable: TextStyle(color: Color(0xFF000000)),
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: entryPointColor,
+      fontWeight: FontWeight.bold,
+    ),
   };
+
+  /// The Earth scheme: saturated tones — `#FF0059` keywords, `#0800FF`
+  /// literals, magenta types, `#8800FF` built-in functions (`print`),
+  /// `#5C5239` numbers, olive-green strings, burnt-brown calls, `#FF00F2`
+  /// operators and separators (`;` `:` `,` `.`) and one `#3C00FF` for every
+  /// bracket.
+  /// Identifiers are pure black. Shown on the same `#fbfbf9` editor
+  /// background.
+  static const Map<_SyntaxCategory, TextStyle> _earthStyleByCategory = {
+    _SyntaxCategory.keyword: TextStyle(
+      color: Color(0xFFFF0059),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.literal: TextStyle(color: Color(0xFF0800FF)),
+    _SyntaxCategory.string: TextStyle(color: Color(0xFF5C7A00)),
+    // Orange: well apart from the pink operators and the brown brackets.
+    _SyntaxCategory.number: TextStyle(color: Color(0xFF5C5239)),
+    _SyntaxCategory.type: TextStyle(color: Color(0xFF9C1C8C)),
+    // Built-in functions such as `print` / `printf`.
+    _SyntaxCategory.builtIn: TextStyle(color: Color(0xFF8800FF)),
+    _SyntaxCategory.className: TextStyle(
+      color: Color(0xFF9C1C8C),
+      fontWeight: FontWeight.w600,
+    ),
+    _SyntaxCategory.function: TextStyle(color: Color(0xFFA24B08)),
+    _SyntaxCategory.functionTitle: TextStyle(
+      color: Color(0xFFA24B08),
+      fontWeight: FontWeight.w600,
+    ),
+    _SyntaxCategory.preprocessor: TextStyle(color: Color(0xFFB8860B)),
+    _SyntaxCategory.annotation: TextStyle(color: Color(0xFF006E78)),
+    _SyntaxCategory.docComment: TextStyle(
+      color: Color(0xFF6B5B8A),
+      fontStyle: FontStyle.italic,
+    ),
+    _SyntaxCategory.interpolation: TextStyle(color: Color(0xFF0277BD)),
+    _SyntaxCategory.operator: TextStyle(color: Color(0xFFFF00F2)),
+    _SyntaxCategory.punctuation: TextStyle(
+      color: Color(0xFF3C00FF),
+      fontWeight: FontWeight.bold,
+    ),
+    // Braces and square brackets share the parentheses' blue.
+    _SyntaxCategory.curlyBrace: TextStyle(
+      color: Color(0xFF3C00FF),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.squareBracket: TextStyle(
+      color: Color(0xFF3C00FF),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.comment: TextStyle(
+      color: Color(0xFF8A7056),
+      fontStyle: FontStyle.italic,
+    ),
+    // Identifiers are pure black.
+    _SyntaxCategory.params: TextStyle(color: Color(0xFF000000)),
+    _SyntaxCategory.variable: TextStyle(color: Color(0xFF000000)),
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: entryPointColor,
+      fontWeight: FontWeight.bold,
+    ),
+  };
+
+  static Map<_SyntaxCategory, TextStyle> _stylesFor(SyntaxScheme scheme) =>
+      switch (scheme) {
+        SyntaxScheme.standard => _standardStyleByCategory,
+        SyntaxScheme.colorful => _colorfulStyleByCategory,
+        SyntaxScheme.earth => _earthStyleByCategory,
+      };
 
   /// Token-class styles for the editor, built from one class → category mapping.
   ///
   /// [scheme] defaults to [SyntaxScheme.standard] so existing callers (and
-  /// tests) keep the classic palette without passing anything.
+  /// tests) keep the classic palette without passing anything. With
+  /// [boldKeywords] false the keyword category keeps its color but is painted
+  /// at normal weight (Recursive Mono Casual's bold face reads too heavy).
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
+    bool boldKeywords = true,
   ]) {
-    final colorful = scheme == SyntaxScheme.colorful;
-    final byCategory = colorful
-        ? _colorfulStyleByCategory
-        : _standardStyleByCategory;
+    final standard = scheme == SyntaxScheme.standard;
+    final byCategory = _stylesFor(scheme);
 
     final styles = <String, TextStyle>{};
     _categoryByClass.forEach((className, category) {
-      if (!colorful && _unstyledInStandard.contains(className)) return;
-      final style = byCategory[category];
-      if (style != null) styles[className] = style;
+      if (standard && _unstyledInStandard.contains(className)) return;
+      var style = byCategory[category];
+      if (style == null) return;
+      if (!boldKeywords && category == _SyntaxCategory.keyword) {
+        style = style.copyWith(fontWeight: FontWeight.normal);
+      }
+      styles[className] = style;
     });
     return styles;
   }
@@ -218,9 +343,7 @@ class MultiLanguageHighlighter {
   /// a badge can never drift from the code it describes, and switching
   /// `View > Syntax Colors` repaints both at once.
   static Color completionColor(SyntaxScheme scheme, String tokenClass) {
-    final byCategory = scheme == SyntaxScheme.colorful
-        ? _colorfulStyleByCategory
-        : _standardStyleByCategory;
+    final byCategory = _stylesFor(scheme);
     final category = switch (tokenClass) {
       'function' => _SyntaxCategory.function,
       'number' => _SyntaxCategory.number,
@@ -340,6 +463,13 @@ class MultiLanguageHighlighter {
     // Hence one explicit rule set per context instead of one shared set.
     final operatorsNoColon = Mode(
       begin: r'[!@#\$%^&*+=\-~<>/|?;.,\\`]',
+      className: 'operator',
+      relevance: 0,
+    );
+    // Inside `main(...)`: every operator, never a parenthesis (the closing
+    // `)` belongs to the entry-point rule).
+    final operatorsNoParens = Mode(
+      begin: r'[!@#\$%^&*+=\-~<>/|?:;.,\\`]',
       className: 'operator',
       relevance: 0,
     );
@@ -508,6 +638,192 @@ class MultiLanguageHighlighter {
       }
     }
 
+    // doc comments: the Dart grammar's `///` and `/** */` modes are plain
+    // `comment`s; renamed so they get the `docComment` category. Their own
+    // children (`TODO:` markers) keep their classes.
+    for (final m in dart.contains ?? const <Mode?>[]) {
+      if (m != null &&
+          m.className == 'comment' &&
+          (m.begin == r'///+\s*' || m.begin == r'/\*\*')) {
+        m.className = 'docComment';
+      }
+    }
+    // C / C++ have no doc-comment mode at all: `/** */` is added ahead of the
+    // ordinary block comment (`/**/`, an empty comment, is not one).
+    cpp.contains = <Mode?>[
+      Mode(
+        className: 'docComment',
+        begin: r'/\*\*(?!/)',
+        end: r'\*/',
+        relevance: 0,
+        contains: <Mode?>[
+          Mode(
+            className: 'doctag',
+            begin: '(?:TODO|FIXME|NOTE|BUG|XXX):',
+            relevance: 0,
+          ),
+        ],
+      ),
+      ...?cpp.contains,
+    ];
+
+    // annotations vs preprocessor: Dart `@override` and Python `@decorator`
+    // are emitted as `meta`, the same class as C's `#include`. Renamed to
+    // `annotation` so the two get their own colors; `meta` stays the
+    // preprocessor (and the assembler directives).
+    for (final (language, begin) in <(Mode, String)>[
+      (dart, '@[A-Za-z]+'),
+      (python, r'^[\t ]*@'),
+    ]) {
+      for (final m in language.contains ?? const <Mode?>[]) {
+        if (m != null && m.className == 'meta' && m.begin == begin) {
+          m.className = 'annotation';
+        }
+      }
+    }
+    python.compiled = false;
+
+    // entry point: `main(` ... `)` { ... } is where a Dart / C / C++ program
+    // starts. `main`, its two parentheses and the two braces of its body get
+    // the `entryPoint` color; whatever is between them keeps its own colors.
+    //
+    // highlight 0.7 re-tests a rule against the bare lexeme, so a lookahead
+    // (`main(?=\s*\()`) never matches; `main\s*\(` puts the `(` *in* the
+    // lexeme instead. The closing `)` is a child rule with `endsParent`, so it
+    // closes this mode (Rule 13: a `contains` rule wins over `end`, which is
+    // exactly what is wanted here). One instance per grammar: a compiled mode
+    // records its parent, so a shared object would end the wrong mode.
+    //
+    // [body] (`starts`) begins right after that `)`: it lets `async`/`sync*`
+    // and whitespace through, paints the next `{` and its *matching* `}`, and
+    // ends on any other character (`;` of a prototype, `=>` of an arrow body),
+    // which the enclosing mode then lexes as usual.
+    Mode entryPointCall(
+      Object? keywords, {
+      String begin = r'\bmain\s*\(',
+      Mode? body,
+    }) => Mode(
+      begin: begin,
+      returnBegin: true,
+      end: r'\)',
+      keywords: keywords,
+      relevance: 0,
+      starts: body,
+      contains: <Mode?>[
+        Mode(className: 'entryPoint', begin: r'\bmain\s*\(', relevance: 0),
+        Mode(
+          className: 'entryPoint',
+          begin: r'\)',
+          endsParent: true,
+          relevance: 0,
+        ),
+        squareBrackets,
+        operatorsNoParens,
+      ],
+    );
+
+    /// The body of `main`: `{` and its matching `}` in the entry-point color,
+    /// nested blocks in between tracked so an inner `}` never closes it.
+    ///
+    /// Every brace opens a child whose `starts` is the block content, and
+    /// that content holds a closing `}` rule with `endsParent` plus the
+    /// opening rule again - the nesting lives on the runtime mode stack
+    /// (`Mode.inherit(mode)..parent = top`), not on the compiled parent. The
+    /// content rules are the language's own top-level rules minus the plain
+    /// brace rule (Rule 13: a `}` rule there would win over `endsParent`);
+    /// they are filled in with [fill] once the grammar's list is final.
+    ({Mode body, void Function(Iterable<Mode?> rules) fill}) entryPointBody(
+      Object? keywords,
+    ) {
+      final innerContent = Mode(end: r'\}', keywords: keywords, relevance: 0);
+      final innerOpen = Mode(
+        className: 'curlyBrace',
+        begin: r'\{',
+        starts: innerContent,
+        relevance: 0,
+      );
+      final innerClose = Mode(
+        className: 'curlyBrace',
+        begin: r'\}',
+        endsParent: true,
+        relevance: 0,
+      );
+      final mainContent = Mode(
+        end: r'\}',
+        // The matching `}` also closes [body]: nothing of main is left open.
+        endsParent: true,
+        keywords: keywords,
+        relevance: 0,
+      );
+      final mainOpen = Mode(
+        className: 'entryPoint',
+        begin: r'\{',
+        starts: mainContent,
+        relevance: 0,
+      );
+      final mainClose = Mode(
+        className: 'entryPoint',
+        begin: r'\}',
+        endsParent: true,
+        relevance: 0,
+      );
+      final body = Mode(
+        end: r'[^\s{]',
+        returnEnd: true,
+        keywords: keywords,
+        relevance: 0,
+        contains: <Mode?>[
+          Mode(
+            className: 'keyword',
+            begin: r'\b(?:async|sync)\*?',
+            relevance: 0,
+          ),
+          mainOpen,
+        ],
+      );
+      void fill(Iterable<Mode?> rules) {
+        final content = [
+          for (final m in rules)
+            if (m != null && !identical(m, curlyBraces)) m,
+        ];
+        mainContent.contains = <Mode?>[mainClose, innerOpen, ...content];
+        innerContent.contains = <Mode?>[innerClose, innerOpen, ...content];
+      }
+
+      return (body: body, fill: fill);
+    }
+
+    final dartBody = entryPointBody(dart.keywords);
+    dart.contains = <Mode?>[
+      entryPointCall(dart.keywords, body: dartBody.body),
+      ...?dart.contains,
+    ];
+    dartBody.fill(dart.contains!);
+
+    // C / C++: `int main(` (any return type words on the same line) is caught
+    // here, before the function mode can claim it, so the body is lexed at top
+    // level exactly as every other function body is.
+    final cppBody = entryPointBody(cpp.keywords);
+    cpp.contains = <Mode?>[
+      entryPointCall(
+        cpp.keywords,
+        begin: r'\b(?:[A-Za-z_]\w*[ \t*&]+)*main\s*\(',
+        body: cppBody.body,
+      ),
+      ...?cpp.contains,
+    ];
+    cppBody.fill(cpp.contains!);
+    // Fallback for a `main(` the rule above did not see (return type on the
+    // previous line): lexed inside the C/C++ function mode, where it would
+    // otherwise be the plain function title. Only `main( )` is colored there.
+    if (functionMode != null) {
+      functionMode.contains = <Mode?>[
+        entryPointCall(functionMode.keywords),
+        for (final m in functionMode.contains ?? const <Mode?>[]) m,
+      ];
+      functionMode.compiled = false;
+    }
+
     dart.compiled = false;
     cpp.compiled = false; // recompile everything touched above
   }
@@ -567,7 +883,7 @@ class DartHighlighter {
 /// Shared named colors for schemes that split the classic palette further.
 /// They are declared in one place so changing the Colorful accent colors is a
 /// single edit.
-const Color colorfulOperatorColor = Color(0xFF687d01); // #687d01
+const Color colorfulOperatorColor = Color(0xFFF78C00); // #f78c00
 const Color colorfulCurlyBraceColor = Color(
   0xFF1e64d8,
 ); // #1e64d8 (bold braces)
@@ -575,12 +891,11 @@ const Color colorfulStringColor = Color(
   0xFF409175,
 ); // #409175 (green strings, Colorful only)
 
-const Color colorfulSquareBracketColor = Color(
-  0xFF00796f,
-); // #00796f (bold brackets)
+/// Square brackets share the curly braces' blue.
+const Color colorfulSquareBracketColor = colorfulCurlyBraceColor;
 
-/// Colorful comments: neutral grey, italic. Standard keeps `#596E48` italic.
-const Color colorfulCommentColor = Color(0xFF666666); // #666666 (italic)
+/// Colorful comments: neutral grey, italic (the same grey as Standard).
+const Color colorfulCommentColor = Color(0xFF8F8F8F); // #8f8f8f (italic)
 
 enum _SyntaxCategory {
   keyword,
@@ -598,6 +913,20 @@ enum _SyntaxCategory {
   curlyBrace,
   squareBracket,
   comment,
+
+  /// `///` and `/** */` documentation comments (Dart, C, C++).
+  docComment,
+
+  /// `@override` (Dart) and `@decorator` (Python).
   annotation,
+
+  /// `#include` / `#define` (C, C++) and assembler directives (`.globl`).
+  preprocessor,
   variable,
+
+  /// `$name` and `${expr}` (Dart) / `{expr}` (Python f-strings) in strings.
+  interpolation,
+
+  /// `main` where a Dart / C / C++ program starts.
+  entryPoint,
 }
