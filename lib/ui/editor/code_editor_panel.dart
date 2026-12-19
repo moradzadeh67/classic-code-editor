@@ -22,6 +22,7 @@ import '../../utils/completion_edit_applier.dart';
 import '../../utils/completion_insert.dart';
 import '../../utils/completion_retry.dart';
 import '../../utils/dart_snippets.dart';
+import '../../utils/angle_pair.dart';
 import '../../utils/line_edit.dart';
 import '../../utils/toggle_comment.dart';
 
@@ -852,6 +853,33 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         ? _editorScrollController.offset
         : 0.0;
     return (top: row * lineHeight - scrollOffset, height: span * lineHeight);
+  }
+
+  /// Makes sure the right-click menu can open, even in an empty editor.
+  ///
+  /// `EditableText` only shows its context menu through a selection overlay,
+  /// and it creates that overlay the first time the *user* changes the
+  /// selection. A fresh tab (only the `// Type code here...` hint) has its
+  /// caret at 0 already, a right-click selects nothing new, so no overlay was
+  /// ever created and the menu silently did not open until a character was
+  /// typed. Flipping the caret's affinity is a user selection change at the
+  /// same offset: nothing visible moves, the text is untouched, and the
+  /// overlay exists by the time the secondary tap asks for the menu.
+  void _primeContextMenu() {
+    final delegate = _renderEditable()?.textSelectionDelegate;
+    if (delegate == null) return;
+    final value = delegate.textEditingValue;
+    final selection = value.selection;
+    if (!selection.isValid || !selection.isCollapsed) return;
+    final flipped = selection.copyWith(
+      affinity: selection.affinity == TextAffinity.downstream
+          ? TextAffinity.upstream
+          : TextAffinity.downstream,
+    );
+    delegate.userUpdateTextEditingValue(
+      value.copyWith(selection: flipped),
+      SelectionChangedCause.tap,
+    );
   }
 
   /// The live [RenderEditable] of the editor, used to position the
@@ -2345,6 +2373,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         _dismissCompletion();
         return KeyEventResult.handled;
       } else {
+        if (_tryAngleKey(event)) return KeyEventResult.handled;
         final char = event.character;
         if (char != null && (char == '}' || char == ')' || char == ']')) {
           if (_tryHandleClosingBracket(char)) {
@@ -2354,6 +2383,46 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       }
     }
     return KeyEventResult.ignored;
+  }
+
+  /// `<` / `>` / Backspace with the angle-bracket pairing of
+  /// `angle_pair.dart`: `List<` and `#include <` get their `>`, a typed `>`
+  /// steps over it, Backspace in an empty `<>` removes both. Comparisons and
+  /// shifts (`a < b`, `cout <<`) are typed as usual.
+  bool _tryAngleKey(KeyEvent event) {
+    final selection = _controller.selection;
+    if (!selection.isValid || !selection.isCollapsed) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed) {
+      return false;
+    }
+    final text = _controller.text;
+    final offset = selection.start;
+    final AngleEdit? edit;
+    if (event.logicalKey == LogicalKeyboardKey.backspace) {
+      edit = deleteEmptyAngle(text, offset);
+    } else if (event.character == '<') {
+      final language = LanguageConfig.resolve(
+        _filePath,
+        text,
+        preferredLanguage: widget.languageOverride,
+      ).language.highlightLanguage;
+      edit = pairAngle(text, offset, language);
+    } else if (event.character == '>') {
+      edit = stepOverAngle(text, offset);
+    } else {
+      return false;
+    }
+    if (edit == null) return false;
+    // A real edit (not `_programmaticText`): the tab and the completion
+    // trigger see it, so `#include <` still opens the header list.
+    _controller.value = TextEditingValue(
+      text: edit.text,
+      selection: TextSelection.collapsed(offset: edit.caret),
+    );
+    return true;
   }
 
   /// Text metrics shared with the editor. Wrapping must be measured with the
@@ -3098,6 +3167,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                       _dismissCompletion();
                                       _dismissHover();
                                       _focusNode.requestFocus();
+                                      _primeContextMenu();
                                     },
                                     child: Stack(
                                       fit: StackFit.expand,

@@ -10,7 +10,7 @@ enum SyntaxScheme {
   /// A higher-contrast, eleven-color palette for long sessions.
   colorful('colorful', 'Colorful'),
 
-  /// Muted warm tones (teal keywords, plum types, burnt-orange calls).
+  /// Warm, saturated tones (crimson keywords, magenta types, brown calls).
   earth('earth', 'Earth');
 
   const SyntaxScheme(this.id, this.label);

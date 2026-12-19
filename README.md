@@ -190,10 +190,13 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   splits symbols further: operators olive (`#687d01`), curly braces
   (`#1e64d8`) and square brackets (`#00796f`), with parentheses kept blue;
   its comments are neutral grey (`#666666`, still italic). The **Earth** scheme
-  uses muted warm tones: teal keywords (`#1C6453`), blue numbers (`#1A46C2`),
-  rust operators (`#8B2F10`), olive strings (`#6E5600`), one slate color for
-  `()` `{}` `[]` (`#404D5F`) and pure black identifiers. The code surface is
-  `#fbfbf9` in every scheme and all four themes
+  uses warm, saturated tones: crimson keywords (`#B3132C`), orange numbers
+  (`#D35400`), magenta types and built-ins (`#9C1C8C`), olive-green strings
+  (`#5C7A00`), burnt-brown calls (`#A24B08`), pink operators and separators
+  `; : , .` (`#DB0272`), one brown for `()` `{}` `[]` (`#7B4A2A`) and pure
+  black identifiers. In every scheme the program start, `main(` ... `)` in
+  Dart / C / C++, is bold teal (`#038077`), parentheses included. The code
+  surface is `#fbfbf9` in every scheme and all four themes
 - **Language Logos:** Real per-language icons in the panel header — including
   the `ASM` heptagon for ARM64 Assembly (with a vector fallback when an asset is
   missing)
@@ -201,6 +204,11 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   by default, memory only). An explicit choice drives Run, Debug, the syntax
   colors and the logo together, and switching tabs restores each tab's value
 - **Auto-Indentation:** Smart indentation on Enter, auto-dedent on closing brackets
+- **Bracket pairs:** `(` `{` `[` and quotes get their closer. `<` gets `>` only
+  where it opens an angle-bracket list (`#include <`, `template <`, `vector<`,
+  `std::map<`, `List<`, `Map<`, `Future<`), never in a comparison or shift
+  (`a < b`, `i<10`, `cout <<`); a typed `>` steps over the inserted one and
+  Backspace in an empty `<>` removes both. Dart, C and C++
 - **LSP Integration:** Real-time diagnostics, hover tooltips and autocomplete from
   the server that matches the file — Dart, `clangd` for C/C++, `pyright`/`pylsp`
   for Python. Servers are started once and stay warm while you switch tabs, and
@@ -240,23 +248,25 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   editor; the recent-files list (`File > Open Recent`, 10 entries) and the File
   Explorer's folder are still remembered
 - **Right-Click Menu:** Cut / Copy / Paste / Select All in the code area, in the app's
-  retro menu style (also Control+click), with the same `Cmd` shortcuts
+  retro menu style (also Control+click), with the same `Cmd` shortcuts. It also
+  opens in a fresh, empty tab, before anything is typed
 - **Edit Menu:** Select All (`Cmd + A`), Go to Line (`Cmd + L`), Toggle Comment
   (`Cmd + /` or `Ctrl + /`, also with `Shift` and on a Persian layout; every
   selected line, `//` or `#` per language), Duplicate Line (`Cmd + Shift + D`),
   Open (`Cmd + O`), Close Tab (`Cmd + W`)
 - **Format on Save:** `Cmd + S` formats the file the standard way of its
   language: `dart format`, `clang-format` (found through `xcrun` when it is not
-  on PATH; a project `.clang-format` wins) and `black` for Python. A missing
-  formatter, or a file it rejects, is reported once in the Console and the file
-  is saved as typed
+  on PATH; a project `.clang-format` wins) and `black` for Python. Formatters
+  are found the way Run finds its tools, so this also works when the app is
+  started from Finder, the Dock or an IDE. A missing formatter, or a file it
+  rejects, is reported once in the Console and the file is saved as typed
 - **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
 - **Editor Font:** `View > Font` picks **Menlo** (default), **Monaco** or **Recursive Mono Casual**;
   the choice is remembered and applies to the code *and* the gutter line numbers.
   With Recursive Mono Casual keywords keep their color but are not bold
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
   (the classic colors, default), **Colorful** (twelve high-contrast colors) and
-  **Earth** (muted warm tones) live in all four themes and for every language; the
+  **Earth** (warm, saturated tones) live in all four themes and for every language; the
   choice is remembered
 
 ### 🐛 Real Multi-Language Debuggers
@@ -308,9 +318,12 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Console font size:** *View > Increase / Decrease / Reset Console Font Size*, or
   `Cmd` / `Ctrl` + mouse wheel over the Console. It is independent of the editor's size
   and is saved across restarts
-- **Console:** Live program output with color-coded lines; the blue run/compile
-  guide lines match the output's weight, and every new run starts on a clean
-  Console (the previous program's output and banner are dropped first)
+- **Console:** Live program output with color-coded lines: program output is
+  green, the IDE's own messages (`[Running Dart...]`, `[Process exited ...]`)
+  blue, errors red. A printed list such as `[4, 16, 36]` is program output and
+  stays green. The blue guide lines match the output's weight, and every new run
+  starts on a clean Console (the previous program's output and banner are
+  dropped first)
 - **Debug Output Bridge:** Debugger banners, pauses and exit codes stream into
   the Console, so a session is never silent
 - **Interactive Stdin:** Send input to running programs, and to a C/C++ program
