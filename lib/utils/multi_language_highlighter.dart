@@ -73,6 +73,8 @@ class MultiLanguageHighlighter {
     // never styled it, so Standard must keep leaving it as plain text; only
     // Colorful assigns it a category (see [_unstyledInStandard]).
     'doctag': _SyntaxCategory.comment,
+    // `main(` in Dart / C / C++ (see `entryPoint` in [patchSymbolModes]).
+    'entryPoint': _SyntaxCategory.entryPoint,
   };
 
   /// Classes that Standard deliberately leaves without a style, exactly as
@@ -140,6 +142,12 @@ class MultiLanguageHighlighter {
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.variable: TextStyle(color: variableColor),
+    // The one deliberate addition to the classic palette (Rule 13): only
+    // `main(` uses it, every other token is unchanged.
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: Color(0xFF038077),
+      fontWeight: FontWeight.bold,
+    ),
   };
 
   /// The Colorful scheme: accent colors tuned for the shared `#fbfbf9`
@@ -188,24 +196,30 @@ class MultiLanguageHighlighter {
     // a parameter list nests inside the (colored) function node.
     _SyntaxCategory.params: TextStyle(color: Color(0xFF000000)),
     _SyntaxCategory.variable: TextStyle(color: Color(0xFF000000)),
-  };
-
-  /// The Earth scheme: muted warm tones (teal keywords, plum types, burnt
-  /// orange calls, olive strings) — calmer than Colorful, unlike Standard's
-  /// purple/red. Tuned for the same `#fbfbf9` editor background.
-  static const Map<_SyntaxCategory, TextStyle> _earthStyleByCategory = {
-    _SyntaxCategory.keyword: TextStyle(
-      color: Color(0xFF1C6453),
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: Color(0xFF038077),
       fontWeight: FontWeight.bold,
     ),
-    _SyntaxCategory.literal: TextStyle(color: Color(0xFF9E3B38)),
-    _SyntaxCategory.string: TextStyle(color: Color(0xFF6E5600)),
-    // Blue: well apart from the rust operators and the slate brackets.
-    _SyntaxCategory.number: TextStyle(color: Color(0xFF1A46C2)),
-    _SyntaxCategory.type: TextStyle(color: Color(0xFF80356A)),
-    _SyntaxCategory.builtIn: TextStyle(color: Color(0xFF5F4484)),
+  };
+
+  /// The Earth scheme: warm, saturated tones — crimson keywords, magenta
+  /// types and built-ins, orange numbers, olive-green strings, burnt-brown
+  /// calls, pink `#DB0272` operators and separators (`;` `:` `,` `.`) and one
+  /// brown for every bracket. Identifiers are pure black. Tuned for the same
+  /// `#fbfbf9` editor background.
+  static const Map<_SyntaxCategory, TextStyle> _earthStyleByCategory = {
+    _SyntaxCategory.keyword: TextStyle(
+      color: Color(0xFFB3132C),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.literal: TextStyle(color: Color(0xFFB03A2E)),
+    _SyntaxCategory.string: TextStyle(color: Color(0xFF5C7A00)),
+    // Orange: well apart from the pink operators and the brown brackets.
+    _SyntaxCategory.number: TextStyle(color: Color(0xFFD35400)),
+    _SyntaxCategory.type: TextStyle(color: Color(0xFF9C1C8C)),
+    _SyntaxCategory.builtIn: TextStyle(color: Color(0xFF9C1C8C)),
     _SyntaxCategory.className: TextStyle(
-      color: Color(0xFF80356A),
+      color: Color(0xFF9C1C8C),
       fontWeight: FontWeight.w600,
     ),
     _SyntaxCategory.function: TextStyle(color: Color(0xFFA24B08)),
@@ -213,28 +227,32 @@ class MultiLanguageHighlighter {
       color: Color(0xFFA24B08),
       fontWeight: FontWeight.w600,
     ),
-    _SyntaxCategory.annotation: TextStyle(color: Color(0xFF43596C)),
-    _SyntaxCategory.operator: TextStyle(color: Color(0xFF8B2F10)),
+    _SyntaxCategory.annotation: TextStyle(color: Color(0xFFB8860B)),
+    _SyntaxCategory.operator: TextStyle(color: Color(0xFFDB0272)),
     _SyntaxCategory.punctuation: TextStyle(
-      color: Color(0xFF404D5F),
+      color: Color(0xFF7B4A2A),
       fontWeight: FontWeight.bold,
     ),
-    // Braces and square brackets share the parentheses' slate.
+    // Braces and square brackets share the parentheses' brown.
     _SyntaxCategory.curlyBrace: TextStyle(
-      color: Color(0xFF404D5F),
+      color: Color(0xFF7B4A2A),
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.squareBracket: TextStyle(
-      color: Color(0xFF404D5F),
+      color: Color(0xFF7B4A2A),
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.comment: TextStyle(
-      color: Color(0xFF7C7C6C),
+      color: Color(0xFF8A7056),
       fontStyle: FontStyle.italic,
     ),
     // Identifiers are pure black.
     _SyntaxCategory.params: TextStyle(color: Color(0xFF000000)),
     _SyntaxCategory.variable: TextStyle(color: Color(0xFF000000)),
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: Color(0xFF038077),
+      fontWeight: FontWeight.bold,
+    ),
   };
 
   static Map<_SyntaxCategory, TextStyle> _stylesFor(SyntaxScheme scheme) =>
@@ -397,6 +415,13 @@ class MultiLanguageHighlighter {
     // Hence one explicit rule set per context instead of one shared set.
     final operatorsNoColon = Mode(
       begin: r'[!@#\$%^&*+=\-~<>/|?;.,\\`]',
+      className: 'operator',
+      relevance: 0,
+    );
+    // Inside `main(...)`: every operator, never a parenthesis (the closing
+    // `)` belongs to the entry-point rule).
+    final operatorsNoParens = Mode(
+      begin: r'[!@#\$%^&*+=\-~<>/|?:;.,\\`]',
       className: 'operator',
       relevance: 0,
     );
@@ -565,6 +590,47 @@ class MultiLanguageHighlighter {
       }
     }
 
+    // entry point: `main(` ... `)` is where a Dart / C / C++ program starts.
+    // `main` and its two parentheses get the `entryPoint` color; whatever is
+    // between them (`void`, `int argc, char *argv[]`) keeps its own colors.
+    //
+    // highlight 0.7 re-tests a rule against the bare lexeme, so a lookahead
+    // (`main(?=\s*\()`) never matches; `main\s*\(` puts the `(` *in* the
+    // lexeme instead. The closing `)` is a child rule with `endsParent`, so it
+    // closes this mode (Rule 13: a `contains` rule wins over `end`, which is
+    // exactly what is wanted here). One instance per grammar: a compiled mode
+    // records its parent, so a shared object would end the wrong mode.
+    Mode entryPointCall(Object? keywords) => Mode(
+      begin: r'\bmain\s*\(',
+      returnBegin: true,
+      end: r'\)',
+      keywords: keywords,
+      relevance: 0,
+      contains: <Mode?>[
+        Mode(className: 'entryPoint', begin: r'\bmain\s*\(', relevance: 0),
+        Mode(
+          className: 'entryPoint',
+          begin: r'\)',
+          endsParent: true,
+          relevance: 0,
+        ),
+        squareBrackets,
+        operatorsNoParens,
+      ],
+    );
+
+    dart.contains = <Mode?>[entryPointCall(dart.keywords), ...?dart.contains];
+    cpp.contains = <Mode?>[entryPointCall(cpp.keywords), ...?cpp.contains];
+    // `int main(` is lexed inside the C/C++ function mode, where it would
+    // otherwise be the plain function title.
+    if (functionMode != null) {
+      functionMode.contains = <Mode?>[
+        entryPointCall(functionMode.keywords),
+        for (final m in functionMode.contains ?? const <Mode?>[]) m,
+      ];
+      functionMode.compiled = false;
+    }
+
     dart.compiled = false;
     cpp.compiled = false; // recompile everything touched above
   }
@@ -657,4 +723,7 @@ enum _SyntaxCategory {
   comment,
   annotation,
   variable,
+
+  /// `main` where a Dart / C / C++ program starts.
+  entryPoint,
 }

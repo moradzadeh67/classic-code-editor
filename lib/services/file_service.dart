@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/language_config.dart';
 import '../models/tab_file.dart';
+import 'tool_path_resolver.dart';
 
 /// Reads the current bytes of a tab's file, or null when it is gone or
 /// unreadable.
@@ -268,12 +269,24 @@ class FileService extends ChangeNotifier {
     final config = LanguageConfig.fromExtension(filePath);
     if (config.formatCommand == null) return content;
 
+    // Found the way Run finds its tools: an app started from Finder, the Dock
+    // or an IDE only has launchd's PATH (`/usr/bin:/bin:...`), so `dart` from
+    // the Flutter SDK or a Homebrew `black` were invisible and every save
+    // silently skipped formatting.
+    final resolver = ToolPathResolver.instance;
+    final environment = await resolver.processEnvironment();
     for (final command in _formatterCandidates(config, filePath)) {
+      final executable = await resolver.find(command.first);
+      if (executable == null) continue; // Not installed: try the next one.
       final Process process;
       try {
-        process = await Process.start(command.first, command.sublist(1));
+        process = await Process.start(
+          executable,
+          command.sublist(1),
+          environment: environment,
+        );
       } on ProcessException {
-        continue; // Not installed under this name: try the next candidate.
+        continue; // Not runnable after all: try the next candidate.
       }
       process.stdin.write(content);
       await process.stdin.close();

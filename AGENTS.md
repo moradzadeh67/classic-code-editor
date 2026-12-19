@@ -162,10 +162,11 @@
 ### Rule 13: Syntax colors have one class → category map, and grammars are patched carefully
 - `MultiLanguageHighlighter` owns the only color logic: `_categoryByClass`
   (token class → palette category) plus one color map per `SyntaxScheme`
-  (`standard` = the classic palette, must stay byte-identical; `colorful` = the
-  twelve-color palette; `earth` = muted warm tones, pure black identifiers, one
-  slate color for all three bracket kinds). A new language or token class is
-  added to the map only —
+  (`standard` = the classic palette, must stay byte-identical for every
+  existing token, its one deliberate addition being `entryPoint`; `colorful` =
+  the twelve-color palette; `earth` = warm, saturated tones, pure black
+  identifiers, one brown for all three bracket kinds). A new language or token
+  class is added to the map only —
   never with its own colors, and never per theme (all four themes share it)
 - A grammar patch must **never** put a `contains` rule that can match the
   enclosing mode's `end` character: `contains` wins over `end`, so the mode
@@ -188,6 +189,15 @@
 - Verify a grammar change on a **whole small file** (function bodies included),
   not on a snippet: a mode that fails to close only shows up when the next lines
   lose their colors
+- `main(` ... `)` (Dart / C / C++) is the `entryPoint` class: `main` and its two
+  parentheses are bold `#038077` in every scheme, the parameters between them
+  keep their own colors. highlight 0.7 re-tests a rule against the bare lexeme,
+  so a lookahead (`main(?=\()`) never matches: the rule begins on `main\s*\(`
+  (the `(` is in the lexeme) and its closing `)` is a child with `endsParent`.
+  One mode instance per grammar (a compiled mode records its parent), placed
+  first at top level and in the C/C++ function mode. A keyword table must stay
+  a `Map<String, String>`; any other type is dropped silently and every keyword
+  loses its color (`entry_point_colors_test.dart`)
 
 ### Rule 14: Completion is two clocks, and the server must be able to add imports
 - The item is resolved fast (150 ms debounce) so documentation **and**
@@ -295,6 +305,7 @@ lib/
     ├── snippet_expander.dart        (LSP snippet syntax → text + caret)
     ├── dart_highlighter.dart
     ├── json_rpc_client.dart
+    ├── angle_pair.dart              (pure: when `<` gets its `>`)
     ├── line_edit.dart               (pure: duplicate line / selection)
     ├── multi_language_highlighter.dart
     ├── toggle_comment.dart          (pure: line comments per language)

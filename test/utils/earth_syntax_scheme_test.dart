@@ -26,6 +26,15 @@ void main() {
     expect(earth['squareBracket']!.color, earth['punctuation']!.color);
   });
 
+  test('Earth: operators and separators are #DB0272, brackets lighter', () {
+    final earth = MultiLanguageHighlighter.getThemeStyles(SyntaxScheme.earth);
+    // `;` `:` `,` `.` are emitted as `operator` by the patched grammars.
+    expect(earth['operator']!.color, const Color(0xFFDB0272));
+    expect(earth['punctuation']!.color, const Color(0xFF7B4A2A));
+    // Built-ins no longer sit next to the operator pink.
+    expect(earth['built_in']!.color, earth['type']!.color);
+  });
+
   test('boldKeywords: false keeps the color but drops the weight', () {
     for (final scheme in SyntaxScheme.values) {
       final bold = MultiLanguageHighlighter.getThemeStyles(scheme);
