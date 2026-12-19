@@ -162,8 +162,17 @@
 ### Rule 13: Syntax colors have one class → category map, and grammars are patched carefully
 - `MultiLanguageHighlighter` owns the only color logic: `_categoryByClass`
   (token class → palette category) plus one color map per `SyntaxScheme`
-  (`standard` = the classic palette, must stay byte-identical; `colorful` = the
-  twelve-color palette). A new language or token class is added to the map only —
+  (`standard` = the classic palette, never changed without an explicit
+  request; its deliberate changes are `entryPoint`, numbers `#EB7E02` (split
+  from literals, which keep `#E65100`) and comments `#8F8F8F`; `colorful` = the
+  accent palette, `[ ]` share the `{ }` blue; `earth` = the warm/saturated one).
+  Three categories exist only because of grammar renames in
+  `patchSymbolModes`: `docComment` (Dart `///` / `/** */` renamed from
+  `comment`, plus an added C/C++ `/** */` rule that leaves `/**/` alone),
+  `annotation` (Dart `@x` / Python `@decorator` renamed from `meta`; `meta` is
+  now the `preprocessor` category: `#include`, assembler directives) and
+  `interpolation` (`subst`). `doctag` is only the `TODO:` marker inside a
+  comment, never a doc comment (`new_syntax_categories_test.dart`). A new language or token class is added to the map only —
   never with its own colors, and never per theme (all four themes share it)
 - A grammar patch must **never** put a `contains` rule that can match the
   enclosing mode's `end` character: `contains` wins over `end`, so the mode
@@ -186,6 +195,23 @@
 - Verify a grammar change on a **whole small file** (function bodies included),
   not on a snippet: a mode that fails to close only shows up when the next lines
   lose their colors
+- `main(` ... `) {` ... `}` (Dart / C / C++) is the `entryPoint` class: `main`,
+  its two parentheses and the `{` / matching `}` of its body are bold
+  `#00B6BD` (`entryPointColor`) in every scheme; the parameters and the body in
+  between keep their own colors, and nested blocks keep the curly-brace color.
+  highlight 0.7 re-tests a rule against the bare lexeme, so a lookahead
+  (`main(?=\()`) never matches: the rule begins on `main\s*\(` (the `(` is in
+  the lexeme) and its closing `)` is a child with `endsParent`. Its `starts`
+  mode lets `async`/`sync*` through and paints the next `{`; each brace opens a
+  child whose `starts` is the block content (close rule with `endsParent` +
+  the open rule again), so nesting lives on the runtime stack. The content is
+  the language's top-level rules **minus the plain brace rule**, or an inner
+  `}` would win over `endsParent`. C/C++ catch `int main(` (return-type words
+  on the same line) at top level, **before** the function mode, so main's body
+  is never nested inside the `function` span; the function-mode copy is only a
+  fallback for `main( )`. One mode instance per grammar. A keyword table must
+  stay a `Map<String, String>`; any other type is dropped silently and every
+  keyword loses its color (`entry_point_colors_test.dart`)
 
 ### Rule 14: Completion is two clocks, and the server must be able to add imports
 - The item is resolved fast (150 ms debounce) so documentation **and**
@@ -247,6 +273,7 @@ lib/
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
 │   ├── debugger/ ← variables / call stack / breakpoints panels, live_values_panel (Animate)
+│   ├── tux/ ← tux_status_monitor.dart (44px strip under the bottom tabs: framed message left, 40px Tux right)
 │   └── explorer/ ← File explorer panel
 │
 ├── services/ ← Business logic, SDK interaction
@@ -274,6 +301,9 @@ lib/
 │   ├── debug_animator.dart          (Run > Animate: timed Step Into, not for ARM64)
 │   ├── debugger_snapshot.dart       (shared stop-payload decoder)
 │   ├── debugger_environment.dart    (FLUTTER_TEST real-process gate)
+│   ├── tux_status_service.dart      (Tux monitor state + random message, setTuxState)
+│   ├── tux_activity_tracker.dart    (Run results + 60 s idle → Tux state; diagnostics only on Run)
+│   ├── tux_sound_service.dart       (afplay the state's .wav on a switch, unless muted)
 │   └── lldb_command_queue.dart      (the only writer to lldb stdin: gate + ack + retry)
 │
 ├── models/ ← Pure Dart data classes
@@ -281,6 +311,7 @@ lib/
 │   ├── diagnostic.dart
 │   ├── lsp_models.dart
 │   ├── language_config.dart
+│   ├── tux_state.dart               (6 Tux states: sprite, colors, messages)
 │   └── debugger_models.dart
 │
 └── utils/ ← Helpers, constants
@@ -301,9 +332,13 @@ lib/
 assets/
 ├── icons/                           (toolbar + file-type icons)
 ├── branding/                        (app mark)
-└── fonts/                           (bundled editor fonts, see below)
+├── tux_states/                      (6 Tux GIFs, 60x60 + LICENSE_TUX.txt, CC BY-SA / GPL-3.0)
+├── tux_sounds/                      (6 original synthesized .wav, one per Tux state)
+└── fonts/                           (bundled fonts, see below)
     ├── RecursiveMonoCslSt-{Regular,Bold,Italic,BdItalic}.ttf
-    └── OFL.txt                      (SIL OFL 1.1 — ship with the fonts)
+    ├── OFL.txt                      (SIL OFL 1.1 — ship with the fonts)
+    ├── ComicMono{,-Bold}.ttf        (Tux messages only, not an editor font)
+    └── LICENSE_COMIC_MONO.txt       (MIT — ship with the fonts, bundled as an asset)
 ```
 
 `assets/fonts/` holds the four static Recursive Mono Casual faces declared in
@@ -314,3 +349,21 @@ faces (`menlo`, `monaco`, `recursive`); adding a fourth means updating the enum,
 font tests and this file. Details: `THIRD_PARTY_NOTICES.md`, README > Fonts and
 licensing. Font drift is measured on the real app with
 `flutter run -d macos -t tool/probe_font_drift.dart`.
+
+`assets/tux_states/` holds the six Tux status sprites, adapted from SuperTux
+(GPL-3.0 / CC BY-SA). Never ship or move them without `LICENSE_TUX.txt` in the
+same folder, and keep the `THIRD_PARTY_NOTICES.md` section and the Help > About
+credit line (`kTuxSpritesCredit`).
+
+`ComicMono` (MIT) is the Tux message font only; it is **not** an
+`EditorFontFamily` and must not appear in View > Font. Never ship it without
+`LICENSE_COMIC_MONO.txt`. `assets/tux_sounds/` are original synthesized files
+played by `TuxSoundService` through macOS `afplay` (no audio package); the sound
+follows a state *switch* only, idle only on a wake-up, and never plays while
+muted (`tuxSoundMuted`) or while the monitor is hidden.
+
+Tux reports **Run results only**: Diagnostics never change its state while the
+user types (an unfinished line is not an error yet); a failed build reads them
+once to pick `syntax_error` over `compile_error`. Tux is hidden and silent for
+Python and ARM64 tabs (`TuxStatusService.coversLanguage` / `enabled`, set by
+the shell from the same resolver as Run), and their runs are ignored.

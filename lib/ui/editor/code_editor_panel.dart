@@ -22,7 +22,14 @@ import '../../utils/completion_edit_applier.dart';
 import '../../utils/completion_insert.dart';
 import '../../utils/completion_retry.dart';
 import '../../utils/dart_snippets.dart';
+import '../../utils/angle_pair.dart';
 import '../../utils/line_edit.dart';
+import '../../utils/toggle_comment.dart';
+
+// Not exported by the package; needed to replace its Ctrl+/ action.
+// ignore: implementation_imports
+import 'package:flutter_code_editor/src/code_field/actions/comment_uncomment.dart';
+
 import '../../utils/multi_language_highlighter.dart';
 import '../retro/retro_border.dart';
 import 'autocomplete_popup.dart';
@@ -388,6 +395,16 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
           filePath: _filePath,
           preferredLanguage: widget.languageOverride,
         );
+    // CodeField binds Ctrl+/ and Cmd+/ to its own comment action, whose table
+    // has no C, C++ or Python, so the keys did nothing and never reached the
+    // shell. Route them to the project's toggleComment instead.
+    _controller.actions[CommentUncommentIntent] =
+        CallbackAction<CommentUncommentIntent>(
+          onInvoke: (_) {
+            _toggleCommentInEditor();
+            return null;
+          },
+        );
     // A controller handed in by the shell (`CodeController()` with no language)
     // renders every token in the default text color, so the initial file needs
     // its grammar applied here — not only on the next tab switch.
@@ -602,7 +619,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
           : const <String>{},
     );
 
-    if (decision.immediate) {
+    if (decision.immediate || _offersDirectives(offset)) {
       // Request immediately and set state without the 150ms debounce.
       _completionDebounce?.cancel();
       _completionDebounce = null;
@@ -836,6 +853,33 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         ? _editorScrollController.offset
         : 0.0;
     return (top: row * lineHeight - scrollOffset, height: span * lineHeight);
+  }
+
+  /// Makes sure the right-click menu can open, even in an empty editor.
+  ///
+  /// `EditableText` only shows its context menu through a selection overlay,
+  /// and it creates that overlay the first time the *user* changes the
+  /// selection. A fresh tab (only the `// Type code here...` hint) has its
+  /// caret at 0 already, a right-click selects nothing new, so no overlay was
+  /// ever created and the menu silently did not open until a character was
+  /// typed. Flipping the caret's affinity is a user selection change at the
+  /// same offset: nothing visible moves, the text is untouched, and the
+  /// overlay exists by the time the secondary tap asks for the menu.
+  void _primeContextMenu() {
+    final delegate = _renderEditable()?.textSelectionDelegate;
+    if (delegate == null) return;
+    final value = delegate.textEditingValue;
+    final selection = value.selection;
+    if (!selection.isValid || !selection.isCollapsed) return;
+    final flipped = selection.copyWith(
+      affinity: selection.affinity == TextAffinity.downstream
+          ? TextAffinity.upstream
+          : TextAffinity.downstream,
+    );
+    delegate.userUpdateTextEditingValue(
+      value.copyWith(selection: flipped),
+      SelectionChangedCause.tap,
+    );
   }
 
   /// The live [RenderEditable] of the editor, used to position the
@@ -1134,6 +1178,20 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       return;
     }
 
+    // `#` at the start of a C/C++ line: the directives are a fixed list, so
+    // they are shown at once without asking the server.
+    final caret = _controller.selection;
+    if (caret.isValid && caret.isCollapsed && _offersDirectives(caret.start)) {
+      ++_completionRequestId;
+      _presentCompletion(
+        CompletionFilter.preprocessorCompletions(),
+        offset: caret.start,
+        // Complete as it is: no retry should replace it with server items.
+        fromServer: true,
+      );
+      return;
+    }
+
     final filePath = _filePath;
     final config = LanguageConfig.fromPathOrContent(filePath, _controller.text);
     final language = config.highlightLanguage;
@@ -1235,7 +1293,10 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     final List<CompletionItem> filtered = CompletionFilter.filter(
       merged,
       currentWord,
-    );
+      documentText: _controller.text,
+      offset: offset,
+      // `stdio.h`, not `stdio.h>`: the closer is handled on accept.
+    ).map(CompletionFilter.headerWithoutCloser).toList();
 
     _logCompletion(
       source: fromServer ? 'lsp' : 'local',
@@ -1390,8 +1451,8 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
 
   /// Moves the highlighted completion by [delta] rows.
   ///
-  /// Arrow keys clamp at the ends of the list; Tab passes [wrap] so repeated
-  /// presses keep cycling through the suggestions.
+  /// Arrow keys and Tab pass [wrap], so Up on the first row lands on the last
+  /// one and Down on the last row lands on the first.
   void _moveSelection(int delta, {bool wrap = false}) {
     if (_completionItems.isEmpty) return;
     setState(() {
@@ -1552,13 +1613,19 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     final text = _controller.text;
     final offset = selection.start;
 
+    final isHeader = CompletionFilter.isHeaderCompletion(item);
     int wordStart = offset;
-    while (wordStart > 0) {
-      final char = text[wordStart - 1];
-      if (RegExp(r'[a-zA-Z0-9_]').hasMatch(char)) {
-        wordStart--;
-      } else {
-        break;
+    if (isHeader) {
+      // `stdio.` / `sys/ty`: the whole typed header name is replaced.
+      wordStart = CompletionFilter.headerNameStart(text, offset);
+    } else {
+      while (wordStart > 0) {
+        final char = text[wordStart - 1];
+        if (RegExp(r'[a-zA-Z0-9_]').hasMatch(char)) {
+          wordStart--;
+        } else {
+          break;
+        }
       }
     }
 
@@ -1586,12 +1653,31 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         insertTextFormat: item.insertTextFormat,
         indent: _currentLineIndent(),
         nextCharIsParen: offset < text.length && text[offset] == '(',
+        // Server snippets (`if (${1:condition})`, `return ${1:expression};`)
+        // describe their holes with words; the built-in templates keep theirs.
+        emptyPlaceholders: item.raw != null,
       );
 
       // 5. Main insertion plus every server edit (the auto-import lands above
       // the caret, so the caret is shifted past it).
+      // A header name gets exactly one closer: an existing `>` / `"` right
+      // after the caret (the `#include <>` template) is reused, otherwise it
+      // is added. Either way the caret lands after it.
+      var mainText = insertion.text;
+      var mainEnd = offset;
+      var mainCaret = insertion.caretOffset;
+      if (isHeader) {
+        final closer = CompletionFilter.headerCloserFor(text, wordStart);
+        if (closer.isNotEmpty) {
+          if (offset < text.length && text[offset] == closer) {
+            mainEnd = offset + 1;
+          }
+          mainText = '$mainText$closer';
+          mainCaret = mainText.length;
+        }
+      }
       final edits = <CompletionEdit>[
-        CompletionEdit(start: wordStart, end: offset, newText: insertion.text),
+        CompletionEdit(start: wordStart, end: mainEnd, newText: mainText),
       ];
       final additional = _usableAdditionalEdits(item, resolved);
       for (final edit in additional) {
@@ -1616,7 +1702,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         text: text,
         edits: edits,
         primaryIndex: 0,
-        caretOffsetInPrimary: insertion.caretOffset,
+        caretOffsetInPrimary: mainCaret,
       );
 
       _programmaticText = newText;
@@ -2163,6 +2249,53 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   }
 
   /// Ctrl+D: duplicates the current line (or the selected lines) below it.
+  /// Whether the caret at [offset] sits after a line-leading `#` in a buffer
+  /// where that means a preprocessor directive: a C/C++ file, or a still
+  /// language-less buffer whose first line this is (an empty Untitled tab).
+  bool _offersDirectives(int offset) {
+    final text = _controller.text;
+    if (CompletionFilter.preprocessorPrefix(text, offset) == null) return false;
+    final language = LanguageConfig.resolve(
+      _filePath,
+      text,
+      preferredLanguage: widget.languageOverride,
+    ).language.highlightLanguage;
+    if (language == 'c' || language == 'cpp') return true;
+    final lineStart = CompletionFilter.lineStartOf(text, offset);
+    return LanguageConfig.fromExtensionOrNull(_filePath) == null &&
+        widget.languageOverride == 'Auto' &&
+        text.substring(0, lineStart).trim().isEmpty;
+  }
+
+  /// Ctrl+/ / Cmd+/: comments or uncomments every line the selection touches,
+  /// with the comment prefix of the buffer's resolved language.
+  void _toggleCommentInEditor() {
+    final selection = _controller.selection;
+    if (!selection.isValid) return;
+    final language = LanguageConfig.resolve(
+      _filePath,
+      _controller.text,
+      preferredLanguage: widget.languageOverride,
+    ).language;
+    final prefix = language.commentPrefix;
+    if (prefix == null) return;
+    final result = toggleComment(
+      text: _controller.text,
+      selectionStart: selection.start,
+      selectionEnd: selection.end,
+      overridePrefix: prefix,
+    );
+    // A real edit (not `_programmaticText`): the tab must see it.
+    _controller.value = TextEditingValue(
+      text: result.text,
+      selection: TextSelection(
+        baseOffset: result.selectionStart,
+        extentOffset: result.selectionEnd,
+      ),
+    );
+    _dismissCompletion();
+  }
+
   bool _tryDuplicateLine(KeyDownEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event.logicalKey != LogicalKeyboardKey.keyD ||
@@ -2203,11 +2336,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       }
       if (event.logicalKey == LogicalKeyboardKey.arrowDown &&
           _showAutocomplete) {
-        _moveSelection(1);
+        _moveSelection(1, wrap: true);
         return KeyEventResult.handled;
       } else if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
           _showAutocomplete) {
-        _moveSelection(-1);
+        _moveSelection(-1, wrap: true);
         return KeyEventResult.handled;
       } else if (event.logicalKey == LogicalKeyboardKey.enter) {
         if (_showAutocomplete) {
@@ -2240,6 +2373,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         _dismissCompletion();
         return KeyEventResult.handled;
       } else {
+        if (_tryAngleKey(event)) return KeyEventResult.handled;
         final char = event.character;
         if (char != null && (char == '}' || char == ')' || char == ']')) {
           if (_tryHandleClosingBracket(char)) {
@@ -2249,6 +2383,46 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       }
     }
     return KeyEventResult.ignored;
+  }
+
+  /// `<` / `>` / Backspace with the angle-bracket pairing of
+  /// `angle_pair.dart`: `List<` and `#include <` get their `>`, a typed `>`
+  /// steps over it, Backspace in an empty `<>` removes both. Comparisons and
+  /// shifts (`a < b`, `cout <<`) are typed as usual.
+  bool _tryAngleKey(KeyEvent event) {
+    final selection = _controller.selection;
+    if (!selection.isValid || !selection.isCollapsed) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed) {
+      return false;
+    }
+    final text = _controller.text;
+    final offset = selection.start;
+    final AngleEdit? edit;
+    if (event.logicalKey == LogicalKeyboardKey.backspace) {
+      edit = deleteEmptyAngle(text, offset);
+    } else if (event.character == '<') {
+      final language = LanguageConfig.resolve(
+        _filePath,
+        text,
+        preferredLanguage: widget.languageOverride,
+      ).language.highlightLanguage;
+      edit = pairAngle(text, offset, language);
+    } else if (event.character == '>') {
+      edit = stepOverAngle(text, offset);
+    } else {
+      return false;
+    }
+    if (edit == null) return false;
+    // A real edit (not `_programmaticText`): the tab and the completion
+    // trigger see it, so `#include <` still opens the header list.
+    _controller.value = TextEditingValue(
+      text: edit.text,
+      selection: TextSelection.collapsed(offset: edit.caret),
+    );
+    return true;
   }
 
   /// Text metrics shared with the editor. Wrapping must be measured with the
@@ -2581,6 +2755,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       data: CodeThemeData(
         styles: MultiLanguageHighlighter.getThemeStyles(
           EditorSettingsService.instance.syntaxScheme,
+          // Recursive Mono Casual's bold face is too heavy for keywords.
+          EditorSettingsService.instance.fontFamily !=
+              EditorFontFamily.recursive,
         ),
       ),
       child: Stack(
@@ -2990,6 +3167,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                       _dismissCompletion();
                                       _dismissHover();
                                       _focusNode.requestFocus();
+                                      _primeContextMenu();
                                     },
                                     child: Stack(
                                       fit: StackFit.expand,

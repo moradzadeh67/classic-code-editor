@@ -31,8 +31,29 @@ void main() {
       }
     });
 
-    test('code ligatures are disabled for every family', () {
-      for (final family in EditorFontFamily.values) {
+    test('Recursive Mono Casual enables calt, liga and dlig', () {
+      final m = EditorMetrics.forFontSize(
+        13,
+        family: EditorFontFamily.recursive,
+      );
+      final features = m.textStyle.fontFeatures ?? const <FontFeature>[];
+      expect(
+        features.map((f) => f.feature),
+        containsAll(<String>['calt', 'liga', 'dlig']),
+      );
+      for (final feature in features) {
+        expect(
+          feature.value,
+          1,
+          reason: '${feature.feature} must be *enabled* for Recursive',
+        );
+      }
+    });
+
+    test('code ligatures stay disabled for Menlo and Monaco', () {
+      for (final family in EditorFontFamily.values.where(
+        (f) => f != EditorFontFamily.recursive,
+      )) {
         final m = EditorMetrics.forFontSize(13, family: family);
         final features = m.textStyle.fontFeatures ?? const <FontFeature>[];
         expect(

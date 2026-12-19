@@ -91,6 +91,28 @@ void main() {
     expect(rowEnabled(tester, EditorContextMenu.copyLabel), isFalse);
   });
 
+  testWidgets(
+    'macOS: right click opens the menu in a fresh tab, before any typing',
+    (tester) async {
+      // The app's first tab and every new tab: focused, caret at 0, only the
+      // `// Type code here...` hint. EditableText had no selection overlay
+      // yet, so the menu silently stayed closed until a character was typed.
+      clipboard = 'hello';
+      await tester.pumpWidget(wrap());
+      await tester.pump();
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, isEmpty);
+
+      await rightClick(tester, const Offset(300, 60));
+
+      expect(find.byKey(EditorContextMenu.menuKey), findsOneWidget);
+      expect(rowEnabled(tester, EditorContextMenu.pasteLabel), isTrue);
+      expect(controller(tester).text, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   testWidgets('a selection enables Cut and Copy and is left untouched', (
     tester,
   ) async {

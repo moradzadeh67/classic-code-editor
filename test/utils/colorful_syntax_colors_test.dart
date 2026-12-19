@@ -78,9 +78,11 @@ Color? _nthColor(
 void main() {
   group('Colorful scheme: operators, braces and brackets', () {
     test('the accents are declared once', () {
-      expect(colorfulOperatorColor, const Color(0xFF687d01));
+      expect(colorfulOperatorColor, const Color(0xFFF78C00));
       expect(colorfulCurlyBraceColor, const Color(0xFF1e64d8));
-      expect(colorfulSquareBracketColor, const Color(0xFF00796f));
+      // `[ ]` share the braces' blue.
+      expect(colorfulSquareBracketColor, colorfulCurlyBraceColor);
+      expect(colorfulCommentColor, const Color(0xFF8F8F8F));
     });
 
     test('Dart: operators, braces, square brackets and plain parentheses', () {
@@ -125,7 +127,7 @@ void main() {
       expect(callColors, contains(colorfulSquareBracketColor));
     });
 
-    test('Python: dict braces and list brackets are their own colors', () {
+    test('Python: dict braces and list brackets are painted blue', () {
       const source = 'd = {"k": [1, 2]}';
       final colors = _chars(
         source,
@@ -141,7 +143,7 @@ void main() {
       );
     });
 
-    test('C: brackets, braces and parentheses each get their color', () {
+    test('C: brackets, parentheses and operators get their colors', () {
       const source = 'a[i] += (b - c) * 2;';
       expect(
         _nthColor(source, 'demo.c', '{', 0, scheme: SyntaxScheme.colorful),

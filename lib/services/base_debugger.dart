@@ -33,6 +33,15 @@ abstract class BaseDebugger extends ChangeNotifier {
   /// returned, or null. Only debuggers that can read it fill this in (C/C++).
   ReturnValue? lastReturn;
 
+  /// Whether [sendProgramInput] can deliver a line to the debugged program
+  /// right now. Debuggers without a stdin channel of their own keep `false`.
+  bool get acceptsProgramInput => false;
+
+  /// Writes [line] (plus a newline) to the debugged program's stdin.
+  ///
+  /// Returns false when the debugger has no such channel.
+  bool sendProgramInput(String line) => false;
+
   final StreamController<String> _outputController =
       StreamController<String>.broadcast();
 

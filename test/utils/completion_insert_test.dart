@@ -221,4 +221,33 @@ $0
       expect(insertion.caretOffset, 16);
     });
   });
+
+  test('server snippets insert empty placeholders', () {
+    final ifInsertion = buildCompletionInsertion(
+      insertText: r'if (${1:condition}) {$0}',
+      kindInt: 15,
+      insertTextFormat: 2,
+      emptyPlaceholders: true,
+    );
+    expect(ifInsertion.text, 'if () {}');
+    expect(ifInsertion.caretOffset, 4);
+
+    final ret = buildCompletionInsertion(
+      insertText: r'return ${1:expression};',
+      kindInt: 15,
+      insertTextFormat: 2,
+      emptyPlaceholders: true,
+    );
+    expect(ret.text, 'return ;');
+    expect(ret.caretOffset, 7);
+  });
+
+  test('built-in snippets keep their placeholder defaults', () {
+    final insertion = buildCompletionInsertion(
+      insertText: r'class ${1:MyWidget} {}',
+      kindInt: 15,
+      insertTextFormat: 2,
+    );
+    expect(insertion.text, 'class MyWidget {}');
+  });
 }

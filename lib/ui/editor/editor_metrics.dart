@@ -38,15 +38,32 @@ class EditorMetrics {
     required this.fontFamily,
   });
 
-  /// Code ligatures are off for every family.
+  /// Code ligatures are off for Menlo and Monaco.
   ///
-  /// A code editor must keep `--`, `->`, `!=` and `<=` as separate glyphs: with
-  /// `calt`/`liga` enabled the paragraph's width would also stop being a whole
-  /// multiple of one advance, and the gutter's wrap gate relies on exactly that.
+  /// Those system faces keep `--`, `->`, `!=` and `<=` as separate glyphs, so
+  /// the paragraph's width stays a whole multiple of one advance.
   static const List<FontFeature> noLigatures = <FontFeature>[
     FontFeature.disable('calt'),
     FontFeature.disable('liga'),
   ];
+
+  /// Every ligature feature is on for Recursive Mono Casual.
+  ///
+  /// Recursive ships its code ligatures (`=>`, `===`, `!=`, `->`, `>=`, `++`,
+  /// `//`, ...) under `dlig`, plus contextual alternates (`calt`) and standard
+  /// ligatures (`liga`). They are set on the base [textStyle] only: syntax
+  /// spans carry no `fontFeatures` of their own, so they inherit these.
+  /// Gutter rows are measured from the renderer (AGENTS.md Rule 10), never
+  /// predicted from a character count, so a ligated run cannot shift them.
+  static const List<FontFeature> recursiveLigatures = <FontFeature>[
+    FontFeature.enable('calt'),
+    FontFeature.enable('liga'),
+    FontFeature.enable('dlig'),
+  ];
+
+  /// The OpenType features the code is rendered with for [family].
+  static List<FontFeature> fontFeaturesFor(EditorFontFamily family) =>
+      family == EditorFontFamily.recursive ? recursiveLigatures : noLigatures;
 
   /// Menlo is the editor's default and its own family name is used directly.
   static const String fallbackFamily = 'Menlo';
@@ -75,7 +92,7 @@ class EditorMetrics {
       fontSize: fontSize,
       height: lineHeightFactor,
       letterSpacing: 0.5,
-      fontFeatures: noLigatures,
+      fontFeatures: fontFeaturesFor(family),
     );
     // The strut is *always* forced, at the plain `lineHeight / fontSize`
     // factor. See [forceStrutHeight].

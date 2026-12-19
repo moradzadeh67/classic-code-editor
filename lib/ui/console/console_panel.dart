@@ -20,6 +20,22 @@ class ConsolePanel extends StatefulWidget {
     this.currentLanguage,
   });
 
+  /// Whether [line] (trimmed) is one of the IDE's own Console messages
+  /// (`[Running Dart...]`, `[Process exited with code: 0]`,
+  /// `[C++ program exited ...]`), painted blue, rather than program output.
+  ///
+  /// They all open with `[`, a capitalised word and a space (or the closing
+  /// bracket). Program output that merely *looks* bracketed — a printed list
+  /// such as `[4, 16, 36]`, `[Apple, Banana]` or `[]` — does not, so it stays
+  /// green like every other output line. `[lldb ...]` is the one IDE message
+  /// that starts lower-case.
+  static bool isIdeStatusLine(String line) =>
+      line.endsWith(']') && _ideStatusShape.hasMatch(line);
+
+  static final RegExp _ideStatusShape = RegExp(
+    r'^\[(?:[A-Z][A-Za-z0-9+]*|lldb)[ \]]',
+  );
+
   @override
   State<ConsolePanel> createState() => _ConsolePanelState();
 }
@@ -88,7 +104,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
     }
 
     // System / Status / Compilation message line
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    if (ConsolePanel.isIdeStatusLine(trimmed)) {
       return const Color(0xFF0055CC); // Blue for system status messages
     }
 
@@ -239,7 +255,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
                           // than the output they introduce.
                           fontWeight: line.trim().startsWith('> ')
                               ? FontWeight.bold
-                              : (!line.trim().startsWith('[')
+                              : (!ConsolePanel.isIdeStatusLine(line.trim())
                                     ? FontWeight.w600
                                     : FontWeight.w500),
                         ),
@@ -255,7 +271,8 @@ class _ConsolePanelState extends State<ConsolePanel> {
           ListenableBuilder(
             listenable: widget.dartRunnerService,
             builder: (context, _) {
-              final isRunning = widget.dartRunnerService.isRunning;
+              // A Run process or a C/C++ debug session waiting for stdin.
+              final isRunning = widget.dartRunnerService.acceptsInput;
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: RetroBorder.sunken(

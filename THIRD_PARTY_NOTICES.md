@@ -1,8 +1,9 @@
 # Third-party notices
 
 Classic Code Editor is MIT licensed (see [LICENSE](LICENSE)). It bundles the
-font files below; each keeps its own license. Nothing here is modified: the
-files are redistributed byte-for-byte as published by their authors.
+font files and sprites below; each keeps its own license. The fonts are
+redistributed byte-for-byte as published by their authors; the Tux sprites are
+adapted (see their section).
 
 ---
 
@@ -36,6 +37,75 @@ project does **not** redistribute either of them: they are referenced by their
 system family names and are only ever used from the host installation, so their
 licensing stays with Apple and macOS. No Monaco font file is bundled or shipped
 by this project.
+
+---
+
+## Comic Mono (Tux status monitor messages)
+
+Bundled in [`assets/fonts/`](assets/fonts/):
+
+- `ComicMono.ttf`
+- `ComicMono-Bold.ttf`
+
+Upstream project: <https://github.com/dtinth/comic-mono-font>
+Declared in `pubspec.yaml` under the family alias `ComicMono`. It is used only
+for the Tux status monitor messages, never as an editor font. The files are
+redistributed byte-for-byte as published.
+
+Original work Copyright (c) 2018 Shannon Miwa
+Modified work Copyright (c) 2019 dtinth
+
+Licensed under the MIT License. The complete, verbatim license text ships next
+to the fonts as
+[`assets/fonts/LICENSE_COMIC_MONO.txt`](assets/fonts/LICENSE_COMIC_MONO.txt) and
+is also bundled inside the app as an asset; that file is the authoritative
+copy.
+
+---
+
+## Tux status sounds
+
+The six files in [`assets/tux_sounds/`](assets/tux_sounds/) are original works
+of this project: they were synthesized from plain sine and square waves with
+the Python standard library (`wave`, `math`, `struct`). No third-party
+recording or sample was used, so they are covered by this project's MIT
+license.
+
+---
+
+## Tux status monitor sprites (SuperTux)
+
+Bundled in [`assets/tux_states/`](assets/tux_states/):
+
+- `idle.gif`, `success.gif`, `syntax_error.gif`, `compile_error.gif`,
+  `runtime_crash.gif`, `warning.gif`
+
+These six animated GIFs are **derivative works** of Tux character sprites from
+the SuperTux project (<https://github.com/SuperTux/supertux>,
+<https://www.supertux.org>), artwork in `data/images/creatures/tux/`. Tux the
+penguin was originally created by Larry Ewing; the SuperTux artwork is the work
+of the SuperTux team and its contributors (see upstream `data/credits.stxt`).
+
+Changes made: the source sprites were cropped to the head/face, resized to
+60x60 pixels with nearest-neighbor sampling, converted to a 255-color indexed
+palette with 1-bit transparency, and assembled into looping GIF animations
+(250 ms per frame).
+
+License: SuperTux is distributed under the GNU General Public License,
+version 3 (GPL-3.0), and most of its data directory, including the artwork, is
+also licensed under Creative Commons Attribution-ShareAlike (CC BY-SA). These
+adapted sprites are provided under the same GPL-3.0 / CC BY-SA terms. Those
+terms apply to the sprite files only, not to the editor's MIT-licensed source
+code. Anyone who modifies the sprites must share the result under the same
+license.
+
+This asset pack is not endorsed by or affiliated with the SuperTux project.
+The app also credits the sprites on Help > About.
+
+The complete notice, including the per-file upstream sources, is shipped next
+to the sprites as
+[`assets/tux_states/LICENSE_TUX.txt`](assets/tux_states/LICENSE_TUX.txt) and is
+bundled into the app with them; that file is the authoritative copy.
 
 ---
 

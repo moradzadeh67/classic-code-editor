@@ -14,7 +14,15 @@ class SnippetExpander {
   /// If snippet contains tab stops (`$1`, `${2:...}`), [caretOffset] points
   /// to the first tab stop (`$1` before `$2`, before `$0`). If only `$0`
   /// exists, caret points there; if none exist, at end of text.
-  static (String, int) expand(String snippet, {String? indent}) {
+  ///
+  /// With [emptyPlaceholders] every `${n:default}` is inserted empty: the
+  /// editor has no tab-stop selection, so a default such as `condition` would
+  /// stay in the code as literal text.
+  static (String, int) expand(
+    String snippet, {
+    String? indent,
+    bool emptyPlaceholders = false,
+  }) {
     final buffer = StringBuffer();
     final placeholderDefaults = <int, String>{};
     int caretOffset = -1; // -1 = none yet; set to first tab stop
@@ -41,7 +49,7 @@ class SnippetExpander {
             String numberStr = colonIdx >= 0
                 ? inner.substring(0, colonIdx)
                 : inner;
-            String defaultText = colonIdx >= 0
+            String defaultText = colonIdx >= 0 && !emptyPlaceholders
                 ? inner.substring(colonIdx + 1)
                 : '';
             final number = int.tryParse(numberStr.trim()) ?? 0;
