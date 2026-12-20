@@ -47,15 +47,20 @@ class EditorMetrics {
     FontFeature.disable('liga'),
   ];
 
-  /// Every ligature feature is on for Recursive Mono Casual.
+  /// Every ligature feature is on for the faces with
+  /// [EditorFontFamily.ligatures]: Recursive Mono Casual, Liga Comic Mono and
+  /// Fira Code.
   ///
   /// Recursive ships its code ligatures (`=>`, `===`, `!=`, `->`, `>=`, `++`,
-  /// `//`, ...) under `dlig`, plus contextual alternates (`calt`) and standard
-  /// ligatures (`liga`). They are set on the base [textStyle] only: syntax
-  /// spans carry no `fontFeatures` of their own, so they inherit these.
-  /// Gutter rows are measured from the renderer (AGENTS.md Rule 10), never
-  /// predicted from a character count, so a ligated run cannot shift them.
-  static const List<FontFeature> recursiveLigatures = <FontFeature>[
+  /// `//`, ...) under `dlig`; Fira Code and Liga Comic Mono (whose ligatures
+  /// were copied from Fira Code) ship them under contextual alternates
+  /// (`calt`). One list enables all three tags, plus standard ligatures
+  /// (`liga`); a tag a face does not have is simply ignored. They are set on
+  /// the base [textStyle] only: syntax spans carry no `fontFeatures` of their
+  /// own, so they inherit these. Gutter rows are measured from the renderer
+  /// (AGENTS.md Rule 10), never predicted from a character count, so a ligated
+  /// run cannot shift them.
+  static const List<FontFeature> codeLigatures = <FontFeature>[
     FontFeature.enable('calt'),
     FontFeature.enable('liga'),
     FontFeature.enable('dlig'),
@@ -63,31 +68,36 @@ class EditorMetrics {
 
   /// The OpenType features the code is rendered with for [family].
   static List<FontFeature> fontFeaturesFor(EditorFontFamily family) =>
-      family == EditorFontFamily.recursive ? recursiveLigatures : noLigatures;
+      family.ligatures ? codeLigatures : noLigatures;
 
-  /// Menlo is the editor's default and its own family name is used directly.
+  /// Menlo is the last-resort glyph fallback; its macOS family name is used
+  /// directly and it is never bundled.
   static const String fallbackFamily = 'Menlo';
 
   factory EditorMetrics.forFontSize(
     double fontSize, {
-    EditorFontFamily family = EditorFontFamily.menlo,
+    EditorFontFamily family = EditorFontFamily.defaultFamily,
   }) {
     final lineHeight = (fontSize * 19 / 13).roundToDouble();
     final lineHeightFactor = lineHeight / fontSize;
-    final gutterW = (52 * fontSize / 13).roundToDouble();
-    final gutterWidthValue = gutterW > 52 ? gutterW : 52.0;
+    // The gutter grew from 52 to 58 px (at 13) when the digits went from 11/13
+    // of the code size to the full size: four digits are 4 x 1.2 px wider at
+    // 13, so the markers keep the room they had.
+    final gutterW = (58 * fontSize / 13).roundToDouble();
+    final gutterWidthValue = gutterW > 58 ? gutterW : 58.0;
     final markerSlotW = (22 * fontSize / 13).roundToDouble();
     final markerSlotWidthValue = markerSlotW > 22 ? markerSlotW : 22.0;
     final markerFont = (12 * fontSize / 13).roundToDouble().clamp(10.0, 30.0);
-    final lineNumberFont = (11 * fontSize / 13).roundToDouble().clamp(
-      8.0,
-      28.0,
-    );
+    // Line numbers are drawn at the code's own size, so a digit is as tall as
+    // the code beside it at every zoom level (at 11/13 they looked shrunken
+    // next to large code). Their row height and baseline still come from the
+    // code's forced strut (`CodeEditorPanel` passes [strutStyle]), so the size
+    // of the glyph can never move a number off its line.
+    final lineNumberFont = fontSize;
 
     final text = TextStyle(
       fontFamily: family.fontFamily,
-      // Menlo is the editor's historic face and stays the last resort if a
-      // bundled face ever misses a glyph.
+      // Menlo is the last resort if a bundled face ever misses a glyph.
       fontFamilyFallback: const <String>[fallbackFamily],
       fontSize: fontSize,
       height: lineHeightFactor,

@@ -24,15 +24,16 @@ Copyright 2020 The Recursive Project Authors
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
-The complete, verbatim license text is shipped unmodified next to the fonts as
-[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) — that file, not this summary, is
-the authoritative copy.
+The complete, verbatim license text ships unmodified next to the fonts as
+[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and is also bundled inside the
+app as an asset — that file, not this summary, is the authoritative copy.
 
 ---
 
 ## Menlo and Monaco
 
-Menlo (the editor's default) and Monaco are fonts bundled with macOS. This
+Menlo (the last-resort glyph fallback for bundled faces) and Monaco are fonts
+bundled with macOS. This
 project does **not** redistribute either of them: they are referenced by their
 system family names and are only ever used from the host installation, so their
 licensing stays with Apple and macOS. No Monaco font file is bundled or shipped
@@ -40,24 +41,56 @@ by this project.
 
 ---
 
-## Comic Mono (Tux status monitor messages)
+## Liga Comic Mono (editor font and Tux status monitor messages)
 
 Bundled in [`assets/fonts/`](assets/fonts/):
 
-- `ComicMono.ttf`
-- `ComicMono-Bold.ttf`
+- `LigaComicMono.ttf`
+- `LigaComicMono-Bold.ttf`
 
-Upstream project: <https://github.com/dtinth/comic-mono-font>
-Declared in `pubspec.yaml` under the family alias `ComicMono`. It is used only
-for the Tux status monitor messages, never as an editor font. The files are
-redistributed byte-for-byte as published.
+Upstream project: <https://github.com/wayou/comic-mono-font> (Comic Mono with
+programming ligatures, added with
+[Ligaturizer](https://github.com/ToxicFrog/Ligaturizer)). Based on
+[Comic Mono](https://github.com/dtinth/comic-mono-font) by dtinth, itself based
+on Comic Shanns Mono by Shannon Miwa. Declared in `pubspec.yaml` under the
+family alias `LigaComicMono`. The files are redistributed byte-for-byte as
+published; the repository's Nerd Font variants are **not** bundled.
 
 Original work Copyright (c) 2018 Shannon Miwa
 Modified work Copyright (c) 2019 dtinth
 
-Licensed under the MIT License. The complete, verbatim license text ships next
-to the fonts as
-[`assets/fonts/LICENSE_COMIC_MONO.txt`](assets/fonts/LICENSE_COMIC_MONO.txt) and
+The base glyphs are licensed under the MIT License. The programming ligature
+glyphs were copied from Fira Code ("Programming ligatures added by Ilya
+Skriblovsky from FiraCode, FiraCode Copyright (c) 2015 by Nikita Prokopov",
+from the font's own copyright field), which is licensed under the SIL Open Font
+License 1.1 (see the Fira Code section below). Ligaturizer itself is GPL-3.0;
+that license covers the tool, not the fonts it produces.
+
+The license text ships next to the fonts as
+[`assets/fonts/LICENSE_LIGA_COMIC_MONO.txt`](assets/fonts/LICENSE_LIGA_COMIC_MONO.txt)
+(section 1 of the upstream LICENSE, verbatim) and is also bundled inside the
+app as an asset; that file is the authoritative copy.
+
+---
+
+## Fira Code (editor font, default)
+
+Bundled in [`assets/fonts/`](assets/fonts/):
+
+- `FiraCode-Regular.ttf`
+- `FiraCode-Bold.ttf`
+
+Upstream project: <https://github.com/tonsky/FiraCode> (version 6.002).
+Declared in `pubspec.yaml` under the family alias `FiraCode`. The files are
+redistributed byte-for-byte as published.
+
+Copyright 2014-2021 The Fira Code Project Authors
+(<https://github.com/tonsky/FiraCode>)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
+The complete license text ships next to the fonts as
+[`assets/fonts/LICENSE_FIRA_CODE.txt`](assets/fonts/LICENSE_FIRA_CODE.txt) and
 is also bundled inside the app as an asset; that file is the authoritative
 copy.
 

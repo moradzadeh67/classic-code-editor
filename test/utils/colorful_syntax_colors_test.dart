@@ -99,7 +99,7 @@ void main() {
         SyntaxScheme.colorful,
       );
       expect(style['operator']!.color, colorfulOperatorColor);
-      expect(style['operator']!.fontWeight, FontWeight.bold);
+      expect(style['operator']!.fontWeight, isNull);
       expect(style['curlyBrace']!.color, colorfulCurlyBraceColor);
       expect(style['squareBracket']!.color, colorfulSquareBracketColor);
       expect(style['punctuation']!.color, const Color(0xFF031CFC));
@@ -160,27 +160,24 @@ void main() {
       expect(colors, contains(colorfulOperatorColor));
     });
 
-    test(
-      'Standard is unchanged: braces and brackets keep the bracket color',
-      () {
-        final standard = MultiLanguageHighlighter.getThemeStyles(
-          SyntaxScheme.standard,
-        );
-        expect(standard['curlyBrace']!.color, const Color(0xFF031CFC));
-        expect(standard['squareBracket']!.color, const Color(0xFF031CFC));
-        expect(standard['punctuation']!.color, const Color(0xFF031CFC));
-        expect(standard['operator']!.color, const Color(0xFF00BF69));
+    test('Standard: every bracket shares one color, operators their own', () {
+      final standard = MultiLanguageHighlighter.getThemeStyles(
+        SyntaxScheme.standard,
+      );
+      expect(standard['curlyBrace']!.color, const Color(0xFF7204C7));
+      expect(standard['squareBracket']!.color, const Color(0xFF7204C7));
+      expect(standard['punctuation']!.color, const Color(0xFF7204C7));
+      expect(standard['operator']!.color, const Color(0xFF04C494));
 
-        final colors = _chars(
-          'final x = list[0] + map["a"] ?? {1: 2}[1];',
-          'demo.dart',
-          SyntaxScheme.standard,
-        ).map((e) => e.color).toSet();
-        expect(colors, isNot(contains(colorfulCurlyBraceColor)));
-        expect(colors, isNot(contains(colorfulSquareBracketColor)));
-        expect(colors, isNot(contains(colorfulOperatorColor)));
-      },
-    );
+      final colors = _chars(
+        'final x = list[0] + map["a"] ?? {1: 2}[1];',
+        'demo.dart',
+        SyntaxScheme.standard,
+      ).map((e) => e.color).toSet();
+      expect(colors, isNot(contains(colorfulCurlyBraceColor)));
+      expect(colors, isNot(contains(colorfulSquareBracketColor)));
+      expect(colors, isNot(contains(colorfulOperatorColor)));
+    });
 
     test('text inside plain strings and comments is never recolored', () {
       final colors = _chars(

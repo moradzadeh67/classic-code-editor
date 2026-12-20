@@ -107,9 +107,7 @@ void main() {
     }
   });
 
-  testWidgets('View menu checks one theme and one font, four + three', (
-    tester,
-  ) async {
+  testWidgets('View menu checks one theme and one font', (tester) async {
     await tester.pumpWidget(_wrap());
     await openMenu(tester, 'View');
 
@@ -120,13 +118,15 @@ void main() {
     expect(find.text('Font: Menlo'), findsOneWidget);
     expect(find.text('Font: Monaco'), findsOneWidget);
     expect(find.text('Font: Recursive Mono Casual'), findsOneWidget);
+    expect(find.text('Font: Liga Comic Mono'), findsOneWidget);
+    expect(find.text('Font: Fira Code'), findsOneWidget);
 
     var checked = _checkedLabels(tester);
     expect(checked.where((label) => label.startsWith('Theme: ')), [
       'Theme: VC++ 6.0',
     ], reason: 'exactly one theme row is checked');
     expect(checked.where((label) => label.startsWith('Font: ')), [
-      'Font: Menlo',
+      'Font: Fira Code',
     ], reason: 'exactly one font row is checked, and it is the default');
 
     await closeMenu(tester);
@@ -141,7 +141,7 @@ void main() {
       'Theme: Borland Delphi',
     ]);
     expect(checked.where((label) => label.startsWith('Font: ')), [
-      'Font: Menlo',
+      'Font: Fira Code',
     ], reason: 'a theme switch must not disturb the font choice');
   });
 

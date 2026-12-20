@@ -96,6 +96,12 @@ void main() {
     )) {
       loaded.add('RecursiveMonoCasual');
     }
+    for (final (family, path) in <(String, String)>[
+      ('LigaComicMono', 'assets/fonts/LigaComicMono.ttf'),
+      ('FiraCode', 'assets/fonts/FiraCode-Regular.ttf'),
+    ]) {
+      if (await _loadFont(family, path)) loaded.add(family);
+    }
     // ignore: avoid_print
     print('fonts available to flutter_tester: $loaded');
   });

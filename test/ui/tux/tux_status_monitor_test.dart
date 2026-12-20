@@ -199,7 +199,7 @@ void main() {
     });
   });
 
-  testWidgets('message: two lines max, Comic Mono 14 bold, state colors', (
+  testWidgets('message: two lines max, Liga Comic Mono 14 bold, state colors', (
     tester,
   ) async {
     await pumpMonitor(tester);
@@ -208,7 +208,7 @@ void main() {
     final text = messageText(tester);
     expect(TuxState.runtimeCrash.messages, contains(text.data));
     expect(text.maxLines, 2);
-    expect(text.style?.fontFamily, 'ComicMono');
+    expect(text.style?.fontFamily, 'LigaComicMono');
     expect(text.style?.fontSize, 14);
     // Two lines fit the 32 px field inside the 2 x 2 px frame.
     final style = text.style!;

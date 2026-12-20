@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 
@@ -479,9 +480,21 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  /// True while [didUpdateWidget] runs, i.e. while the tree is being built.
+  bool _inWidgetUpdate = false;
+
   @override
   void didUpdateWidget(covariant CodeEditorPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _inWidgetUpdate = true;
+    try {
+      _applyWidgetUpdate(oldWidget);
+    } finally {
+      _inWidgetUpdate = false;
+    }
+  }
+
+  void _applyWidgetUpdate(CodeEditorPanel oldWidget) {
     // The shell swaps the active debugger when the language changes; keep our
     // listener attached to the current one so the gutter keeps repainting.
     if (oldWidget.debugger != widget.debugger) {
@@ -558,7 +571,12 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     // Auto-clean breakpoints when text is cleared or lines are deleted
     if (widget.debugger != null) {
       if (newText.trim().isEmpty) {
-        widget.debugger!.clearBreakpointsForFile(_filePath);
+        // A tab switch sets text *and* selection; the second notification
+        // lands here while didUpdateWidget is still running, so the debugger
+        // (PanelLayout listens) must not be notified mid-build.
+        final debugger = widget.debugger!;
+        final path = _filePath;
+        _outsideBuild(() => debugger.clearBreakpointsForFile(path));
       } else {
         final lineCount = newText.split('\n').length;
         widget.debugger!.breakpoints.removeWhere(
@@ -655,8 +673,38 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     if (line != _caretLine) {
       setState(() => _caretLine = line);
     }
-    widget.onCaretChanged?.call(line, offset - lineStart + 1);
+    final column = offset - lineStart + 1;
+    // The shell's status bar rebuilds on this; a text swap from
+    // didUpdateWidget moves the caret mid-build (see [_outsideBuild]).
+    _outsideBuild(() => widget.onCaretChanged?.call(line, column));
     _queueBandUpdate();
+  }
+
+  /// Runs [notify] now, or right after the current frame when called while the
+  /// widget tree is being built.
+  ///
+  /// Switching to a tab of another language hands the panel a new
+  /// [LspService] and the text is applied in [didUpdateWidget], i.e. in the
+  /// middle of a build. Anything that makes an *ancestor* rebuild from there -
+  /// the caret callback (status bar Ln/Col in `IDEShell`) or a debugger
+  /// notification (`PanelLayout` listens) - would throw "setState() or
+  /// markNeedsBuild() called during build". The panel's own state is updated
+  /// at once; only those outward notifications wait for the frame to end
+  /// (`editor_language_switch_rebuild_test.dart`).
+  void _outsideBuild(VoidCallback notify) {
+    // [_inWidgetUpdate] covers a rebuild that runs outside a frame (a test's
+    // pumpWidget); the phase check covers every build inside one.
+    final building =
+        _inWidgetUpdate ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks;
+    if (!building) {
+      notify();
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) notify();
+    });
   }
 
   /// Offset of the first character of the logical line containing [offset].
@@ -1047,7 +1095,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     }
     if (widget.debugger != null) {
       if (newContent.trim().isEmpty) {
-        widget.debugger!.clearBreakpointsForFile(_filePath);
+        // Notifies the debugger's listeners (PanelLayout rebuilds), so never
+        // from inside a build (see [_outsideBuild]).
+        final debugger = widget.debugger!;
+        final path = _filePath;
+        _outsideBuild(() => debugger.clearBreakpointsForFile(path));
       } else {
         final lineCount = newContent.split('\n').length;
         widget.debugger!.breakpoints.removeWhere(
@@ -1280,8 +1332,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       _filePath,
       _controller.text,
     ).highlightLanguage;
-    // Built-in Dart snippets are offered by both the LSP and the offline path,
-    // but never after member access (`.`).
+    // Built-in snippets (Dart, plus a `main` template for C, C++, Python and
+    // ARM64) are offered by both the LSP and the offline path, but never after
+    // member access (`.`).
     final merged = mergeSnippets(
       items,
       snippetCompletions(
@@ -2755,9 +2808,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       data: CodeThemeData(
         styles: MultiLanguageHighlighter.getThemeStyles(
           EditorSettingsService.instance.syntaxScheme,
-          // Recursive Mono Casual's bold face is too heavy for keywords.
-          EditorSettingsService.instance.fontFamily !=
-              EditorFontFamily.recursive,
+          // Menlo and Recursive Mono Casual paint keywords at normal weight
+          // (their bold faces read too heavy); only Monaco keeps them bold.
+          EditorSettingsService.instance.fontFamily == EditorFontFamily.monaco,
         ),
       ),
       child: Stack(
