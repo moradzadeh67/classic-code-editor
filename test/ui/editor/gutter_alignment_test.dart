@@ -103,11 +103,25 @@ int _offsetOfLine(String text, int oneBasedLine) {
 
 void main() {
   setUpAll(() async {
-    // Loading the real font keeps the measurements honest. It is optional:
-    // the gutter measures the actual font too, so the tests hold either way.
-    final font = File('/System/Library/Fonts/Menlo.ttc');
-    if (font.existsSync()) {
-      final bytes = await font.readAsBytes();
+    // Loading the real fonts keeps the measurements honest. Fira Code is the
+    // editor's default; Menlo is the last-resort glyph fallback and is optional
+    // in flutter_tester.
+    final firaCode = FontLoader('FiraCode');
+    for (final path in <String>[
+      'assets/fonts/FiraCode-Regular.ttf',
+      'assets/fonts/FiraCode-Bold.ttf',
+    ]) {
+      final font = File(path);
+      if (font.existsSync()) {
+        final bytes = await font.readAsBytes();
+        firaCode.addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
+      }
+    }
+    await firaCode.load();
+
+    final menlo = File('/System/Library/Fonts/Menlo.ttc');
+    if (menlo.existsSync()) {
+      final bytes = await menlo.readAsBytes();
       await (FontLoader(
         'Menlo',
       )..addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)))).load();

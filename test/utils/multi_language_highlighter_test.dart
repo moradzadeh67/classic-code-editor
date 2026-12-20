@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:classic_code_editor/models/syntax_scheme.dart';
 import 'package:classic_code_editor/utils/multi_language_highlighter.dart';
 import 'package:highlight/highlight.dart' show Highlight, Mode, Node;
 import 'package:highlight/languages/dart.dart' as hl_dart;
@@ -15,11 +16,42 @@ void main() {
       expect(styles.containsKey('string'), true);
     });
 
+    test('numbers, operators and brackets are never bold', () {
+      const classes = [
+        'number',
+        'operator',
+        'symbol',
+        'punctuation',
+        'bracket',
+        'curlyBrace',
+        'squareBracket',
+        '{',
+        '}',
+        '[',
+        ']',
+      ];
+      for (final scheme in SyntaxScheme.values) {
+        for (final boldKeywords in [true, false]) {
+          final styles = MultiLanguageHighlighter.getThemeStyles(
+            scheme,
+            boldKeywords,
+          );
+          for (final className in classes) {
+            expect(
+              styles[className]?.fontWeight,
+              isNull,
+              reason: '${scheme.name} / $className',
+            );
+          }
+        }
+      }
+    });
+
     test('operators, keywords and comments have the expected new colors', () {
       final styles = MultiLanguageHighlighter.getThemeStyles();
       expect(styles['operator']!.color, MultiLanguageHighlighter.operatorColor);
-      expect(styles['operator']!.color, const Color(0xFF00BF69));
-      expect(styles['operator']!.fontWeight, FontWeight.bold);
+      expect(styles['operator']!.color, const Color(0xFF04C494));
+      expect(styles['operator']!.fontWeight, isNull);
 
       expect(styles['keyword']!.color, MultiLanguageHighlighter.keywordColor);
       expect(styles['keyword']!.color, const Color(0xFFC842F5));
@@ -30,7 +62,7 @@ void main() {
       expect(styles['comment']!.fontStyle, FontStyle.italic);
 
       // Numbers got their own orange; true / false / null keep the old one.
-      expect(styles['number']!.color, const Color(0xFFEB7E02));
+      expect(styles['number']!.color, const Color(0xFFFC8403));
       expect(styles['literal']!.color, const Color(0xFFE65100));
 
       expect(styles['symbol']!.color, MultiLanguageHighlighter.operatorColor);
@@ -38,7 +70,9 @@ void main() {
         styles['punctuation']!.color,
         MultiLanguageHighlighter.bracketColor,
       );
-      expect(styles['punctuation']!.color, const Color(0xFF031CFC));
+      expect(styles['punctuation']!.color, const Color(0xFF7204C7));
+      expect(styles['curlyBrace']!.color, const Color(0xFF7204C7));
+      expect(styles['squareBracket']!.color, const Color(0xFF7204C7));
     });
 
     test('all grammars carry the operator / punctuation rules', () {

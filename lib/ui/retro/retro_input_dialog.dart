@@ -11,6 +11,10 @@ import 'retro_button.dart';
 /// the text before the last `.` is pre-selected, like Finder's rename, so the
 /// extension survives typing a new name.
 ///
+/// [quickPicks] adds a row of small buttons above the field (Font Size...):
+/// clicking one accepts that value at once, through the same [validator]. The
+/// pick equal to [initialValue] is drawn pressed, so the current value shows.
+///
 /// Returns the accepted text, or null when cancelled.
 Future<String?> showRetroInputDialog(
   BuildContext context, {
@@ -20,6 +24,7 @@ Future<String?> showRetroInputDialog(
   String okLabel = 'OK',
   bool selectBaseName = false,
   String? Function(String value)? validator,
+  List<String> quickPicks = const <String>[],
 }) {
   return showDialog<String>(
     context: context,
@@ -30,6 +35,7 @@ Future<String?> showRetroInputDialog(
       okLabel: okLabel,
       selectBaseName: selectBaseName,
       validator: validator,
+      quickPicks: quickPicks,
     ),
   );
 }
@@ -42,6 +48,7 @@ class _RetroInputDialog extends StatefulWidget {
     required this.okLabel,
     required this.selectBaseName,
     required this.validator,
+    required this.quickPicks,
   });
 
   final String title;
@@ -50,6 +57,7 @@ class _RetroInputDialog extends StatefulWidget {
   final String okLabel;
   final bool selectBaseName;
   final String? Function(String value)? validator;
+  final List<String> quickPicks;
 
   @override
   State<_RetroInputDialog> createState() => _RetroInputDialogState();
@@ -76,8 +84,9 @@ class _RetroInputDialogState extends State<_RetroInputDialog> {
     super.dispose();
   }
 
-  void _submit() {
-    final value = _controller.text;
+  void _submit() => _accept(_controller.text);
+
+  void _accept(String value) {
     final error = widget.validator?.call(value);
     if (error != null) {
       setState(() => _error = error);
@@ -117,6 +126,26 @@ class _RetroInputDialogState extends State<_RetroInputDialog> {
               const SizedBox(height: 8),
               Text(widget.label, style: textStyle),
               const SizedBox(height: 6),
+              if (widget.quickPicks.isNotEmpty) ...[
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final pick in widget.quickPicks)
+                      RetroButton(
+                        key: ValueKey<String>('retro-input-pick-$pick'),
+                        isPressed: pick == widget.initialValue,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        onPressed: () => _accept(pick),
+                        child: Text(pick, style: textStyle),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
               Container(
                 decoration: RetroBorder.sunken(
                   backgroundColor: colors.editorBackground,

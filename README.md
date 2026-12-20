@@ -185,9 +185,10 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Multi-Language Support:** Dart, Python, C, C++, ARM64 Assembly (`.s`,
   Apple Silicon)
 - **Syntax Highlighting:** Per-language syntax colors, IntelliJ-style —
-  keywords purple (`#C842F5`), operators emerald green (`#00BF69`), numbers
-  orange (`#EB7E02`), comments grey (`#8F8F8F`, italic), brackets blue
-  (`#031CFC`). The **Colorful** scheme splits symbols further: operators orange
+  keywords purple (`#C842F5`), operators and separators green (`#04C494`),
+  numbers orange (`#FC8403`), comments grey (`#8F8F8F`, italic), every bracket
+  `( ) { } [ ]` purple (`#7204C7`). Numbers, operators and brackets are
+  never bold. The **Colorful** scheme splits symbols further: operators orange
   (`#F78C00`), curly braces and square brackets blue (`#1E64D8`), parentheses
   `#031CFC`, comments grey (`#8F8F8F`). The **Earth** scheme uses keywords
   `#FF0059`, literals `#0800FF`, operators `#FF00F2`, built-ins such as `print`
@@ -213,7 +214,9 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   an untitled buffer is analyzed too (it is exposed to the server under a
   lowercase `untitled.<ext>` name in a temp workspace).
 - **Completion:** Server completions ranked by `sortText`, match tier and MRU,
-  with built-in Dart/Flutter snippets, `()` inserted with the caret inside for
+  with built-in Dart/Flutter snippets and a `main` starter template for every
+  language (type `main` in an empty file: Dart, C, C++, Python, ARM64), `()`
+  inserted with the caret inside for
   functions and auto-import via the item's `additionalTextEdits`. Accept with
   `Enter` or a click; `Tab` / `Shift+Tab` only move the highlight through the list
   (repeated presses cycle through the suggestions); `Ctrl+Shift+Space` triggers it manually
@@ -240,11 +243,14 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   retro menu style (also Control+click), with the same `Cmd` shortcuts
 - **Edit Menu:** Select All (`Cmd + A`), Go to Line (`Cmd + L`), Toggle Comment
   (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
-- **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
-- **Editor Font:** `View > Font` picks **Menlo** (default), **Monaco** or **Recursive Mono Casual**;
-  the choice is remembered and applies to the code *and* the gutter line numbers.
-  Recursive Mono Casual renders its programming ligatures (`calt`, `liga`, `dlig`:
-  `=>`, `!=`, `->`, `>=`, `++`, `//` …); Menlo and Monaco keep them off
+- **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment;
+  `View > Font Size...` picks a size directly (one-click 10, 12, 13, 14, 16, 18, 20, 24, 28, 32, or
+  type any whole size). The size is shared by all five fonts and is remembered
+- **Editor Font:** `View > Font` picks **Fira Code** (default), **Menlo**, **Monaco**,
+  **Recursive Mono Casual** or **Liga Comic Mono**; the choice is remembered and applies to the code
+  *and* the gutter line numbers. Recursive Mono Casual, Liga Comic Mono and Fira Code render their
+  programming ligatures (`calt`, `liga`, `dlig`: `=>`, `!=`, `->`, `>=`, `++`, `//` …); Menlo and
+  Monaco keep them off
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
   (the classic colors, default), **Colorful** and **Earth** live in all four themes and for
   every language; the choice is remembered
@@ -293,7 +299,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 
 ### 🐧 Tux Status Monitor
 - **A strip under the bottom panel tabs:** an animated 40 × 40 Tux on the right and
-  a witty two-line message (Comic Mono) in a framed readout on the left
+  a witty two-line message (Liga Comic Mono) in a framed readout on the left
 - **Reacts to real results, only on Run:** `success` (exit code 0),
   `syntax_error` (the build failed and Diagnostics lists errors), `compile_error`
   (any other build failure, or Dart exit code 254), `runtime_crash` (any other
@@ -322,7 +328,9 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Interactive Stdin:** Send input to running programs
 - **C/C++ prompts appear before you type:** Run compiles a tiny helper next to
   your file (never inside it) whose constructor switches stdout to unbuffered,
-  so a `printf` without a newline shows up while the program waits in `scanf`
+  so a `printf` without a newline shows up while the program waits in `scanf`.
+  Python runs as `python3 -u` for the same reason: a menu printed before
+  `sys.stdin.readline()` is visible at once
 - **Copy All / Copy Errors:** One-click clipboard export
 
 ### ⌨️ Keyboard Shortcuts
@@ -553,7 +561,7 @@ lib/
 - **2px borders** for 3D raised/sunken effects
 - **No gradients, no transparency**
 - **Dense spacing** (4-8px padding)
-- **Fonts:** Arial for UI; code uses Menlo (default), Monaco or Recursive Mono Casual — see
+- **Fonts:** Arial for UI; code uses Fira Code (default), Menlo, Monaco, Recursive Mono Casual or Liga Comic Mono — see
   [Fonts and licensing](#-fonts-and-licensing)
 - **Button height:** 22px (fixed)
 - **Colors come from ThemeService** — never hardcoded
@@ -720,7 +728,7 @@ Use the **Theme ▾** button in the toolbar (or the View menu). The choice is sa
 <details>
 <summary><b>6. How do I change the editor font?</b></summary>
 
-**View → Font** offers Menlo (default), Monaco and Recursive Mono Casual; the choice is saved in
+**View → Font** offers Fira Code (default), Menlo, Monaco, Recursive Mono Casual and Liga Comic Mono; the choice is saved in
 `editor_settings.json` and applies to the code and the gutter line numbers. See
 [Fonts and licensing](#-fonts-and-licensing).
 </details>
@@ -809,14 +817,21 @@ Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔤 Fonts and licensing
 
-The editor offers three faces (`View > Font`). All are monospace, so the gutter
-measures one character advance and stays aligned with the code.
+The editor offers five faces (`View > Font`). All are monospace, so the gutter
+measures one character advance and stays aligned with the code. Recursive, Liga
+Comic Mono and Fira Code render their programming ligatures (`=>`, `!=`, `->`,
+`>=` ...); Menlo and Monaco keep every character separate.
 
 | Font | Source | License |
 |---|---|---|
-| **Menlo** (default) | macOS system font | Bundled with macOS, not redistributed by this app |
+| **Menlo** | macOS system font (glyph fallback) | Bundled with macOS, not redistributed by this app |
 | **Monaco** | macOS system font | Bundled with macOS, not redistributed by this app |
 | **Recursive Mono Casual** | Bundled in `assets/fonts/` (static faces) | SIL Open Font License 1.1 |
+| **Liga Comic Mono** (also the Tux messages) | Bundled in `assets/fonts/LigaComicMono{,-Bold}.ttf`, from [wayou/comic-mono-font](https://github.com/wayou/comic-mono-font) | MIT, ligature glyphs from Fira Code (`assets/fonts/LICENSE_LIGA_COMIC_MONO.txt`) |
+| **Fira Code** (default) | Bundled in `assets/fonts/FiraCode-{Regular,Bold}.ttf`, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode) | SIL Open Font License 1.1 (`assets/fonts/LICENSE_FIRA_CODE.txt`) |
+
+Liga Comic Mono and Fira Code ship Regular and Bold only, to keep the app small;
+comments are drawn with a synthesized italic.
 
 Monaco ships no real bold or italic (macOS synthesizes both), so bold keywords look
 heavier and less crisp than in Menlo. Its row height no longer follows the
@@ -826,24 +841,24 @@ The four bundled Recursive faces (`RecursiveMonoCslSt-{Regular,Bold,Italic,
 BdItalic}.ttf`, Mono Casual Static) are declared under the family alias
 `RecursiveMonoCasual`, so the lookup never depends on a font installed on the
 host. The full license text ships with them as
-[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and in
+[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt), is bundled in the app as an asset, and is also in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Recursive is © 2020 The Recursive Project Authors
 (<https://github.com/arrowtype/recursive>), licensed under the SIL Open Font
 License, Version 1.1.
 
-The Tux Status Monitor bundles two more third-party assets, each with its license
-next to the files and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md):
+The Tux Status Monitor writes its messages in Liga Comic Mono (above) and bundles
+one more third-party asset, with its license next to the files and in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md):
 
 | Asset | Files | License |
 |---|---|---|
-| **Comic Mono** (messages only, not an editor font) | `assets/fonts/ComicMono{,-Bold}.ttf` | MIT (`assets/fonts/LICENSE_COMIC_MONO.txt`) |
 | **Tux sprites**, adapted from SuperTux | `assets/tux_states/*.gif` | GPL-3.0 / CC BY-SA (`assets/tux_states/LICENSE_TUX.txt`) |
 
 The six Tux sounds in `assets/tux_sounds/` are original works of this project
-(synthesized from sine and square waves) under its MIT license. The sprite credit
-is also shown on *Help > About*.
+(synthesized from sine and square waves) under its MIT license. The sprite and
+font credits are also shown on *Help > About*.
 
 ## 🙏 Credits & Attribution
 
@@ -854,10 +869,14 @@ the [Dart Language Server](https://github.com/dart-lang/sdk/tree/main/pkg/analys
 the [Dart VM Service](https://github.com/dart-lang/sdk/tree/main/pkg/vm_service), 
 and [LLDB](https://lldb.llvm.org/). 
 Editor fonts: [Recursive](https://github.com/arrowtype/recursive) (SIL OFL 1.1),
-plus the macOS system faces Menlo and Monaco.
+[Fira Code](https://github.com/tonsky/FiraCode) (SIL OFL 1.1) and
+[Liga Comic Mono](https://github.com/wayou/comic-mono-font) (MIT; based on
+[Comic Mono](https://github.com/dtinth/comic-mono-font) by dtinth and Comic Shanns
+by Shannon Miwa, ligatures from Fira Code), plus the macOS system faces Menlo and
+Monaco.
 Tux Status Monitor: Tux sprites adapted from [SuperTux](https://www.supertux.org)
 (Tux created by Larry Ewing; GPL-3.0 / CC BY-SA, not endorsed by the SuperTux
-project) and the [Comic Mono](https://github.com/dtinth/comic-mono-font) font (MIT).
+project); its messages use Liga Comic Mono.
 Design inspired by Visual C++ 6.0, Borland Delphi, and Visual Basic 6.0.
 
 ## 📄 License

@@ -21,6 +21,13 @@ import 'tool_path_resolver.dart';
 /// `__attribute__((constructor))` runs before `main`, so the prompt is flushed
 /// the moment it is printed, and every error line still points at the user's
 /// own line numbers.
+/// Command-line arguments Run passes to `python3` for [scriptPath]: always
+/// unbuffered (`-u`), so output reaches the Console as soon as it is printed.
+List<String> pythonRunArguments(String scriptPath) => <String>[
+  '-u',
+  scriptPath,
+];
+
 const String kStdoutUnbufferSource = '''
 #include <stdio.h>
 
@@ -324,9 +331,14 @@ class LanguageRunnerService extends ChangeNotifier {
 
     _outputController.add('[Running Python 3...]\n');
 
+    // `-u`: unbuffered stdout/stderr, as the Python debugger already does.
+    // The Console is a pipe, so without it Python holds every `print` in a
+    // block buffer: a menu printed before `sys.stdin.readline()` (or a prompt
+    // with `end=""`) never appeared and the program looked hung. C/C++ get the
+    // same guarantee from [kStdoutUnbufferSource].
     _process = await Process.start(
       pythonExec,
-      [scriptPath],
+      pythonRunArguments(scriptPath),
       workingDirectory: runWorkDir,
       environment: await _childEnvironment(),
     );

@@ -18,7 +18,7 @@ class MultiLanguageHighlighter {
   static const Color typeColor = Color(0xFF00796B);
   static const Color stringColor = Color(0xFFC62828);
   static const Color methodColor = Color(0xFF0D47A1);
-  static const Color numberColor = Color(0xFFEB7E02);
+  static const Color numberColor = Color(0xFFFC8403);
 
   /// `///` and `/** */` documentation comments in Standard.
   static const Color docCommentColor = Color(0xFF3F5FBF);
@@ -32,8 +32,12 @@ class MultiLanguageHighlighter {
   /// `true` / `false` / `null` in Standard (numbers had this color before).
   static const Color literalColor = Color(0xFFE65100);
   static const Color commentColor = Color(0xFF8F8F8F);
-  static const Color operatorColor = Color(0xFF00BF69);
-  static const Color bracketColor = Color(0xFF031CFC);
+
+  /// Operators and separators (`= + - * / , . ; :` ...) in Standard.
+  static const Color operatorColor = Color(0xFF04C494);
+
+  /// `( )`, `{ }` and `[ ]` in Standard (Colorful and Earth keep their own).
+  static const Color bracketColor = Color(0xFF7204C7);
   static const Color variableColor = Color(0xFF1A237E);
 
   /// `main`, its `( )` and its `{ }`, bold, the same in every scheme.
@@ -106,8 +110,9 @@ class MultiLanguageHighlighter {
   /// Colors of the classic (Standard) palette, per category.
   ///
   /// These values are what `View > Syntax Colors > Standard` renders; change
-  /// them only on an explicit request (numbers `#EB7E02` and comments `#8F8F8F`
-  /// were). Several categories share a color on purpose.
+  /// them only on an explicit request (numbers `#FC8403`, operators `#04C494`,
+  /// brackets `#7204C7` and comments `#8F8F8F` were). Several categories share
+  /// a color on purpose.
   static const Map<_SyntaxCategory, TextStyle> _standardStyleByCategory = {
     _SyntaxCategory.keyword: TextStyle(
       color: keywordColor,
@@ -118,10 +123,9 @@ class MultiLanguageHighlighter {
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.string: TextStyle(color: stringColor),
-    _SyntaxCategory.number: TextStyle(
-      color: numberColor,
-      fontWeight: FontWeight.w600,
-    ),
+    // Numbers, operators and every bracket are never bold, in any scheme or
+    // font (Recursive Mono Casual resolves w600 to its Bold face).
+    _SyntaxCategory.number: TextStyle(color: numberColor),
     _SyntaxCategory.type: TextStyle(
       color: typeColor,
       fontWeight: FontWeight.w600,
@@ -140,22 +144,10 @@ class MultiLanguageHighlighter {
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.params: TextStyle(color: Color(0xFF283593)),
-    _SyntaxCategory.operator: TextStyle(
-      color: operatorColor,
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.punctuation: TextStyle(
-      color: bracketColor,
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.curlyBrace: TextStyle(
-      color: bracketColor,
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.squareBracket: TextStyle(
-      color: bracketColor,
-      fontWeight: FontWeight.bold,
-    ),
+    _SyntaxCategory.operator: TextStyle(color: operatorColor),
+    _SyntaxCategory.punctuation: TextStyle(color: bracketColor),
+    _SyntaxCategory.curlyBrace: TextStyle(color: bracketColor),
+    _SyntaxCategory.squareBracket: TextStyle(color: bracketColor),
     _SyntaxCategory.comment: TextStyle(
       color: commentColor,
       fontStyle: FontStyle.italic,
@@ -211,22 +203,10 @@ class MultiLanguageHighlighter {
       fontStyle: FontStyle.italic,
     ),
     _SyntaxCategory.interpolation: TextStyle(color: Color(0xFFB71C1C)),
-    _SyntaxCategory.operator: TextStyle(
-      color: colorfulOperatorColor,
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.punctuation: TextStyle(
-      color: Color(0xFF031CFC),
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.curlyBrace: TextStyle(
-      color: colorfulCurlyBraceColor,
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.squareBracket: TextStyle(
-      color: colorfulSquareBracketColor,
-      fontWeight: FontWeight.bold,
-    ),
+    _SyntaxCategory.operator: TextStyle(color: colorfulOperatorColor),
+    _SyntaxCategory.punctuation: TextStyle(color: Color(0xFF031CFC)),
+    _SyntaxCategory.curlyBrace: TextStyle(color: colorfulCurlyBraceColor),
+    _SyntaxCategory.squareBracket: TextStyle(color: colorfulSquareBracketColor),
     _SyntaxCategory.comment: TextStyle(
       color: colorfulCommentColor,
       fontStyle: FontStyle.italic,
@@ -277,19 +257,10 @@ class MultiLanguageHighlighter {
     ),
     _SyntaxCategory.interpolation: TextStyle(color: Color(0xFF0277BD)),
     _SyntaxCategory.operator: TextStyle(color: Color(0xFFFF00F2)),
-    _SyntaxCategory.punctuation: TextStyle(
-      color: Color(0xFF3C00FF),
-      fontWeight: FontWeight.bold,
-    ),
+    _SyntaxCategory.punctuation: TextStyle(color: Color(0xFF3C00FF)),
     // Braces and square brackets share the parentheses' blue.
-    _SyntaxCategory.curlyBrace: TextStyle(
-      color: Color(0xFF3C00FF),
-      fontWeight: FontWeight.bold,
-    ),
-    _SyntaxCategory.squareBracket: TextStyle(
-      color: Color(0xFF3C00FF),
-      fontWeight: FontWeight.bold,
-    ),
+    _SyntaxCategory.curlyBrace: TextStyle(color: Color(0xFF3C00FF)),
+    _SyntaxCategory.squareBracket: TextStyle(color: Color(0xFF3C00FF)),
     _SyntaxCategory.comment: TextStyle(
       color: Color(0xFF8A7056),
       fontStyle: FontStyle.italic,
@@ -315,7 +286,8 @@ class MultiLanguageHighlighter {
   /// [scheme] defaults to [SyntaxScheme.standard] so existing callers (and
   /// tests) keep the classic palette without passing anything. With
   /// [boldKeywords] false the keyword category keeps its color but is painted
-  /// at normal weight (Recursive Mono Casual's bold face reads too heavy).
+  /// at normal weight; the editor passes false for Menlo and Recursive Mono
+  /// Casual (their bold faces read too heavy) and true only for Monaco.
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
     bool boldKeywords = true,

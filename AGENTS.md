@@ -29,7 +29,7 @@
   INTERNAL widget (buttons, panels, status bar, console, editor, menus).
   The macOS window chrome corners are system-level and stay rounded.
 - Buttons must have a 3D raised/sunken effect (see `RetroBorder`)
-- Fonts: Arial for UI labels, monospace (Menlo) for the code editor
+- Fonts: Arial for UI labels; Fira Code (default) for the code editor (View > Font offers five faces)
 - All borders are 2px, sharp, no BoxShadow
 - Colors come from `ThemeService` (NOT hardcoded)
 - Four themes: VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal 7.0
@@ -163,8 +163,9 @@
 - `MultiLanguageHighlighter` owns the only color logic: `_categoryByClass`
   (token class → palette category) plus one color map per `SyntaxScheme`
   (`standard` = the classic palette, never changed without an explicit
-  request; its deliberate changes are `entryPoint`, numbers `#EB7E02` (split
-  from literals, which keep `#E65100`) and comments `#8F8F8F`; `colorful` = the
+  request; its deliberate changes are `entryPoint`, numbers `#FC8403` (split
+  from literals, which keep `#E65100`), operators/separators `#04C494`, every
+  bracket `#7204C7` and comments `#8F8F8F`; `colorful` = the
   accent palette, `[ ]` share the `{ }` blue; `earth` = the warm/saturated one).
   Three categories exist only because of grammar renames in
   `patchSymbolModes`: `docComment` (Dart `///` / `/** */` renamed from
@@ -185,8 +186,12 @@
 - Parentheses, curly braces and square brackets are **three** categories
   (`punctuation`, `curlyBrace`, `squareBracket`). The patched single-character
   rules emit the brace/bracket class names directly, and Standard maps all three
-  onto the same `#031CFC` so the classic palette stays byte-identical. Never
+  onto the same `#7204C7` (`bracketColor`). Never
   collapse them back into one rule or Colorful loses its accent colors
+- Numbers, operators/separators and all three bracket categories are **never
+  bold** (no `fontWeight`) in any scheme, theme or font; Recursive Mono Casual
+  resolves `w600` to its Bold face. Only the `entryPoint` (`main` and its own
+  `( )` / `{ }`) stays bold (`multi_language_highlighter_test.dart`)
 - highlight 0.7 never re-lexes the character that **ends** a mode: without a
   flag the mode swallows it, and `excludeEnd` hands it to the parent as plain
   text. A mode ending on `{` (Dart/C++ `class`, C++ `function`) therefore uses
@@ -320,7 +325,7 @@ lib/
     ├── completion_docs.dart         (completionItem documentation → plain text)
     ├── completion_insert.dart       (insert text / snippet / additionalTextEdits)
     ├── completion_edit_applier.dart (apply completion TextEdits to a buffer)
-    ├── dart_snippets.dart           (built-in Dart/Flutter snippets)
+    ├── dart_snippets.dart           (built-in snippets: Dart/Flutter + `main` per language)
     ├── snippet_expander.dart        (LSP snippet syntax → text + caret)
     ├── dart_highlighter.dart
     ├── json_rpc_client.dart
@@ -336,18 +341,33 @@ assets/
 ├── tux_sounds/                      (6 original synthesized .wav, one per Tux state)
 └── fonts/                           (bundled fonts, see below)
     ├── RecursiveMonoCslSt-{Regular,Bold,Italic,BdItalic}.ttf
-    ├── OFL.txt                      (SIL OFL 1.1 — ship with the fonts)
-    ├── ComicMono{,-Bold}.ttf        (Tux messages only, not an editor font)
-    └── LICENSE_COMIC_MONO.txt       (MIT — ship with the fonts, bundled as an asset)
+    ├── OFL.txt                      (SIL OFL 1.1 for Recursive, bundled as an asset)
+    ├── LigaComicMono{,-Bold}.ttf    (editor font + Tux messages)
+    ├── LICENSE_LIGA_COMIC_MONO.txt  (MIT + Fira Code ligature note, bundled as an asset)
+    ├── FiraCode-{Regular,Bold}.ttf  (editor font)
+    └── LICENSE_FIRA_CODE.txt        (SIL OFL 1.1, bundled as an asset)
 ```
 
 `assets/fonts/` holds the four static Recursive Mono Casual faces declared in
 `pubspec.yaml` under the family alias `RecursiveMonoCasual` (OFL 1.1; never
-redistribute a face without `OFL.txt`). Menlo is a macOS system font and is
-**not** bundled, and neither is Monaco. `EditorFontFamily` offers exactly three
-faces (`menlo`, `monaco`, `recursive`); adding a fourth means updating the enum, the View > Font rows, the
-font tests and this file. Details: `THIRD_PARTY_NOTICES.md`, README > Fonts and
-licensing. Font drift is measured on the real app with
+redistribute a face without `OFL.txt`), plus Liga Comic Mono (`LigaComicMono`)
+and Fira Code (`FiraCode`), Regular + Bold only to keep the bundle small (no
+italic face: comments get a synthesized slant). The aliases differ from the
+installed family names (`Liga Comic Mono`, `Fira Code`) on purpose, so a copy on
+the host never shadows the bundled one. Fira Code is the default
+(`EditorFontFamily.defaultFamily`, id `firacode`). Menlo is a macOS system font
+and is **not** bundled (it stays the last-resort glyph fallback), and neither is
+Monaco. `EditorFontFamily` offers exactly five faces (`menlo`, `monaco`,
+`recursive`, `ligacomicmono`, `firacode`); its
+`ligatures` flag turns `EditorMetrics.codeLigatures` on (`calt` + `liga` +
+`dlig`: Fira Code and Liga Comic Mono ligate under `calt`, Recursive under
+`dlig`) and is off only for Menlo and Monaco. View > Font builds one row per
+enum value. Adding a sixth means updating the enum, the `FontLoader`
+registrations of the gutter/drift tests (`editor_font_{fallback_drift,gutter,
+measure}_test`, `editor_{gutter_baseline,wrapped_gutter}_test` — without them
+flutter_tester silently measures Menlo instead), the font tests and this file,
+then running both probes in the real app. Details: `THIRD_PARTY_NOTICES.md`,
+README > Fonts and licensing. Font drift is measured on the real app with
 `flutter run -d macos -t tool/probe_font_drift.dart`.
 
 `assets/tux_states/` holds the six Tux status sprites, adapted from SuperTux
@@ -355,9 +375,12 @@ licensing. Font drift is measured on the real app with
 same folder, and keep the `THIRD_PARTY_NOTICES.md` section and the Help > About
 credit line (`kTuxSpritesCredit`).
 
-`ComicMono` (MIT) is the Tux message font only; it is **not** an
-`EditorFontFamily` and must not appear in View > Font. Never ship it without
-`LICENSE_COMIC_MONO.txt`. `assets/tux_sounds/` are original synthesized files
+The Tux messages use `LigaComicMono`, the same bundled family as
+`EditorFontFamily.ligaComicMono` (Comic Mono was removed). Never ship it without
+`LICENSE_LIGA_COMIC_MONO.txt`, nor Fira Code without `LICENSE_FIRA_CODE.txt`
+(Liga Comic Mono's ligature glyphs come from Fira Code), and keep their
+`THIRD_PARTY_NOTICES.md` sections and the Help > About credit line
+(`kFontsCredit`). `assets/tux_sounds/` are original synthesized files
 played by `TuxSoundService` through macOS `afplay` (no audio package); the sound
 follows a state *switch* only, idle only on a wake-up, and never plays while
 muted (`tuxSoundMuted`) or while the monitor is hidden.

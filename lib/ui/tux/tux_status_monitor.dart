@@ -55,9 +55,9 @@ class TuxStatusMonitor extends StatefulWidget {
   /// How long one shake lasts.
   static const Duration shakeDuration = Duration(milliseconds: 450);
 
-  /// Bundled Comic Mono (MIT, `assets/fonts/LICENSE_COMIC_MONO.txt`), used
-  /// for the messages only.
-  static const String messageFontFamily = 'ComicMono';
+  /// Bundled Liga Comic Mono (`assets/fonts/LICENSE_LIGA_COMIC_MONO.txt`), the
+  /// same family the editor offers as `EditorFontFamily.ligaComicMono`.
+  static const String messageFontFamily = 'LigaComicMono';
 
   /// Size of the message text.
   static const double messageFontSize = 14;

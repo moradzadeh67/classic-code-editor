@@ -23,12 +23,25 @@ import '../models/syntax_scheme.dart';
 /// Monaco has no real bold/italic (macOS synthesizes both). Its row height used
 /// to follow the fallback font of a Persian glyph; that is now prevented by the
 /// forced strut (`forceStrutHeight: true` for every family).
+///
+/// Liga Comic Mono and Fira Code are bundled (Regular + Bold only) under the
+/// aliases `LigaComicMono` / `FiraCode`, which differ from their installed
+/// family names (`Liga Comic Mono` / `Fira Code`), so a copy on the host can
+/// never shadow the bundled one. Neither has an italic face; comments get a
+/// synthesized slant.
 enum EditorFontFamily {
-  menlo('menlo', 'Menlo', 'Menlo'),
-  monaco('monaco', 'Monaco', 'Monaco'),
-  recursive('recursive', 'Recursive Mono Casual', 'RecursiveMonoCasual');
+  menlo('menlo', 'Menlo', 'Menlo', ligatures: false),
+  monaco('monaco', 'Monaco', 'Monaco', ligatures: false),
+  recursive('recursive', 'Recursive Mono Casual', 'RecursiveMonoCasual'),
+  ligaComicMono('ligacomicmono', 'Liga Comic Mono', 'LigaComicMono'),
+  firaCode('firacode', 'Fira Code', 'FiraCode');
 
-  const EditorFontFamily(this.id, this.label, this.fontFamily);
+  const EditorFontFamily(
+    this.id,
+    this.label,
+    this.fontFamily, {
+    this.ligatures = true,
+  });
 
   /// Stable id persisted in `editor_settings.json`.
   final String id;
@@ -39,17 +52,55 @@ enum EditorFontFamily {
   /// Family name Flutter resolves to a real font.
   final String fontFamily;
 
+  /// Whether the code is rendered with this face's programming ligatures
+  /// (`=>`, `!=`, `->`, ...). Off for the macOS system faces Menlo and Monaco.
+  final bool ligatures;
+
+  /// The default editor face: Fira Code, bundled with the app.
+  static const EditorFontFamily defaultFamily = firaCode;
+
   /// Resolves a persisted [id].
   ///
   /// Anything unknown - a corrupt file, a font removed in a later version, an
-  /// old file with no key at all - falls back to [menlo], the default the
-  /// editor has always used.
+  /// old file with no key at all - falls back to [defaultFamily], Fira Code.
   static EditorFontFamily fromId(Object? id) {
     for (final family in values) {
       if (family.id == id) return family;
     }
-    return menlo;
+    return defaultFamily;
   }
+}
+
+/// The editor sizes View > "Font Size..." offers as one-click buttons (whole
+/// points, all inside
+/// [EditorSettingsService.minFontSize]..[EditorSettingsService.maxFontSize]).
+/// Any other whole size can be typed into the same prompt.
+const List<int> kFontSizePresets = <int>[
+  10,
+  12,
+  13,
+  14,
+  16,
+  18,
+  20,
+  24,
+  28,
+  32,
+];
+
+/// Validates the text typed into View > "Font Size...".
+///
+/// Returns an error message, or null when [value] is a whole number inside
+/// [EditorSettingsService.minFontSize]..[EditorSettingsService.maxFontSize].
+/// Surrounding spaces are ignored; fractions are rejected because every editor
+/// metric (line height, gutter) is derived from whole sizes.
+String? validateFontSizeInput(String value) {
+  final min = EditorSettingsService.minFontSize.toInt();
+  final max = EditorSettingsService.maxFontSize.toInt();
+  final size = int.tryParse(value.trim());
+  if (size == null) return 'Enter a whole number from $min to $max.';
+  if (size < min || size > max) return 'The size must be from $min to $max.';
+  return null;
 }
 
 /// Service that manages editor font size and family with persistence.
@@ -81,7 +132,7 @@ class EditorSettingsService extends ChangeNotifier {
   final Future<Directory> Function()? _directoryProvider;
   double _fontSize = defaultFontSize;
   double _consoleFontSize = defaultFontSize;
-  EditorFontFamily _fontFamily = EditorFontFamily.menlo;
+  EditorFontFamily _fontFamily = EditorFontFamily.defaultFamily;
   SyntaxScheme _syntaxScheme = SyntaxScheme.standard;
   bool _showTuxMonitor = true;
   bool _tuxSoundMuted = false;
@@ -233,7 +284,8 @@ class EditorSettingsService extends ChangeNotifier {
       }
 
       // An old file has no `fontFamily` key at all, and a corrupt or unknown
-      // value must never leave the editor without a font: both land on Menlo.
+      // value must never leave the editor without a font: both land on Fira
+      // Code, the default.
       final family = EditorFontFamily.fromId(data['fontFamily']);
       if (_fontFamily != family) {
         _fontFamily = family;

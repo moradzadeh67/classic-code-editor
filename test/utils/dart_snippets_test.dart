@@ -27,10 +27,26 @@ void main() {
       }
     });
 
-    test('no snippets for non-Dart languages', () {
+    test('Dart-only snippets never leak into other languages', () {
       expect(snippetCompletions(prefix: 'stl', language: 'python'), isEmpty);
       expect(snippetCompletions(prefix: 'for', language: 'cpp'), isEmpty);
-      expect(snippetCompletions(prefix: '', language: 'c'), isEmpty);
+      expect(
+        snippetCompletions(prefix: '', language: 'c').map((i) => i.label),
+        equals(['main']),
+      );
+      expect(
+        snippetCompletions(prefix: 'main', language: 'plaintext'),
+        isEmpty,
+      );
+    });
+
+    test('every runnable language offers a main template', () {
+      for (final language in ['dart', 'c', 'cpp', 'python', 'armasm']) {
+        final items = snippetCompletions(prefix: 'main', language: language);
+        expect(items.map((i) => i.label), equals(['main']), reason: language);
+        expect(items.single.kind, equals('snippet'), reason: language);
+        expect(items.single.insertTextFormat, equals(2), reason: language);
+      }
     });
 
     test('no snippets after member access (.)', () {
@@ -69,6 +85,54 @@ void main() {
         expect(result.$2, equals('class '.length));
       },
     );
+
+    String mainOf(String language) =>
+        snippetsForLanguage(language)
+            .firstWhere((s) => s.prefix == 'main')
+            .body;
+
+    test('Dart main takes the command-line args', () {
+      final (text, caret) = SnippetExpander.expand(mainOf('dart'));
+      expect(text, equals('void main(List<String> args) {\n  \n}'));
+      expect(caret, equals('void main(List<String> args) {\n  '.length));
+    });
+
+    test('C and C++ main include their I/O header and return 0', () {
+      final (c, cCaret) = SnippetExpander.expand(mainOf('c'));
+      expect(
+        c,
+        equals(
+          '#include <stdio.h>\n\n'
+          'int main(int argc, char *argv[]) {\n  \n  return 0;\n}',
+        ),
+      );
+      expect(c.substring(0, cCaret), endsWith('{\n  '));
+
+      final (cpp, _) = SnippetExpander.expand(mainOf('cpp'));
+      expect(cpp, startsWith('#include <iostream>\n\nint main('));
+      expect(cpp, contains('return 0;'));
+    });
+
+    test('Python main has the __main__ guard', () {
+      final (text, caret) = SnippetExpander.expand(mainOf('python'));
+      expect(
+        text,
+        equals(
+          'def main():\n    \n\n\n'
+          'if __name__ == "__main__":\n    main()',
+        ),
+      );
+      expect(caret, equals('def main():\n    '.length));
+    });
+
+    test('ARM64 main exports _main and returns 0', () {
+      final (text, caret) = SnippetExpander.expand(mainOf('armasm'));
+      expect(text, contains('.globl _main'));
+      expect(text, contains('\n_main:\n'));
+      expect(text, contains('mov     w0, #0'));
+      expect(text, endsWith('ret'));
+      expect(text.substring(0, caret), endsWith('mov     x29, sp\n    '));
+    });
 
     test('fori expands with caret on the first tab stop (length)', () {
       final snippet = dartSnippets.firstWhere((s) => s.prefix == 'fori');

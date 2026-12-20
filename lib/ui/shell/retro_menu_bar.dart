@@ -19,6 +19,7 @@ import '../../utils/toggle_comment.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_about_dialog.dart';
+import '../retro/retro_input_dialog.dart';
 import '../debugger/live_values_controller.dart';
 import 'retro_menu_item.dart';
 import 'retro_toolbar.dart';
@@ -271,6 +272,16 @@ class RetroMenuBar extends StatelessWidget {
                   label: 'Reset Font Size',
                   shortcut: 'Cmd 0',
                 ),
+                // Pick a size directly: one-click preset buttons plus a field
+                // for any whole size, in one prompt, so the View menu stays
+                // short. The size is shared by all five fonts. The label shows
+                // the live size, so it is built when the popup opens (Rule 9).
+                RetroMenuItem<String>(
+                  value: 'font_size_prompt',
+                  label:
+                      'Font Size... '
+                      '(${EditorSettingsService.instance.fontSize.toInt()})',
+                ),
                 const RetroMenuSeparator<String>(),
                 const RetroMenuItem<String>(
                   value: 'console_font_increase',
@@ -287,27 +298,15 @@ class RetroMenuBar extends StatelessWidget {
                 const RetroMenuSeparator<String>(),
                 // Rule 8: the check mark depends on the live font choice, so
                 // these rows are intentionally not const.
-                RetroMenuItem<String>(
-                  value: 'font_menlo',
-                  label: 'Font: Menlo',
-                  checked:
-                      EditorSettingsService.instance.fontFamily ==
-                      EditorFontFamily.menlo,
-                ),
-                RetroMenuItem<String>(
-                  value: 'font_monaco',
-                  label: 'Font: Monaco',
-                  checked:
-                      EditorSettingsService.instance.fontFamily ==
-                      EditorFontFamily.monaco,
-                ),
-                RetroMenuItem<String>(
-                  value: 'font_recursive',
-                  label: 'Font: Recursive Mono Casual',
-                  checked:
-                      EditorSettingsService.instance.fontFamily ==
-                      EditorFontFamily.recursive,
-                ),
+                // One row per EditorFontFamily, in enum order; the value is
+                // `font_<persisted id>`.
+                for (final family in EditorFontFamily.values)
+                  RetroMenuItem<String>(
+                    value: 'font_${family.id}',
+                    label: 'Font: ${family.label}',
+                    checked:
+                        EditorSettingsService.instance.fontFamily == family,
+                  ),
                 RetroMenuSeparator<String>(),
                 // A non-selectable group label, then the two schemes. Rule 8:
                 // the check mark depends on the live setting, so these rows are
@@ -370,23 +369,19 @@ class RetroMenuBar extends StatelessWidget {
                   EditorSettingsService.instance.decrease();
                 } else if (value == 'font_reset') {
                   EditorSettingsService.instance.reset();
+                } else if (value == 'font_size_prompt') {
+                  _promptFontSize(context);
                 } else if (value == 'console_font_increase') {
                   EditorSettingsService.instance.increaseConsole();
                 } else if (value == 'console_font_decrease') {
                   EditorSettingsService.instance.decreaseConsole();
                 } else if (value == 'console_font_reset') {
                   EditorSettingsService.instance.resetConsole();
-                } else if (value == 'font_menlo') {
+                } else if (EditorFontFamily.values.any(
+                  (family) => value == 'font_${family.id}',
+                )) {
                   EditorSettingsService.instance.setFontFamily(
-                    EditorFontFamily.menlo,
-                  );
-                } else if (value == 'font_monaco') {
-                  EditorSettingsService.instance.setFontFamily(
-                    EditorFontFamily.monaco,
-                  );
-                } else if (value == 'font_recursive') {
-                  EditorSettingsService.instance.setFontFamily(
-                    EditorFontFamily.recursive,
+                    EditorFontFamily.fromId(value.substring('font_'.length)),
                   );
                 } else if (SyntaxScheme.values.any(
                   (scheme) => value == 'syntax_${scheme.id}',
@@ -680,6 +675,26 @@ class RetroMenuBar extends StatelessWidget {
         ),
       );
     }
+  }
+
+  /// View > "Font Size...": one-click [kFontSizePresets] buttons (the current
+  /// size drawn pressed) plus a field for any whole size, applied to the editor
+  /// (every font shares it). Anything [validateFontSizeInput] rejects keeps the
+  /// prompt open with an error; Cancel changes nothing.
+  Future<void> _promptFontSize(BuildContext context) async {
+    final settings = EditorSettingsService.instance;
+    final value = await showRetroInputDialog(
+      context,
+      title: 'Font Size',
+      label:
+          'Editor font size, ${EditorSettingsService.minFontSize.toInt()}'
+          '-${EditorSettingsService.maxFontSize.toInt()} (all fonts):',
+      initialValue: '${settings.fontSize.toInt()}',
+      validator: validateFontSizeInput,
+      quickPicks: [for (final size in kFontSizePresets) '$size'],
+    );
+    if (value == null) return;
+    settings.setFontSize(double.parse(value.trim()));
   }
 
   /// Builds one dropdown with the shared retro look.

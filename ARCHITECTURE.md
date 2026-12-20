@@ -98,8 +98,9 @@ the same `FileService` path *Open Recent* uses (open tabs are reused).
 - `completion_edit_applier.dart` — pure helper that applies completion
   `TextEdit`s (including `insert`-only forms) to a buffer and returns the new
   text + selection
-- `dart_snippets.dart` — the built-in Dart/Flutter snippet list merged into the
-  server's answer (`mergeSnippets`)
+- `dart_snippets.dart` — the built-in snippets merged into the server's answer
+  (`mergeSnippets`): Dart/Flutter, plus a `main` template for C, C++, Python and
+  ARM64, picked per language by `snippetsForLanguage`
 
 ## Data Flow
 
@@ -137,7 +138,7 @@ Typing (or `Ctrl+Shift+Space` / Edit > Trigger Completion)
 → `CompletionFilter` decides the trigger and the current word
 → `LspService.requestCompletion()` (after a `didChange` flush, so the server
   answers for the text on screen) or the offline keyword/API list
-→ `mergeSnippets()` adds the built-in Dart/Flutter snippets, `CompletionFilter`
+→ `mergeSnippets()` adds the built-in snippets of the active language, `CompletionFilter`
   filters and ranks (server `sortText`, then match tier, then MRU)
 → `AutocompletePopup` paints the list inside the editor's own bounds (below the
   caret, flipped above, clamped horizontally) with the documentation panel to the
@@ -394,7 +395,7 @@ output and a session is never silent.
 | CompileFlagsEnsurer | 23 | ✅ | Creates `compile_flags.txt` for clangd when missing (repairs its own old format) |
 | UnsavedBufferWorkspace | 24 | ✅ | `untitled.<ext>` documents in a temp workspace so servers can analyze unsaved buffers |
 | TerminalService | 12 | ✅ | Integrated terminal |
-| LanguageRunnerService | 14 | ✅ | Execute Python/C/C++ (C/C++ stdout unbuffered by a helper compiled alongside, never inside, the user's file) |
+| LanguageRunnerService | 14 | ✅ | Execute Python/C/C++ (C/C++ stdout unbuffered by a helper compiled alongside, never inside, the user's file; Python runs as `python3 -u`) |
 | DartDebugger | 13/15 | ✅ | Dart debugging via the VM Service |
 | PythonDebugger | 15 | ✅ | Python debugging via `sys.settrace` |
 | CDebugger | 15 | ✅ | C/C++ debugging via `clang` + `lldb` |
@@ -419,12 +420,13 @@ bottom tabs, `PanelLayout`) and `TuxSoundService`. The shell sets
 ARM64); the strip shows only when that and `View > Tux Status Monitor` are on,
 and the bottom area grows by the strip's height so the Console keeps its space.
 Assets: `assets/tux_states/` (GIFs + `LICENSE_TUX.txt`), `assets/tux_sounds/`,
-`assets/fonts/ComicMono*.ttf` + `LICENSE_COMIC_MONO.txt`.
+`assets/fonts/LigaComicMono*.ttf` + `LICENSE_LIGA_COMIC_MONO.txt` (the same
+family is also an editor font).
 
 ### Editor zoom and font data flow
 `EditorSettingsService.instance.fontSize` + `.fontFamily` -> `EditorMetrics.forFontSize(size, family:)` -> `metrics.textStyle/strutStyle/fontFamily/gutterWidth/lineHeight/markerFontSize/lineNumberFontSize`. `CodeEditorPanel` subscribes to the service, rebuilds with new metrics, invalidates `_charAdvance` and `_gutterRows` caches keyed by **both** `metrics.fontSize` and `metrics.fontFamily` (a new family changes the glyph advance at the same size), and schedules `_syncGutterScroll()` post-frame.
 
-`EditorFontFamily` (in `editor_settings_service.dart`) maps a stable persisted id (`menlo` | `monaco` | `recursive`) to the Flutter family name. Menlo and Monaco are macOS system families used by name; Recursive ships as four static faces under the alias `RecursiveMonoCasual` (`pubspec.yaml` `fonts:`), with `fontFamilyFallback: ['Menlo']`. `EditorMetrics.fontFeaturesFor(family)` enables the ligatures (`calt`, `liga`, `dlig`) for Recursive Mono Casual only and disables `calt`/`liga` for Menlo and Monaco; syntax spans set no `fontFeatures`, so they inherit the base style's. An unknown id resolves to `menlo`.
+`EditorFontFamily` (in `editor_settings_service.dart`) maps a stable persisted id (`menlo` | `monaco` | `recursive` | `ligacomicmono` | `firacode`) to the Flutter family name. Fira Code is the default (`defaultFamily` / `firacode`); Menlo and Monaco are macOS system families used by name and never bundled; Recursive ships as four static faces under the alias `RecursiveMonoCasual`, Liga Comic Mono and Fira Code ship Regular + Bold under `LigaComicMono` / `FiraCode` (`pubspec.yaml` `fonts:`), with `fontFamilyFallback: ['Menlo']`. `EditorMetrics.fontFeaturesFor(family)` enables the ligatures (`calt`, `liga`, `dlig`) for Recursive Mono Casual, Liga Comic Mono and Fira Code and disables `calt`/`liga` for Menlo and Monaco; syntax spans set no `fontFeatures`, so they inherit the base style's. An unknown or missing id resolves to `firacode`.
 
 The strut is **forced for every family** at the plain `lineHeight / fontSize` factor. Unforced, the row height follows the font of whichever glyph is on the line, so a line with Persian text (fallback font) grew the row by 1-2px while the gutter still reserved `lineHeight` - the code drifted away from the numbers over a long file. Do not "calibrate" the factor per family: `TextPainter.height` floors the strut halves and looks short, while the editor's `RenderEditable` rounds and renders exactly; the invariant is asserted on a real `EditableText` in `test/ui/editor/editor_font_fallback_drift_test.dart`, and `tool/probe_font_drift.dart` measures the running app.
 
@@ -573,16 +575,16 @@ one color map per scheme, so no language owns a palette:
 | literal (`literal`: `true` `false` `null`) | `#E65100` bold | `#8F5A00` bold | `#0800FF` |
 | string (`string`, `quote`, `meta-string`) | `#C62828` | `#409175` | `#5C7A00` |
 | interpolation (`subst`: `$x`, `${e}`, f-string `{e}`) | `#0277BD` | `#B71C1C` | `#0277BD` |
-| number (`number`) | `#EB7E02` w600 | `#B34A00` | `#5C5239` |
+| number (`number`) | `#FC8403` | `#B34A00` | `#5C5239` |
 | type (`type`) / class name (`class`) | `#00796B` w600 / `#006699` bold | `#00718F` | `#9C1C8C` / `#9C1C8C` w600 |
 | built-ins / registers (`built_in`: `print`, `printf`, `x0`) | `#00796B` w600 | `#C2185B` | `#8800FF` |
 | function (`function`; `title` bold/w600) | `#0D47A1` | `#0050E6` | `#A24B08` |
 | preprocessor (`meta`, `meta-keyword`: `#include`, `.globl`) | `#7B1FA2` bold | `#4B3FE0` | `#B8860B` |
 | annotation (`annotation`: Dart `@override`, Python `@decorator`) | `#9C6500` bold | `#9C6500` | `#006E78` |
-| operator (`operator`, `symbol`; `= + - * / % \ | & ^ ~ ! ? < > , . ; :` and combined `==`, `!=`, `<=`, `>=`, `=>`, `??`, `++`, `--`, `&&`, `||`, `->`, `::`, `..`, `...`, `@` when standalone) | `#00BF69` bold | `#F78C00` bold | `#FF00F2` |
-| parentheses (`punctuation`) | `#031CFC` bold | `#031CFC` bold | `#3C00FF` bold |
-| curly braces (`curlyBrace`) | `#031CFC` bold | `#1E64D8` bold | `#3C00FF` bold |
-| square brackets (`squareBracket`) | `#031CFC` bold | `#1E64D8` bold | `#3C00FF` bold |
+| operator (`operator`, `symbol`; `= + - * / % \ | & ^ ~ ! ? < > , . ; :` and combined `==`, `!=`, `<=`, `>=`, `=>`, `??`, `++`, `--`, `&&`, `||`, `->`, `::`, `..`, `...`, `@` when standalone) | `#04C494` | `#F78C00` | `#FF00F2` |
+| parentheses (`punctuation`) | `#7204C7` | `#031CFC` | `#3C00FF` |
+| curly braces (`curlyBrace`) | `#7204C7` | `#1E64D8` | `#3C00FF` |
+| square brackets (`squareBracket`) | `#7204C7` | `#1E64D8` | `#3C00FF` |
 | comment (`comment`; `doctag` = `TODO:` markers) | `#8F8F8F` italic | `#8F8F8F` italic | `#8A7056` italic |
 | doc comment (`docComment`: `///`, `/** */`) | `#3F5FBF` italic | `#3F5FBF` italic | `#6B5B8A` italic |
 | identifiers (`params`, `variable`) | `#283593` / `#1A237E` | `#000000` | `#000000` |
@@ -635,7 +637,7 @@ no controller recreation.
 - Corner radius: 0.0 (NO rounded corners, incl. internal widgets only)
 - UI font family: Arial
 - Font UI size: 12.0 (buttons/menus/labels), 11.0 (status bar)
-- Font code size: 13.0–14.0 (Menlo)
+- Font code size: 13.0–14.0 (Fira Code by default; View > Font selects a family)
 - Editor line height: `editorFontSize` 13.0 × `editorLineHeightFactor` (19/13 = ~1.46) = **19.0px**
   (shared by the editor text, strut style, and line number gutter so rows and baselines never drift)
 - Button height: 22.0 (fixed) — 1px gap above/below inside the toolbar
