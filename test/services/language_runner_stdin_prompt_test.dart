@@ -38,6 +38,21 @@ int main(void) {
 }
 ''';
 
+/// The shape of a console menu: `print` lines, a prompt with `end=""`, then
+/// `sys.stdin.readline()` - which, unlike `input()`, never flushes stdout. On
+/// a pipe Python block-buffers all of it, so before `-u` the menu never showed
+/// and the program looked hung.
+const String _pythonMenuProgram = '''
+import sys
+
+print("===== Menu =====")
+print("1. Multiply")
+print("Choose: ", end="")
+raw = sys.stdin.readline().strip()
+a, b = (int(x) for x in raw.split())
+print(a * b)
+''';
+
 bool _hasToolchain(String tool) {
   try {
     return Process.runSync(tool, ['--version']).exitCode == 0;
@@ -50,6 +65,11 @@ bool _hasToolchain(String tool) {
 void main() {
   final hasClang = _hasToolchain('clang');
   final hasClangCpp = _hasToolchain('clang++');
+  final hasPython = _hasToolchain('python3');
+
+  test('Run starts python3 unbuffered (-u before the script)', () {
+    expect(pythonRunArguments('/tmp/a.py'), <String>['-u', '/tmp/a.py']);
+  });
 
   late LanguageRunnerService runnerService;
   final StringBuffer output = StringBuffer();
@@ -191,4 +211,24 @@ void main() {
       expect(output.toString(), contains('[Compilation failed'));
     });
   }, skip: hasClangCpp ? null : 'clang++ is not installed');
+
+  group('Run unbuffers stdout for Python', () {
+    test(
+      'a menu read with sys.stdin.readline shows before sendInput',
+      () async {
+        await runAndAnswerPrompt(
+          filePath: '/tmp/ide_unbuffer_menu.py',
+          source: _pythonMenuProgram,
+          language: 'Python',
+          prompt: 'Choose: ',
+          input: '4 5',
+        );
+
+        expect(output.toString(), contains('===== Menu ====='));
+        expect(output.toString(), contains('20'));
+        expect(runnerService.exitCode, 0);
+        expect(runnerService.isRunning, isFalse);
+      },
+    );
+  }, skip: hasPython ? null : 'python3 is not installed');
 }

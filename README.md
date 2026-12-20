@@ -185,18 +185,22 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Multi-Language Support:** Dart, Python, C, C++, ARM64 Assembly (`.s`,
   Apple Silicon)
 - **Syntax Highlighting:** Per-language syntax colors, IntelliJ-style —
-  keywords purple (`#C842F5`), operators emerald green (`#00BF69`),
-  comments olive (`#596E48`), brackets blue (`#031CFC`). The **Colorful** scheme
-  splits symbols further: operators olive (`#687d01`), curly braces
-  (`#1e64d8`) and square brackets (`#00796f`), with parentheses kept blue;
-  its comments are neutral grey (`#666666`, still italic). The **Earth** scheme
-  uses warm, saturated tones: crimson keywords (`#B3132C`), orange numbers
-  (`#D35400`), magenta types and built-ins (`#9C1C8C`), olive-green strings
-  (`#5C7A00`), burnt-brown calls (`#A24B08`), pink operators and separators
-  `; : , .` (`#DB0272`), one brown for `()` `{}` `[]` (`#7B4A2A`) and pure
-  black identifiers. In every scheme the program start, `main(` ... `)` in
-  Dart / C / C++, is bold teal (`#038077`), parentheses included. The code
+  keywords purple (`#C842F5`), operators and separators green (`#04C494`),
+  numbers orange (`#FC8403`), comments grey (`#8F8F8F`, italic), every bracket
+  `( ) { } [ ]` purple (`#7204C7`). Numbers, operators and brackets are
+  never bold. The **Colorful** scheme splits symbols further: operators orange
+  (`#F78C00`), curly braces and square brackets blue (`#1E64D8`), parentheses
+  `#031CFC`, comments grey (`#8F8F8F`). The **Earth** scheme uses keywords
+  `#FF0059`, literals `#0800FF`, operators `#FF00F2`, built-ins such as `print`
+  `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The code
   surface is `#fbfbf9` in every scheme and all four themes
+- **Program entry point:** `main`, its `( )` and the `{ }` of its body are bold
+  `#00B6BD` in every scheme (Dart, C, C++); nested blocks inside keep the
+  ordinary brace color
+- **Extra token categories:** doc comments (`///`, `/** */`), string
+  interpolation (`$name`, `${expr}`, Python f-strings), annotations
+  (`@override`, `@decorator`) and preprocessor lines (`#include`, assembler
+  directives) each have their own color in all three schemes
 - **Language Logos:** Real per-language icons in the panel header — including
   the `ASM` heptagon for ARM64 Assembly (with a vector fallback when an asset is
   missing)
@@ -204,30 +208,18 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   by default, memory only). An explicit choice drives Run, Debug, the syntax
   colors and the logo together, and switching tabs restores each tab's value
 - **Auto-Indentation:** Smart indentation on Enter, auto-dedent on closing brackets
-- **Bracket pairs:** `(` `{` `[` and quotes get their closer. `<` gets `>` only
-  where it opens an angle-bracket list (`#include <`, `template <`, `vector<`,
-  `std::map<`, `List<`, `Map<`, `Future<`), never in a comparison or shift
-  (`a < b`, `i<10`, `cout <<`); a typed `>` steps over the inserted one and
-  Backspace in an empty `<>` removes both. Dart, C and C++
 - **LSP Integration:** Real-time diagnostics, hover tooltips and autocomplete from
   the server that matches the file — Dart, `clangd` for C/C++, `pyright`/`pylsp`
   for Python. Servers are started once and stay warm while you switch tabs, and
   an untitled buffer is analyzed too (it is exposed to the server under a
   lowercase `untitled.<ext>` name in a temp workspace).
-- **Completion:** Server completions ranked by match tier, then by the spot
-  being typed in (everyday statement keywords and types such as `return`, `if`,
-  `int` at the start of a statement; no statement keywords inside an
-  expression), then words the file already uses (`total`, `printf`), then MRU
-  and `sortText`. Built-in Dart/Flutter snippets, `()` inserted with the caret
-  inside for functions and auto-import via the item's `additionalTextEdits`.
-  Server snippets insert empty holes (`if ()`, not `if (condition)`). Accept
-  with `Enter` or a click; `Tab` / `Shift+Tab` and `↑` / `↓` move the highlight
-  and wrap at both ends; `Ctrl+Shift+Space` triggers it manually
-- **C/C++ preprocessor:** `#` at the start of a line lists the directives at
-  once (`include <>` first, then `include ""`, `define`, `ifndef`, `endif`,
-  `pragma once`, ...). Header names inside `#include <…>` are ranked by use
-  (`stdio.h`, `iostream`, `stdlib.h`, `string.h`, `math.h`, ...), shown without
-  the closing `>` / `"`, and accepting one adds the closer exactly once
+- **Completion:** Server completions ranked by `sortText`, match tier and MRU,
+  with built-in Dart/Flutter snippets and a `main` starter template for every
+  language (type `main` in an empty file: Dart, C, C++, Python, ARM64), `()`
+  inserted with the caret inside for
+  functions and auto-import via the item's `additionalTextEdits`. Accept with
+  `Enter` or a click; `Tab` / `Shift+Tab` only move the highlight through the list
+  (repeated presses cycle through the suggestions); `Ctrl+Shift+Space` triggers it manually
 - **Documentation Panel:** the selected item's docs appear next to the list after
   the selection has stayed put for 2 s (`kCompletionDocPanelDelay`); any key press
   or move hides it, while the item itself is resolved in 150 ms so accepting is
@@ -248,35 +240,27 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   editor; the recent-files list (`File > Open Recent`, 10 entries) and the File
   Explorer's folder are still remembered
 - **Right-Click Menu:** Cut / Copy / Paste / Select All in the code area, in the app's
-  retro menu style (also Control+click), with the same `Cmd` shortcuts. It also
-  opens in a fresh, empty tab, before anything is typed
+  retro menu style (also Control+click), with the same `Cmd` shortcuts
 - **Edit Menu:** Select All (`Cmd + A`), Go to Line (`Cmd + L`), Toggle Comment
-  (`Cmd + /` or `Ctrl + /`, also with `Shift` and on a Persian layout; every
-  selected line, `//` or `#` per language), Duplicate Line (`Cmd + Shift + D`),
-  Open (`Cmd + O`), Close Tab (`Cmd + W`)
-- **Format on Save:** `Cmd + S` formats the file the standard way of its
-  language: `dart format`, `clang-format` (found through `xcrun` when it is not
-  on PATH; a project `.clang-format` wins) and `black` for Python. Formatters
-  are found the way Run finds its tools, so this also works when the app is
-  started from Finder, the Dock or an IDE. A missing formatter, or a file it
-  rejects, is reported once in the Console and the file is saved as typed
-- **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment
-- **Editor Font:** `View > Font` picks **Menlo** (default), **Monaco** or **Recursive Mono Casual**;
-  the choice is remembered and applies to the code *and* the gutter line numbers.
-  With Recursive Mono Casual keywords keep their color but are not bold
+  (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
+- **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment;
+  `View > Font Size...` picks a size directly (one-click 10, 12, 13, 14, 16, 18, 20, 24, 28, 32, or
+  type any whole size). The size is shared by all five fonts and is remembered
+- **Editor Font:** `View > Font` picks **Fira Code** (default), **Menlo**, **Monaco**,
+  **Recursive Mono Casual** or **Liga Comic Mono**; the choice is remembered and applies to the code
+  *and* the gutter line numbers. Recursive Mono Casual, Liga Comic Mono and Fira Code render their
+  programming ligatures (`calt`, `liga`, `dlig`: `=>`, `!=`, `->`, `>=`, `++`, `//` …); Menlo and
+  Monaco keep them off
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
-  (the classic colors, default), **Colorful** (twelve high-contrast colors) and
-  **Earth** (warm, saturated tones) live in all four themes and for every language; the
-  choice is remembered
+  (the classic colors, default), **Colorful** and **Earth** live in all four themes and for
+  every language; the choice is remembered
 
 ### 🐛 Real Multi-Language Debuggers
 - **Debug Controls:** Debug, Stop, Step Over, Step Into, Step Out, Continue
 - **Live Values:** the table button on the toolbar (or `View > Live Values`)
   opens a pane on the right quarter of the bottom area with the variables of the
   current stop. It works with any Debug session, not only Animate, keeps the last
-  values after the program ends, and closes with the button, the menu or its ×.
-  A C/C++ local whose declaration has not run yet shows `(not set yet)` instead
-  of stack garbage, and a plain Run empties the pane
+  values after the program ends, and closes with the button, the menu or its ×
 - **Animate (slow motion):** the green arrow button on the toolbar (or
   `Run > Animate`) starts a debug session and Steps Into automatically, so the
   `▶` marker walks through the program in execution order (e.g. 1 → 4 → 5 → 2)
@@ -313,25 +297,40 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Modular Architecture:** `BaseDebugger` interface + `DebuggerFactory`
   dispatch — the shell never learns which languages exist
 
+### 🐧 Tux Status Monitor
+- **A strip under the bottom panel tabs:** an animated 40 × 40 Tux on the right and
+  a witty two-line message (Liga Comic Mono) in a framed readout on the left
+- **Reacts to real results, only on Run:** `success` (exit code 0),
+  `syntax_error` (the build failed and Diagnostics lists errors), `compile_error`
+  (any other build failure, or Dart exit code 254), `runtime_crash` (any other
+  non-zero exit or a signal such as SIGSEGV). Errors that appear *while you type*
+  never change it, and Stop is not a crash
+- **Idle:** after 60 s without typing Tux turns to `warning`; typing brings it back.
+  Coming back after more than 5 minutes gets a sarcastic wake-up message first
+- **Colors:** idle uses the active theme's panel and text colors; every other
+  state has its own fixed color, and `syntax_error` / `runtime_crash` shake
+- **Sounds:** six original retro sounds (synthesized, no third-party audio), one per
+  state change, played with macOS `afplay`; the speaker button mutes them and the
+  choice is remembered
+- **Dart, C and C++ only:** hidden and silent for Python and ARM64 tabs; turn it
+  off entirely with `View > Tux Status Monitor`
+
 ### 🖥️ Integrated Terminal & Console
 - **Terminal:** Full shell access with colored output
 - **Console font size:** *View > Increase / Decrease / Reset Console Font Size*, or
   `Cmd` / `Ctrl` + mouse wheel over the Console. It is independent of the editor's size
   and is saved across restarts
-- **Console:** Live program output with color-coded lines: program output is
-  green, the IDE's own messages (`[Running Dart...]`, `[Process exited ...]`)
-  blue, errors red. A printed list such as `[4, 16, 36]` is program output and
-  stays green. The blue guide lines match the output's weight, and every new run
-  starts on a clean Console (the previous program's output and banner are
-  dropped first)
+- **Console:** Live program output with color-coded lines; the blue run/compile
+  guide lines match the output's weight, and every new run starts on a clean
+  Console (the previous program's output and banner are dropped first)
 - **Debug Output Bridge:** Debugger banners, pauses and exit codes stream into
   the Console, so a session is never silent
-- **Interactive Stdin:** Send input to running programs, and to a C/C++ program
-  under Debug or Animate: it reads its own stdin FIFO (lldb
-  `target.input-path`), so `scanf` gets your input instead of lldb's commands
+- **Interactive Stdin:** Send input to running programs
 - **C/C++ prompts appear before you type:** Run compiles a tiny helper next to
   your file (never inside it) whose constructor switches stdout to unbuffered,
-  so a `printf` without a newline shows up while the program waits in `scanf`
+  so a `printf` without a newline shows up while the program waits in `scanf`.
+  Python runs as `python3 -u` for the same reason: a menu printed before
+  `sys.stdin.readline()` is visible at once
 - **Copy All / Copy Errors:** One-click clipboard export
 
 ### ⌨️ Keyboard Shortcuts
@@ -344,7 +343,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - `Cmd+Z` / `Cmd+Y` — Undo / Redo
 - `Cmd+A` — Select all
 - `Cmd+L` — Go to line
-- `Cmd+/` / `Ctrl+/` — Toggle line comment
+- `Cmd+/` — Toggle line comment
 - `Cmd+Shift+D` — Duplicate line
 - `Ctrl+D` — Duplicate line (all languages)
 - `J` + `K` pressed together — Go to end of line (all languages, adds nothing)
@@ -406,7 +405,7 @@ The suite runs fully offline — no language server, compiler or VM is spawned.
 # Static analysis must report zero issues
 flutter analyze
 
-# Unit + widget tests (520 tests; 8 opt-in integration tests are skipped)
+# Unit + widget tests (903 tests; 17 opt-in integration tests are skipped)
 flutter test
 
 # Opt-in: really spawn a Dart VM and attach over a real WebSocket
@@ -562,7 +561,7 @@ lib/
 - **2px borders** for 3D raised/sunken effects
 - **No gradients, no transparency**
 - **Dense spacing** (4-8px padding)
-- **Fonts:** Arial for UI; code uses Menlo (default), Monaco or Recursive Mono Casual — see
+- **Fonts:** Arial for UI; code uses Fira Code (default), Menlo, Monaco, Recursive Mono Casual or Liga Comic Mono — see
   [Fonts and licensing](#-fonts-and-licensing)
 - **Button height:** 22px (fixed)
 - **Colors come from ThemeService** — never hardcoded
@@ -729,7 +728,7 @@ Use the **Theme ▾** button in the toolbar (or the View menu). The choice is sa
 <details>
 <summary><b>6. How do I change the editor font?</b></summary>
 
-**View → Font** offers Menlo (default), Monaco and Recursive Mono Casual; the choice is saved in
+**View → Font** offers Fira Code (default), Menlo, Monaco, Recursive Mono Casual and Liga Comic Mono; the choice is saved in
 `editor_settings.json` and applies to the code and the gutter line numbers. See
 [Fonts and licensing](#-fonts-and-licensing).
 </details>
@@ -818,14 +817,21 @@ Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔤 Fonts and licensing
 
-The editor offers three faces (`View > Font`). All are monospace, so the gutter
-measures one character advance and stays aligned with the code.
+The editor offers five faces (`View > Font`). All are monospace, so the gutter
+measures one character advance and stays aligned with the code. Recursive, Liga
+Comic Mono and Fira Code render their programming ligatures (`=>`, `!=`, `->`,
+`>=` ...); Menlo and Monaco keep every character separate.
 
 | Font | Source | License |
 |---|---|---|
-| **Menlo** (default) | macOS system font | Bundled with macOS, not redistributed by this app |
+| **Menlo** | macOS system font (glyph fallback) | Bundled with macOS, not redistributed by this app |
 | **Monaco** | macOS system font | Bundled with macOS, not redistributed by this app |
 | **Recursive Mono Casual** | Bundled in `assets/fonts/` (static faces) | SIL Open Font License 1.1 |
+| **Liga Comic Mono** (also the Tux messages) | Bundled in `assets/fonts/LigaComicMono{,-Bold}.ttf`, from [wayou/comic-mono-font](https://github.com/wayou/comic-mono-font) | MIT, ligature glyphs from Fira Code (`assets/fonts/LICENSE_LIGA_COMIC_MONO.txt`) |
+| **Fira Code** (default) | Bundled in `assets/fonts/FiraCode-{Regular,Bold}.ttf`, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode) | SIL Open Font License 1.1 (`assets/fonts/LICENSE_FIRA_CODE.txt`) |
+
+Liga Comic Mono and Fira Code ship Regular and Bold only, to keep the app small;
+comments are drawn with a synthesized italic.
 
 Monaco ships no real bold or italic (macOS synthesizes both), so bold keywords look
 heavier and less crisp than in Menlo. Its row height no longer follows the
@@ -835,12 +841,24 @@ The four bundled Recursive faces (`RecursiveMonoCslSt-{Regular,Bold,Italic,
 BdItalic}.ttf`, Mono Casual Static) are declared under the family alias
 `RecursiveMonoCasual`, so the lookup never depends on a font installed on the
 host. The full license text ships with them as
-[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and in
+[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt), is bundled in the app as an asset, and is also in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Recursive is © 2020 The Recursive Project Authors
 (<https://github.com/arrowtype/recursive>), licensed under the SIL Open Font
 License, Version 1.1.
+
+The Tux Status Monitor writes its messages in Liga Comic Mono (above) and bundles
+one more third-party asset, with its license next to the files and in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md):
+
+| Asset | Files | License |
+|---|---|---|
+| **Tux sprites**, adapted from SuperTux | `assets/tux_states/*.gif` | GPL-3.0 / CC BY-SA (`assets/tux_states/LICENSE_TUX.txt`) |
+
+The six Tux sounds in `assets/tux_sounds/` are original works of this project
+(synthesized from sine and square waves) under its MIT license. The sprite and
+font credits are also shown on *Help > About*.
 
 ## 🙏 Credits & Attribution
 
@@ -851,7 +869,14 @@ the [Dart Language Server](https://github.com/dart-lang/sdk/tree/main/pkg/analys
 the [Dart VM Service](https://github.com/dart-lang/sdk/tree/main/pkg/vm_service), 
 and [LLDB](https://lldb.llvm.org/). 
 Editor fonts: [Recursive](https://github.com/arrowtype/recursive) (SIL OFL 1.1),
-plus the macOS system faces Menlo and Monaco.
+[Fira Code](https://github.com/tonsky/FiraCode) (SIL OFL 1.1) and
+[Liga Comic Mono](https://github.com/wayou/comic-mono-font) (MIT; based on
+[Comic Mono](https://github.com/dtinth/comic-mono-font) by dtinth and Comic Shanns
+by Shannon Miwa, ligatures from Fira Code), plus the macOS system faces Menlo and
+Monaco.
+Tux Status Monitor: Tux sprites adapted from [SuperTux](https://www.supertux.org)
+(Tux created by Larry Ewing; GPL-3.0 / CC BY-SA, not endorsed by the SuperTux
+project); its messages use Liga Comic Mono.
 Design inspired by Visual C++ 6.0, Borland Delphi, and Visual Basic 6.0.
 
 ## 📄 License

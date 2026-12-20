@@ -26,13 +26,30 @@ void main() {
     expect(earth['squareBracket']!.color, earth['punctuation']!.color);
   });
 
-  test('Earth: operators and separators are #DB0272, brackets lighter', () {
+  test('Earth: the chosen keyword, literal, operator, bracket, built-in', () {
     final earth = MultiLanguageHighlighter.getThemeStyles(SyntaxScheme.earth);
+    expect(earth['keyword']!.color, const Color(0xFFFF0059));
+    expect(earth['literal']!.color, const Color(0xFF0800FF));
     // `;` `:` `,` `.` are emitted as `operator` by the patched grammars.
-    expect(earth['operator']!.color, const Color(0xFFDB0272));
-    expect(earth['punctuation']!.color, const Color(0xFF7B4A2A));
-    // Built-ins no longer sit next to the operator pink.
-    expect(earth['built_in']!.color, earth['type']!.color);
+    expect(earth['operator']!.color, const Color(0xFFFF00F2));
+    // `( )`, `{ }` and `[ ]` share one color.
+    for (final bracket in ['punctuation', 'curlyBrace', 'squareBracket']) {
+      expect(earth[bracket]!.color, const Color(0xFF3C00FF), reason: bracket);
+    }
+    expect(earth['number']!.color, const Color(0xFF5C5239));
+    // Built-in functions (`print`, `printf`) have their own color now.
+    expect(earth['built_in']!.color, const Color(0xFF8800FF));
+    expect(earth['built_in']!.color, isNot(earth['type']!.color));
+  });
+
+  test('main(){ } is #00B6BD bold in every scheme', () {
+    for (final scheme in SyntaxScheme.values) {
+      final entry = MultiLanguageHighlighter.getThemeStyles(
+        scheme,
+      )['entryPoint']!;
+      expect(entry.color, const Color(0xFF00B6BD), reason: scheme.id);
+      expect(entry.fontWeight, FontWeight.bold, reason: scheme.id);
+    }
   });
 
   test('boldKeywords: false keeps the color but drops the weight', () {

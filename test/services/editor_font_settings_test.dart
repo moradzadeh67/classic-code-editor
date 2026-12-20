@@ -5,15 +5,35 @@ import 'package:classic_code_editor/services/editor_settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// R1: the font choice is persisted next to `fontSize` as a stable id, and any
-/// value the app cannot understand must fall back to Menlo - the editor must
-/// never end up with no font at all.
+/// value the app cannot understand must fall back to Fira Code - the editor
+/// must never end up with no font at all.
 void main() {
+  group('bundled font licensing', () {
+    test('each license file exists and is declared as an asset', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      for (final license in <String>[
+        'assets/fonts/OFL.txt',
+        'assets/fonts/LICENSE_LIGA_COMIC_MONO.txt',
+        'assets/fonts/LICENSE_FIRA_CODE.txt',
+      ]) {
+        expect(File(license).existsSync(), isTrue, reason: license);
+        expect(
+          pubspec,
+          contains('- $license'),
+          reason: '$license must ship inside the app',
+        );
+      }
+    });
+  });
+
   group('EditorFontFamily', () {
     test('ids are the stable strings written to disk', () {
       expect(EditorFontFamily.menlo.id, 'menlo');
       expect(EditorFontFamily.monaco.id, 'monaco');
       expect(EditorFontFamily.recursive.id, 'recursive');
-      expect(EditorFontFamily.values, hasLength(3));
+      expect(EditorFontFamily.ligaComicMono.id, 'ligacomicmono');
+      expect(EditorFontFamily.firaCode.id, 'firacode');
+      expect(EditorFontFamily.values, hasLength(5));
     });
 
     test('resolved family names are the ones Flutter looks up', () {
@@ -22,11 +42,15 @@ void main() {
       expect(EditorFontFamily.menlo.fontFamily, 'Menlo');
       expect(EditorFontFamily.monaco.fontFamily, 'Monaco');
       expect(EditorFontFamily.recursive.fontFamily, 'RecursiveMonoCasual');
+      // Not the installed names (`Liga Comic Mono`, `Fira Code`), so a copy on
+      // the host can never shadow the bundled face.
+      expect(EditorFontFamily.ligaComicMono.fontFamily, 'LigaComicMono');
+      expect(EditorFontFamily.firaCode.fontFamily, 'FiraCode');
     });
 
-    test('the monaco id resolves to monaco, a wrong-case one to menlo', () {
+    test('the monaco id resolves to monaco, a wrong-case one to fira code', () {
       expect(EditorFontFamily.fromId('monaco'), EditorFontFamily.monaco);
-      expect(EditorFontFamily.fromId('Monaco'), EditorFontFamily.menlo);
+      expect(EditorFontFamily.fromId('Monaco'), EditorFontFamily.firaCode);
     });
 
     test('fromId round-trips every id', () {
@@ -35,7 +59,7 @@ void main() {
       }
     });
 
-    test('fromId maps anything unknown or corrupt to menlo', () {
+    test('fromId maps anything unknown or corrupt to fira code', () {
       for (final bad in <Object?>[
         null,
         '',
@@ -47,14 +71,14 @@ void main() {
       ]) {
         expect(
           EditorFontFamily.fromId(bad),
-          EditorFontFamily.menlo,
-          reason: 'unknown id $bad must fall back to Menlo',
+          EditorFontFamily.firaCode,
+          reason: 'unknown id $bad must fall back to Fira Code',
         );
       }
     });
 
-    test('menlo stays the default and the enum starts with it', () {
-      expect(EditorFontFamily.values.first, EditorFontFamily.menlo);
+    test('fira code is the default family', () {
+      expect(EditorFontFamily.defaultFamily, EditorFontFamily.firaCode);
     });
   });
 
@@ -84,9 +108,9 @@ void main() {
       }
     });
 
-    test('defaults to menlo', () async {
+    test('defaults to fira code', () async {
       await resetService();
-      expect(service.fontFamily, EditorFontFamily.menlo);
+      expect(service.fontFamily, EditorFontFamily.firaCode);
     });
 
     test('setter notifies only on a real change', () async {
@@ -142,7 +166,7 @@ void main() {
     });
 
     test(
-      'a file written before this feature has no key and stays menlo',
+      'a file written before this feature has no key and stays fira code',
       () async {
         await resetService();
         await (await settingsFile()).writeAsString('{"fontSize": 16}');
@@ -151,13 +175,13 @@ void main() {
           directoryProvider: () async => tempDir,
         );
         await reloaded.load();
-        expect(reloaded.fontFamily, EditorFontFamily.menlo);
+        expect(reloaded.fontFamily, EditorFontFamily.firaCode);
         expect(reloaded.fontSize, 16);
       },
     );
 
     test(
-      'an unknown or corrupt family in the file falls back to menlo',
+      'an unknown or corrupt family in the file falls back to fira code',
       () async {
         for (final raw in <String>[
           '{"fontSize": 14, "fontFamily": "wingdings"}',
@@ -173,15 +197,15 @@ void main() {
           await reloaded.load();
           expect(
             reloaded.fontFamily,
-            EditorFontFamily.menlo,
-            reason: 'raw $raw must fall back to Menlo',
+            EditorFontFamily.firaCode,
+            reason: 'raw $raw must fall back to Fira Code',
           );
           expect(reloaded.fontSize, 14, reason: 'the size is unaffected');
         }
       },
     );
 
-    test('a corrupt file as a whole still leaves menlo', () async {
+    test('a corrupt file as a whole still leaves fira code', () async {
       await resetService();
       await (await settingsFile()).writeAsString('{not json at all');
 
@@ -189,7 +213,7 @@ void main() {
         directoryProvider: () async => tempDir,
       );
       await reloaded.load();
-      expect(reloaded.fontFamily, EditorFontFamily.menlo);
+      expect(reloaded.fontFamily, EditorFontFamily.firaCode);
     });
 
     test('load notifies when the file selects a different family', () async {

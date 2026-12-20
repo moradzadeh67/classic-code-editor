@@ -71,7 +71,7 @@ void main() {
         expect(close, hasLength(2));
         for (final brace in [...open, ...close]) {
           expect(brace.color, open.first.color, reason: 'same color');
-          expect(brace.bold, isTrue, reason: 'bold like every other brace');
+          expect(brace.bold, isFalse, reason: 'braces are never bold');
           expect(brace.color, isNot(_defaultText));
         }
       });

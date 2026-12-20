@@ -8,10 +8,10 @@ void main() {
       final m = EditorMetrics.standard;
       expect(m.fontSize, 13);
       expect(m.lineHeight, 19);
-      expect(m.gutterWidth, 52);
+      expect(m.gutterWidth, 58);
       expect(m.markerSlotWidth, 22);
       expect(m.markerFontSize, 12);
-      expect(m.lineNumberFontSize, 11);
+      expect(m.lineNumberFontSize, 13);
       expect(m.lineHeightFactor, 19 / 13);
       expect(m.letterSpacing, 0.5);
     });
@@ -65,22 +65,29 @@ void main() {
 
     test('gutter and marker slot scale with minimums', () {
       final m20 = EditorMetrics.forFontSize(20);
-      expect(m20.gutterWidth, 80); // 52*20/13 = 80
+      expect(m20.gutterWidth, 89); // 58*20/13 ≈ 89.2 -> 89
       expect(m20.markerSlotWidth, 34); // 22*20/13 ≈ 33.8 -> 34
 
+      final m8 = EditorMetrics.forFontSize(8);
+      expect(m8.gutterWidth, 58); // never narrower than at the default size
+
       final m32 = EditorMetrics.forFontSize(32);
-      expect(m32.gutterWidth, 128); // 52*32/13 = 128
+      expect(m32.gutterWidth, 143); // 58*32/13 ≈ 142.8 -> 143
       expect(m32.markerSlotWidth, 54); // 22*32/13 ≈ 54.15 -> 54
     });
 
-    test('markerFontSize and lineNumberFontSize clamped correctly', () {
+    test('markerFontSize is clamped; line numbers match the code size', () {
       final m8 = EditorMetrics.forFontSize(8);
       expect(m8.markerFontSize, 10); // clamped lower
-      expect(m8.lineNumberFontSize, 8); // clamped lower (11*8/13 ≈ 6.7 -> 8)
 
       final m32 = EditorMetrics.forFontSize(32);
       expect(m32.markerFontSize, 30); // clamped upper
-      expect(m32.lineNumberFontSize, 27); // 11*32/13 ≈ 27.07 -> 27
+
+      // Never shrunk next to the code, at any size of the slider.
+      for (int s = 8; s <= 32; s++) {
+        final m = EditorMetrics.forFontSize(s.toDouble());
+        expect(m.lineNumberFontSize, m.fontSize, reason: 'size $s');
+      }
     });
 
     test('equals and hashCode based on fontSize only', () {
@@ -96,8 +103,8 @@ void main() {
       'textStyle and strutStyle share same family, size, height, spacing',
       () {
         final m = EditorMetrics.forFontSize(13);
-        expect(m.textStyle.fontFamily, 'Menlo');
-        expect(m.strutStyle.fontFamily, 'Menlo');
+        expect(m.textStyle.fontFamily, 'FiraCode');
+        expect(m.strutStyle.fontFamily, 'FiraCode');
         expect(m.textStyle.fontSize, 13);
         expect(m.strutStyle.fontSize, 13);
         expect(m.textStyle.height, m.strutStyle.height);

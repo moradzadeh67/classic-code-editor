@@ -1,0 +1,47 @@
+Liga Comic Mono (LigaComicMono.ttf, LigaComicMono-Bold.ttf)
+Source: https://github.com/wayou/comic-mono-font
+
+The following is section 1 of that repository's LICENSE file, which applies to
+the two bundled files. The Nerd Font variants of that repository are NOT
+bundled with this app.
+
+1. LigaComicMono.ttf, LigaComicMono-Bold.ttf
+===============================================================================
+
+Base glyphs: MIT License, based on "Comic Mono" by dtinth, itself based on
+"Comic Shanns Mono" by Shannon Miwa.
+
+  MIT License
+
+  Original work Copyright (c) 2018 Shannon Miwa
+  Modified work Copyright (c) 2019 dtinth
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Programming ligatures were added on top of the above using Ligaturizer
+(https://github.com/ToxicFrog/Ligaturizer), a tool licensed under the GNU
+General Public License v3.0. The GPL-3.0 applies to the Ligaturizer tool
+itself; it does not relicense the font glyphs it operates on.
+
+
+Note on the ligature glyphs: the font's own copyright field reads
+"Programming ligatures added by Ilya Skriblovsky from FiraCode / FiraCode
+Copyright (c) 2015 by Nikita Prokopov". Fira Code is licensed under the SIL
+Open Font License, Version 1.1; its full text ships with this app as
+LICENSE_FIRA_CODE.txt in this folder.

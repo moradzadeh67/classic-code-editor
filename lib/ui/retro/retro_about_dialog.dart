@@ -4,6 +4,25 @@ import '../../services/theme_service.dart';
 import 'retro_border.dart';
 import 'retro_button.dart';
 
+/// Credit line for the Tux status monitor sprites, shown on the About tab.
+///
+/// The sprites are derivative works of SuperTux artwork (CC BY-SA /
+/// GPL-3.0), which requires attribution. Full notice:
+/// `assets/tux_states/LICENSE_TUX.txt` and `THIRD_PARTY_NOTICES.md`.
+const String kTuxSpritesCredit =
+    'Tux sprites adapted from SuperTux artwork (supertux.org) by the '
+    'SuperTux team; Tux created by Larry Ewing. Licensed CC BY-SA / '
+    'GPL-3.0. Not endorsed by the SuperTux project.';
+
+/// Credit line for the bundled fonts, shown on the About tab under
+/// [kTuxSpritesCredit]. Full notices: `assets/fonts/` and
+/// `THIRD_PARTY_NOTICES.md`.
+const String kFontsCredit =
+    'Fonts: Recursive Mono Casual (OFL 1.1), Fira Code (OFL 1.1, '
+    'github.com/tonsky/FiraCode), Liga Comic Mono (MIT, '
+    'github.com/wayou/comic-mono-font; based on Comic Mono by dtinth and '
+    'Comic Shanns by Shannon Miwa, ligatures from Fira Code).';
+
 /// Shows a retro 90s-styled "About Classic Code Editor" dialog.
 void showRetroAboutDialog(BuildContext context, {int initialTab = 0}) {
   showDialog(
@@ -289,6 +308,29 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
             fontFamily: 'Arial',
             height: 1.35,
             color: colors.editorText.withValues(alpha: 0.9),
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Attribution for the bundled Tux sprites (CC BY-SA requires it).
+        Text(
+          kTuxSpritesCredit,
+          style: TextStyle(
+            fontSize: 10,
+            fontFamily: 'Arial',
+            height: 1.3,
+            color: colors.editorText.withValues(alpha: 0.75),
+          ),
+        ),
+        const SizedBox(height: 4),
+        // Attribution for the bundled fonts (OFL 1.1 / MIT).
+        Text(
+          kFontsCredit,
+          style: TextStyle(
+            fontSize: 10,
+            fontFamily: 'Arial',
+            height: 1.3,
+            color: colors.editorText.withValues(alpha: 0.75),
           ),
         ),
       ],

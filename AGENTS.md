@@ -29,7 +29,7 @@
   INTERNAL widget (buttons, panels, status bar, console, editor, menus).
   The macOS window chrome corners are system-level and stay rounded.
 - Buttons must have a 3D raised/sunken effect (see `RetroBorder`)
-- Fonts: Arial for UI labels, monospace (Menlo) for the code editor
+- Fonts: Arial for UI labels; Fira Code (default) for the code editor (View > Font offers five faces)
 - All borders are 2px, sharp, no BoxShadow
 - Colors come from `ThemeService` (NOT hardcoded)
 - Four themes: VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal 7.0
@@ -162,11 +162,18 @@
 ### Rule 13: Syntax colors have one class → category map, and grammars are patched carefully
 - `MultiLanguageHighlighter` owns the only color logic: `_categoryByClass`
   (token class → palette category) plus one color map per `SyntaxScheme`
-  (`standard` = the classic palette, must stay byte-identical for every
-  existing token, its one deliberate addition being `entryPoint`; `colorful` =
-  the twelve-color palette; `earth` = warm, saturated tones, pure black
-  identifiers, one brown for all three bracket kinds). A new language or token
-  class is added to the map only —
+  (`standard` = the classic palette, never changed without an explicit
+  request; its deliberate changes are `entryPoint`, numbers `#FC8403` (split
+  from literals, which keep `#E65100`), operators/separators `#04C494`, every
+  bracket `#7204C7` and comments `#8F8F8F`; `colorful` = the
+  accent palette, `[ ]` share the `{ }` blue; `earth` = the warm/saturated one).
+  Three categories exist only because of grammar renames in
+  `patchSymbolModes`: `docComment` (Dart `///` / `/** */` renamed from
+  `comment`, plus an added C/C++ `/** */` rule that leaves `/**/` alone),
+  `annotation` (Dart `@x` / Python `@decorator` renamed from `meta`; `meta` is
+  now the `preprocessor` category: `#include`, assembler directives) and
+  `interpolation` (`subst`). `doctag` is only the `TODO:` marker inside a
+  comment, never a doc comment (`new_syntax_categories_test.dart`). A new language or token class is added to the map only —
   never with its own colors, and never per theme (all four themes share it)
 - A grammar patch must **never** put a `contains` rule that can match the
   enclosing mode's `end` character: `contains` wins over `end`, so the mode
@@ -179,8 +186,12 @@
 - Parentheses, curly braces and square brackets are **three** categories
   (`punctuation`, `curlyBrace`, `squareBracket`). The patched single-character
   rules emit the brace/bracket class names directly, and Standard maps all three
-  onto the same `#031CFC` so the classic palette stays byte-identical. Never
+  onto the same `#7204C7` (`bracketColor`). Never
   collapse them back into one rule or Colorful loses its accent colors
+- Numbers, operators/separators and all three bracket categories are **never
+  bold** (no `fontWeight`) in any scheme, theme or font; Recursive Mono Casual
+  resolves `w600` to its Bold face. Only the `entryPoint` (`main` and its own
+  `( )` / `{ }`) stays bold (`multi_language_highlighter_test.dart`)
 - highlight 0.7 never re-lexes the character that **ends** a mode: without a
   flag the mode swallows it, and `excludeEnd` hands it to the parent as plain
   text. A mode ending on `{` (Dart/C++ `class`, C++ `function`) therefore uses
@@ -189,15 +200,23 @@
 - Verify a grammar change on a **whole small file** (function bodies included),
   not on a snippet: a mode that fails to close only shows up when the next lines
   lose their colors
-- `main(` ... `)` (Dart / C / C++) is the `entryPoint` class: `main` and its two
-  parentheses are bold `#038077` in every scheme, the parameters between them
-  keep their own colors. highlight 0.7 re-tests a rule against the bare lexeme,
-  so a lookahead (`main(?=\()`) never matches: the rule begins on `main\s*\(`
-  (the `(` is in the lexeme) and its closing `)` is a child with `endsParent`.
-  One mode instance per grammar (a compiled mode records its parent), placed
-  first at top level and in the C/C++ function mode. A keyword table must stay
-  a `Map<String, String>`; any other type is dropped silently and every keyword
-  loses its color (`entry_point_colors_test.dart`)
+- `main(` ... `) {` ... `}` (Dart / C / C++) is the `entryPoint` class: `main`,
+  its two parentheses and the `{` / matching `}` of its body are bold
+  `#00B6BD` (`entryPointColor`) in every scheme; the parameters and the body in
+  between keep their own colors, and nested blocks keep the curly-brace color.
+  highlight 0.7 re-tests a rule against the bare lexeme, so a lookahead
+  (`main(?=\()`) never matches: the rule begins on `main\s*\(` (the `(` is in
+  the lexeme) and its closing `)` is a child with `endsParent`. Its `starts`
+  mode lets `async`/`sync*` through and paints the next `{`; each brace opens a
+  child whose `starts` is the block content (close rule with `endsParent` +
+  the open rule again), so nesting lives on the runtime stack. The content is
+  the language's top-level rules **minus the plain brace rule**, or an inner
+  `}` would win over `endsParent`. C/C++ catch `int main(` (return-type words
+  on the same line) at top level, **before** the function mode, so main's body
+  is never nested inside the `function` span; the function-mode copy is only a
+  fallback for `main( )`. One mode instance per grammar. A keyword table must
+  stay a `Map<String, String>`; any other type is dropped silently and every
+  keyword loses its color (`entry_point_colors_test.dart`)
 
 ### Rule 14: Completion is two clocks, and the server must be able to add imports
 - The item is resolved fast (150 ms debounce) so documentation **and**
@@ -259,6 +278,7 @@ lib/
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
 │   ├── debugger/ ← variables / call stack / breakpoints panels, live_values_panel (Animate)
+│   ├── tux/ ← tux_status_monitor.dart (44px strip under the bottom tabs: framed message left, 40px Tux right)
 │   └── explorer/ ← File explorer panel
 │
 ├── services/ ← Business logic, SDK interaction
@@ -286,6 +306,9 @@ lib/
 │   ├── debug_animator.dart          (Run > Animate: timed Step Into, not for ARM64)
 │   ├── debugger_snapshot.dart       (shared stop-payload decoder)
 │   ├── debugger_environment.dart    (FLUTTER_TEST real-process gate)
+│   ├── tux_status_service.dart      (Tux monitor state + random message, setTuxState)
+│   ├── tux_activity_tracker.dart    (Run results + 60 s idle → Tux state; diagnostics only on Run)
+│   ├── tux_sound_service.dart       (afplay the state's .wav on a switch, unless muted)
 │   └── lldb_command_queue.dart      (the only writer to lldb stdin: gate + ack + retry)
 │
 ├── models/ ← Pure Dart data classes
@@ -293,6 +316,7 @@ lib/
 │   ├── diagnostic.dart
 │   ├── lsp_models.dart
 │   ├── language_config.dart
+│   ├── tux_state.dart               (6 Tux states: sprite, colors, messages)
 │   └── debugger_models.dart
 │
 └── utils/ ← Helpers, constants
@@ -301,11 +325,10 @@ lib/
     ├── completion_docs.dart         (completionItem documentation → plain text)
     ├── completion_insert.dart       (insert text / snippet / additionalTextEdits)
     ├── completion_edit_applier.dart (apply completion TextEdits to a buffer)
-    ├── dart_snippets.dart           (built-in Dart/Flutter snippets)
+    ├── dart_snippets.dart           (built-in snippets: Dart/Flutter + `main` per language)
     ├── snippet_expander.dart        (LSP snippet syntax → text + caret)
     ├── dart_highlighter.dart
     ├── json_rpc_client.dart
-    ├── angle_pair.dart              (pure: when `<` gets its `>`)
     ├── line_edit.dart               (pure: duplicate line / selection)
     ├── multi_language_highlighter.dart
     ├── toggle_comment.dart          (pure: line comments per language)
@@ -314,16 +337,56 @@ lib/
 assets/
 ├── icons/                           (toolbar + file-type icons)
 ├── branding/                        (app mark)
-└── fonts/                           (bundled editor fonts, see below)
+├── tux_states/                      (6 Tux GIFs, 60x60 + LICENSE_TUX.txt, CC BY-SA / GPL-3.0)
+├── tux_sounds/                      (6 original synthesized .wav, one per Tux state)
+└── fonts/                           (bundled fonts, see below)
     ├── RecursiveMonoCslSt-{Regular,Bold,Italic,BdItalic}.ttf
-    └── OFL.txt                      (SIL OFL 1.1 — ship with the fonts)
+    ├── OFL.txt                      (SIL OFL 1.1 for Recursive, bundled as an asset)
+    ├── LigaComicMono{,-Bold}.ttf    (editor font + Tux messages)
+    ├── LICENSE_LIGA_COMIC_MONO.txt  (MIT + Fira Code ligature note, bundled as an asset)
+    ├── FiraCode-{Regular,Bold}.ttf  (editor font)
+    └── LICENSE_FIRA_CODE.txt        (SIL OFL 1.1, bundled as an asset)
 ```
 
 `assets/fonts/` holds the four static Recursive Mono Casual faces declared in
 `pubspec.yaml` under the family alias `RecursiveMonoCasual` (OFL 1.1; never
-redistribute a face without `OFL.txt`). Menlo is a macOS system font and is
-**not** bundled, and neither is Monaco. `EditorFontFamily` offers exactly three
-faces (`menlo`, `monaco`, `recursive`); adding a fourth means updating the enum, the View > Font rows, the
-font tests and this file. Details: `THIRD_PARTY_NOTICES.md`, README > Fonts and
-licensing. Font drift is measured on the real app with
+redistribute a face without `OFL.txt`), plus Liga Comic Mono (`LigaComicMono`)
+and Fira Code (`FiraCode`), Regular + Bold only to keep the bundle small (no
+italic face: comments get a synthesized slant). The aliases differ from the
+installed family names (`Liga Comic Mono`, `Fira Code`) on purpose, so a copy on
+the host never shadows the bundled one. Fira Code is the default
+(`EditorFontFamily.defaultFamily`, id `firacode`). Menlo is a macOS system font
+and is **not** bundled (it stays the last-resort glyph fallback), and neither is
+Monaco. `EditorFontFamily` offers exactly five faces (`menlo`, `monaco`,
+`recursive`, `ligacomicmono`, `firacode`); its
+`ligatures` flag turns `EditorMetrics.codeLigatures` on (`calt` + `liga` +
+`dlig`: Fira Code and Liga Comic Mono ligate under `calt`, Recursive under
+`dlig`) and is off only for Menlo and Monaco. View > Font builds one row per
+enum value. Adding a sixth means updating the enum, the `FontLoader`
+registrations of the gutter/drift tests (`editor_font_{fallback_drift,gutter,
+measure}_test`, `editor_{gutter_baseline,wrapped_gutter}_test` — without them
+flutter_tester silently measures Menlo instead), the font tests and this file,
+then running both probes in the real app. Details: `THIRD_PARTY_NOTICES.md`,
+README > Fonts and licensing. Font drift is measured on the real app with
 `flutter run -d macos -t tool/probe_font_drift.dart`.
+
+`assets/tux_states/` holds the six Tux status sprites, adapted from SuperTux
+(GPL-3.0 / CC BY-SA). Never ship or move them without `LICENSE_TUX.txt` in the
+same folder, and keep the `THIRD_PARTY_NOTICES.md` section and the Help > About
+credit line (`kTuxSpritesCredit`).
+
+The Tux messages use `LigaComicMono`, the same bundled family as
+`EditorFontFamily.ligaComicMono` (Comic Mono was removed). Never ship it without
+`LICENSE_LIGA_COMIC_MONO.txt`, nor Fira Code without `LICENSE_FIRA_CODE.txt`
+(Liga Comic Mono's ligature glyphs come from Fira Code), and keep their
+`THIRD_PARTY_NOTICES.md` sections and the Help > About credit line
+(`kFontsCredit`). `assets/tux_sounds/` are original synthesized files
+played by `TuxSoundService` through macOS `afplay` (no audio package); the sound
+follows a state *switch* only, idle only on a wake-up, and never plays while
+muted (`tuxSoundMuted`) or while the monitor is hidden.
+
+Tux reports **Run results only**: Diagnostics never change its state while the
+user types (an unfinished line is not an error yet); a failed build reads them
+once to pick `syntax_error` over `compile_error`. Tux is hidden and silent for
+Python and ARM64 tabs (`TuxStatusService.coversLanguage` / `enabled`, set by
+the shell from the same resolver as Run), and their runs are ignored.
