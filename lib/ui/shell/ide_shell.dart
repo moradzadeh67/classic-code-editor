@@ -26,6 +26,10 @@ import '../../utils/toggle_comment.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/session_service.dart';
 import '../../services/tab_language_server_sync.dart';
+import '../../services/diagnostics_source.dart';
+import '../../services/tux_activity_tracker.dart';
+import '../../services/tux_sound_service.dart';
+import '../../services/tux_status_service.dart';
 import '../editor/code_editor_panel.dart';
 import '../editor/go_to_line_dialog.dart';
 import 'close_guard.dart';
@@ -142,6 +146,24 @@ class _IDEShellState extends State<IDEShell> {
   String? _analyzerSnapshotPath;
   String? _analyzerSnapshotContent;
 
+  /// Feeds the Tux status monitor from runs, diagnostics and typing.
+  final TuxActivityTracker _tuxTracker = TuxActivityTracker(
+    status: TuxStatusService.instance,
+  );
+
+  /// Plays the retro sound of each new Tux state (unless muted).
+  final TuxSoundService _tuxSound = TuxSoundService(
+    status: TuxStatusService.instance,
+  );
+
+  /// The language server whose diagnostics [_tuxTracker] currently follows.
+  LspService? _tuxLspService;
+
+  /// Tab and text last seen by [_onFileServiceChanged], so only a real edit
+  /// of the same tab counts as typing (not a tab switch or an open).
+  int _tuxTabIndex = -1;
+  String? _tuxContent;
+
   @override
   void initState() {
     super.initState();
@@ -170,6 +192,11 @@ class _IDEShellState extends State<IDEShell> {
     // project folder first and roots the servers at it.
     _dartRunnerService.addListener(_flushPendingDocumentChange);
     _dartRunnerService.addListener(_onRunnerChanged);
+    // Tux follows every run, the active document's diagnostics and typing.
+    _tuxTracker.attachRunnerOutput(_dartRunnerService.outputStream);
+    _analyzerService.addListener(_reportTuxDiagnostics);
+    _lspManager.addListener(_followTuxLspService);
+    _followTuxLspService();
     // macOS routes Cmd+Q and the red window button through the engine's
     // cancelable exit request, so this is the single quit guard.
     _appLifecycle = AppLifecycleListener(
@@ -207,6 +234,11 @@ class _IDEShellState extends State<IDEShell> {
     _shellFocusNode.dispose();
     _dartRunnerService.removeListener(_flushPendingDocumentChange);
     _dartRunnerService.removeListener(_onRunnerChanged);
+    _tuxTracker.dispose();
+    _tuxSound.dispose();
+    _analyzerService.removeListener(_reportTuxDiagnostics);
+    _lspManager.removeListener(_followTuxLspService);
+    _tuxLspService?.removeListener(_reportTuxDiagnostics);
     _fileService.removeListener(_onFileServiceChanged);
     _explorerService.removeListener(_onExplorerServiceChanged);
     _gitController.dispose();
@@ -239,6 +271,43 @@ class _IDEShellState extends State<IDEShell> {
     _runnerWasRunning = running;
   }
 
+  /// Moves the Tux diagnostics listener to the server of the focused file.
+  void _followTuxLspService() {
+    final active = _lspService;
+    if (identical(active, _tuxLspService)) return;
+    _tuxLspService?.removeListener(_reportTuxDiagnostics);
+    _tuxLspService = active;
+    active.addListener(_reportTuxDiagnostics);
+    _reportTuxDiagnostics();
+  }
+
+  /// Hands Tux the counts the Diagnostics panel and status bar show (same
+  /// resolver, so the three never disagree).
+  void _reportTuxDiagnostics() {
+    final view = resolveDiagnostics(
+      lsp: _lspService,
+      analyzer: _analyzerService,
+    );
+    if (view.isAnalyzing) return;
+    _tuxTracker.reportDiagnostics(
+      errors: view.errorCount,
+      warnings: view.warningCount,
+    );
+  }
+
+  /// Tells Tux about a keystroke: the same tab's text changed.
+  void _reportTuxTyping() {
+    final index = _fileService.activeTabIndex;
+    final content = _fileService.fileContent;
+    if (index == _tuxTabIndex &&
+        _tuxContent != null &&
+        content != _tuxContent) {
+      _tuxTracker.reportTyping();
+    }
+    _tuxTabIndex = index;
+    _tuxContent = content;
+  }
+
   /// Keeps the Git segment's folder in step with the explorer's open folder.
   void _onExplorerServiceChanged() {
     _gitController.setExplorerFolder(_explorerService.rootPath);
@@ -247,6 +316,15 @@ class _IDEShellState extends State<IDEShell> {
   void _onFileServiceChanged() {
     final path = _fileService.currentFilePath;
     final content = _fileService.fileContent;
+
+    _reportTuxTyping();
+    // Tux is not shown (and stays silent) for Python and ARM64 tabs; the same
+    // resolver as Run, the colors and the language logo.
+    TuxStatusService.instance.enabled = TuxStatusService.coversLanguage(
+      LanguageConfig.resolveTab(_fileService.activeTab)
+          .language
+          .highlightLanguage,
+    );
 
     // The one-shot analyzer result for the previous text of this file is
     // immediately stale once the content changed — drop it, don't wait for

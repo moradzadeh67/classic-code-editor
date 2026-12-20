@@ -1,6 +1,7 @@
 import '../models/lsp_models.dart';
 
-/// A built-in Dart/Flutter snippet shown in the completion popup.
+/// A built-in snippet shown in the completion popup (Dart/Flutter, plus a
+/// `main` template for C, C++, Python and ARM64; see [snippetsForLanguage]).
 ///
 /// [body] uses LSP snippet syntax (`$0`, `$1`, `${1:default}`) and is expanded
 /// by `SnippetExpander` when the user accepts the item. Bodies are written at
@@ -56,8 +57,8 @@ class _${1:MyWidget}State extends State<${1:MyWidget}> {
   DartSnippet(
     prefix: 'main',
     label: 'main',
-    description: 'void main() entry point',
-    body: r'''void main() {
+    description: 'void main(List<String> args) entry point',
+    body: r'''void main(List<String> args) {
   $0
 }''',
   ),
@@ -109,21 +110,96 @@ void dispose() {
   ),
 ];
 
-/// Completion items for the built-in snippets matching [prefix].
+/// Built-in C snippets: a `main` that is ready to run.
+const List<DartSnippet> cSnippets = [
+  DartSnippet(
+    prefix: 'main',
+    label: 'main',
+    description: 'int main(int argc, char *argv[]) entry point',
+    body: r'''#include <stdio.h>
+
+int main(int argc, char *argv[]) {
+  $0
+  return 0;
+}''',
+  ),
+];
+
+/// Built-in C++ snippets: a `main` that is ready to run.
+const List<DartSnippet> cppSnippets = [
+  DartSnippet(
+    prefix: 'main',
+    label: 'main',
+    description: 'int main(int argc, char *argv[]) entry point',
+    body: r'''#include <iostream>
+
+int main(int argc, char *argv[]) {
+  $0
+  return 0;
+}''',
+  ),
+];
+
+/// Built-in Python snippets: `def main()` plus the `__main__` guard.
+const List<DartSnippet> pythonSnippets = [
+  DartSnippet(
+    prefix: 'main',
+    label: 'main',
+    description: 'def main() + if __name__ == "__main__" guard',
+    body: r'''def main():
+    $0
+
+
+if __name__ == "__main__":
+    main()''',
+  ),
+];
+
+/// Built-in ARM64 (Apple Silicon, clang) snippets: an exported `_main` with a
+/// frame record, so `bl` calls inside it return correctly.
+const List<DartSnippet> arm64Snippets = [
+  DartSnippet(
+    prefix: 'main',
+    label: 'main',
+    description: '.globl _main entry point (returns 0)',
+    body: r'''    .text
+    .globl _main
+    .p2align 2
+_main:
+    stp     x29, x30, [sp, #-16]!
+    mov     x29, sp
+    $0
+    mov     w0, #0
+    ldp     x29, x30, [sp], #16
+    ret''',
+  ),
+];
+
+/// The built-in snippets for a `LanguageConfig.highlightLanguage` id, or an
+/// empty list for a language without any.
+List<DartSnippet> snippetsForLanguage(String language) =>
+    switch (language.toLowerCase()) {
+      'dart' => dartSnippets,
+      'c' => cSnippets,
+      'cpp' => cppSnippets,
+      'python' => pythonSnippets,
+      'armasm' => arm64Snippets,
+      _ => const [],
+    };
+
+/// Completion items for the built-in snippets of [language] matching [prefix].
 ///
-/// Returns an empty list unless [language] is Dart, and never after member
-/// access ([previousChar] == `.`).
+/// Never offered after member access ([previousChar] == `.`).
 List<CompletionItem> snippetCompletions({
   required String prefix,
   required String language,
   String? previousChar,
 }) {
-  if (language.toLowerCase() != 'dart') return const [];
   if (previousChar == '.') return const [];
 
   final query = prefix.toLowerCase();
   return [
-    for (final snippet in dartSnippets)
+    for (final snippet in snippetsForLanguage(language))
       if (snippet.prefix.toLowerCase().startsWith(query))
         CompletionItem(
           label: snippet.label,

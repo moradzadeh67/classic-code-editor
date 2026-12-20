@@ -59,8 +59,8 @@ TextStyle? _styleOf(
   return null;
 }
 
-/// `main` and its two parentheses, the same in every scheme.
-const Color _entryColor = Color(0xFF038077);
+/// `main`, its two parentheses and its two braces, the same in every scheme.
+const Color _entryColor = Color(0xFF00B6BD);
 
 const _sources = <String, String>{
   'demo.c':
@@ -90,7 +90,38 @@ const _sources = <String, String>{
       '  final mainMenu = add(1, 2);\n'
       '  print(mainMenu);\n'
       '}\n',
+  // Nested blocks inside main, and code after it: only main's own braces
+  // change, and everything after main's `}` is lexed normally again.
+  'nested.c':
+      'int main(void) {\n'
+      '  if (1) {\n'
+      '    for (;;) { break; }\n'
+      '  }\n'
+      '  return 0;\n'
+      '}\n'
+      '\n'
+      'int after(void) {\n'
+      '  return 1;\n'
+      '}\n',
+  'nested.dart':
+      'void main() async {\n'
+      '  if (true) {\n'
+      '    print(\'\${1}\');\n'
+      '  }\n'
+      '}\n'
+      '\n'
+      'class After {}\n',
 };
+
+/// Offset of the `}` that closes the `{` at [open] in [source].
+int _matchingBrace(String source, int open) {
+  var depth = 0;
+  for (var i = open; i < source.length; i++) {
+    if (source[i] == '{') depth++;
+    if (source[i] == '}' && --depth == 0) return i;
+  }
+  return -1;
+}
 
 /// The color of every character of [source] as painted, in order (spaces
 /// and newlines included), so a character can be found by its offset.
@@ -167,7 +198,34 @@ void main() {
           if (lastReturn > at) {
             expect(colors[lastReturn], styles['keyword']!.color);
           }
-          expect(colors[source.lastIndexOf('}')], styles['curlyBrace']!.color);
+
+          // main's `{` and its matching `}` are the entry-point color...
+          final open = source.indexOf('{', close);
+          final end = _matchingBrace(source, open);
+          expect(colors[open], _entryColor, reason: 'main {');
+          expect(colors[end], _entryColor, reason: 'main }');
+          // ...every other brace keeps the ordinary curly-brace color.
+          for (var i = 0; i < source.length; i++) {
+            if ((source[i] == '{' || source[i] == '}') &&
+                i != open &&
+                i != end &&
+                // `${...}` belongs to the string interpolation.
+                !(i > 0 && source[i - 1] == r'$') &&
+                !(source.substring(0, i).endsWith(r'${1'))) {
+              expect(
+                colors[i],
+                styles['curlyBrace']!.color,
+                reason: '"${source[i]}" @ $i',
+              );
+            }
+          }
+          // Inside main, keywords keep their color (nested blocks lexed).
+          for (final word in ['if', 'for', 'break', 'return']) {
+            final i = source.indexOf(RegExp('\\b$word\\b'), open);
+            if (i > open && i < end) {
+              expect(colors[i], styles['keyword']!.color, reason: word);
+            }
+          }
 
           // Only `main(`: `domain` / `mainMenu` / `add` are untouched.
           for (final other in ['domain', 'mainMenu', 'add']) {

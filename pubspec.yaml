@@ -65,6 +65,17 @@ flutter:
   assets:
     - assets/icons/
     - assets/branding/
+    # Tux status monitor sprites, adapted from SuperTux (GPL-3.0 / CC BY-SA).
+    # LICENSE_TUX.txt sits in the same folder and is bundled with them.
+    - assets/tux_states/
+    # Tux status sounds: original, synthesized from math (no third-party audio).
+    - assets/tux_sounds/
+    # License notices of the bundled Recursive Mono Casual (SIL OFL 1.1),
+    # Liga Comic Mono (MIT + Fira Code ligature glyphs) and Fira Code
+    # (SIL OFL 1.1) fonts, shipped inside the app.
+    - assets/fonts/OFL.txt
+    - assets/fonts/LICENSE_LIGA_COMIC_MONO.txt
+    - assets/fonts/LICENSE_FIRA_CODE.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -72,9 +83,10 @@ flutter:
   # For details regarding adding assets from package dependencies, see
   # https://flutter.dev/to/asset-from-package
 
-  # Editor font choice (View > Font). Bundled under our own family alias so the
+  # Editor font choice (View > Font). Bundled under our own family aliases so the
   # lookup never depends on a family name installed on the host: the four static
-  # Recursive Mono Casual faces, SIL Open Font License 1.1 (assets/fonts/OFL.txt).
+  # Recursive Mono Casual faces, SIL Open Font License 1.1 (assets/fonts/OFL.txt),
+  # plus Liga Comic Mono and Fira Code below.
   # Menlo (the default) is a macOS system font and is addressed by its real
   # family name instead; it is not bundled.
   fonts:
@@ -87,6 +99,21 @@ flutter:
           weight: 700
         - asset: assets/fonts/RecursiveMonoCslSt-BdItalic.ttf
           style: italic
+          weight: 700
+    # Editor font *and* the Tux status monitor messages. MIT base glyphs plus
+    # Fira Code ligature glyphs, assets/fonts/LICENSE_LIGA_COMIC_MONO.txt.
+    # Regular + Bold only (no italic face): comments get a synthesized slant.
+    - family: LigaComicMono
+      fonts:
+        - asset: assets/fonts/LigaComicMono.ttf
+        - asset: assets/fonts/LigaComicMono-Bold.ttf
+          weight: 700
+    # Editor font. SIL OFL 1.1, assets/fonts/LICENSE_FIRA_CODE.txt.
+    # Regular + Bold only (Fira Code has no italic): comments are synthesized.
+    - family: FiraCode
+      fonts:
+        - asset: assets/fonts/FiraCode-Regular.ttf
+        - asset: assets/fonts/FiraCode-Bold.ttf
           weight: 700
 
   # For details regarding fonts from package dependencies,

@@ -78,9 +78,11 @@ Color? _nthColor(
 void main() {
   group('Colorful scheme: operators, braces and brackets', () {
     test('the accents are declared once', () {
-      expect(colorfulOperatorColor, const Color(0xFF687d01));
+      expect(colorfulOperatorColor, const Color(0xFFF78C00));
       expect(colorfulCurlyBraceColor, const Color(0xFF1e64d8));
-      expect(colorfulSquareBracketColor, const Color(0xFF00796f));
+      // `[ ]` share the braces' blue.
+      expect(colorfulSquareBracketColor, colorfulCurlyBraceColor);
+      expect(colorfulCommentColor, const Color(0xFF8F8F8F));
     });
 
     test('Dart: operators, braces, square brackets and plain parentheses', () {
@@ -97,7 +99,7 @@ void main() {
         SyntaxScheme.colorful,
       );
       expect(style['operator']!.color, colorfulOperatorColor);
-      expect(style['operator']!.fontWeight, FontWeight.bold);
+      expect(style['operator']!.fontWeight, isNull);
       expect(style['curlyBrace']!.color, colorfulCurlyBraceColor);
       expect(style['squareBracket']!.color, colorfulSquareBracketColor);
       expect(style['punctuation']!.color, const Color(0xFF031CFC));
@@ -125,7 +127,7 @@ void main() {
       expect(callColors, contains(colorfulSquareBracketColor));
     });
 
-    test('Python: dict braces and list brackets are their own colors', () {
+    test('Python: dict braces and list brackets are painted blue', () {
       const source = 'd = {"k": [1, 2]}';
       final colors = _chars(
         source,
@@ -141,7 +143,7 @@ void main() {
       );
     });
 
-    test('C: brackets, braces and parentheses each get their color', () {
+    test('C: brackets, parentheses and operators get their colors', () {
       const source = 'a[i] += (b - c) * 2;';
       expect(
         _nthColor(source, 'demo.c', '{', 0, scheme: SyntaxScheme.colorful),
@@ -158,27 +160,24 @@ void main() {
       expect(colors, contains(colorfulOperatorColor));
     });
 
-    test(
-      'Standard is unchanged: braces and brackets keep the bracket color',
-      () {
-        final standard = MultiLanguageHighlighter.getThemeStyles(
-          SyntaxScheme.standard,
-        );
-        expect(standard['curlyBrace']!.color, const Color(0xFF031CFC));
-        expect(standard['squareBracket']!.color, const Color(0xFF031CFC));
-        expect(standard['punctuation']!.color, const Color(0xFF031CFC));
-        expect(standard['operator']!.color, const Color(0xFF00BF69));
+    test('Standard: every bracket shares one color, operators their own', () {
+      final standard = MultiLanguageHighlighter.getThemeStyles(
+        SyntaxScheme.standard,
+      );
+      expect(standard['curlyBrace']!.color, const Color(0xFF7204C7));
+      expect(standard['squareBracket']!.color, const Color(0xFF7204C7));
+      expect(standard['punctuation']!.color, const Color(0xFF7204C7));
+      expect(standard['operator']!.color, const Color(0xFF04C494));
 
-        final colors = _chars(
-          'final x = list[0] + map["a"] ?? {1: 2}[1];',
-          'demo.dart',
-          SyntaxScheme.standard,
-        ).map((e) => e.color).toSet();
-        expect(colors, isNot(contains(colorfulCurlyBraceColor)));
-        expect(colors, isNot(contains(colorfulSquareBracketColor)));
-        expect(colors, isNot(contains(colorfulOperatorColor)));
-      },
-    );
+      final colors = _chars(
+        'final x = list[0] + map["a"] ?? {1: 2}[1];',
+        'demo.dart',
+        SyntaxScheme.standard,
+      ).map((e) => e.color).toSet();
+      expect(colors, isNot(contains(colorfulCurlyBraceColor)));
+      expect(colors, isNot(contains(colorfulSquareBracketColor)));
+      expect(colors, isNot(contains(colorfulOperatorColor)));
+    });
 
     test('text inside plain strings and comments is never recolored', () {
       final colors = _chars(

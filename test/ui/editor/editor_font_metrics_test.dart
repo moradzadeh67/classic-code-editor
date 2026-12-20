@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// R2: every measurement still comes from [fontSize] alone, and the family only
 /// decides which face is painted - so the whole 19/13 line-height rule, the
-/// gutter width and the marker sizes are unchanged for all three fonts.
+/// gutter width and the marker sizes are unchanged for all five fonts.
 void main() {
   group('EditorMetrics family plumbing', () {
     test('the resolved family name reaches textStyle and strutStyle', () {
@@ -31,8 +31,40 @@ void main() {
       }
     });
 
-    test('code ligatures are disabled for every family', () {
-      for (final family in EditorFontFamily.values) {
+    test('exactly Recursive, Liga Comic Mono and Fira Code ligate', () {
+      expect(
+        EditorFontFamily.values.where((f) => f.ligatures),
+        <EditorFontFamily>[
+          EditorFontFamily.recursive,
+          EditorFontFamily.ligaComicMono,
+          EditorFontFamily.firaCode,
+        ],
+      );
+    });
+
+    test('the ligature fonts enable calt, liga and dlig', () {
+      // Fira Code and Liga Comic Mono keep their ligatures under `calt`,
+      // Recursive under `dlig`.
+      for (final family in EditorFontFamily.values.where((f) => f.ligatures)) {
+        final m = EditorMetrics.forFontSize(13, family: family);
+        final features = m.textStyle.fontFeatures ?? const <FontFeature>[];
+        expect(
+          features.map((f) => f.feature),
+          containsAll(<String>['calt', 'liga', 'dlig']),
+          reason: family.id,
+        );
+        for (final feature in features) {
+          expect(
+            feature.value,
+            1,
+            reason: '${feature.feature} must be *enabled* for ${family.id}',
+          );
+        }
+      }
+    });
+
+    test('code ligatures stay disabled for Menlo and Monaco', () {
+      for (final family in EditorFontFamily.values.where((f) => !f.ligatures)) {
         final m = EditorMetrics.forFontSize(13, family: family);
         final features = m.textStyle.fontFeatures ?? const <FontFeature>[];
         expect(
@@ -50,13 +82,13 @@ void main() {
       }
     });
 
-    test('the default family is menlo and equals the standard metrics', () {
+    test('the default family is fira code and equals the standard metrics', () {
       expect(
         EditorMetrics.forFontSize(13),
-        EditorMetrics.forFontSize(13, family: EditorFontFamily.menlo),
+        EditorMetrics.forFontSize(13, family: EditorFontFamily.firaCode),
       );
-      expect(EditorMetrics.standard.family, EditorFontFamily.menlo);
-      expect(EditorMetrics.standard.fontFamily, 'Menlo');
+      expect(EditorMetrics.standard.family, EditorFontFamily.firaCode);
+      expect(EditorMetrics.standard.fontFamily, 'FiraCode');
     });
 
     test('the line-height rule is family-independent and unchanged', () {
@@ -88,7 +120,7 @@ void main() {
     test('gutter and marker measurements do not depend on the family', () {
       for (final size in <double>[8, 13, 20, 32]) {
         final menlo = EditorMetrics.forFontSize(size);
-        for (final family in <EditorFontFamily>[EditorFontFamily.recursive]) {
+        for (final family in EditorFontFamily.values) {
           final other = EditorMetrics.forFontSize(size, family: family);
           expect(other.lineHeight, menlo.lineHeight);
           expect(other.lineHeightFactor, menlo.lineHeightFactor);

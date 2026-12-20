@@ -1,0 +1,58 @@
+SuperTux Tux Character Sprites - Attribution and License Notice
+================================================================
+
+The six animated GIFs in this directory (idle.gif, success.gif,
+syntax_error.gif, compile_error.gif, runtime_crash.gif and warning.gif)
+are cropped, resized and adapted from Tux character sprites belonging to
+the official SuperTux project.
+
+Upstream project
+----------------
+SuperTux
+  Repository : https://github.com/SuperTux/supertux
+  Artwork    : data/images/creatures/tux/
+  Website    : https://www.supertux.org
+
+Source sprites
+--------------
+  idle.gif          small/stand-0.png ... small/stand-5.png
+  success.gif       small/grow-0.png ... small/grow-2.png
+  syntax_error.gif  big/skid-0.png (master)
+                    fire/skid-0.png (v0.6.3 tag; see note below)
+  compile_error.gif big/duck-0.png ... big/duck-4.png
+  runtime_crash.gif small/gameover-0.png ... small/gameover-3.png
+  warning.gif       big/scratch-0.png ... big/scratch-3.png
+
+Note on fire/skid-0.png
+-----------------------
+The Fire Tux sprite directory no longer exists on SuperTux's master branch:
+it was removed during the Tux design revamp. The exact upstream file
+fire/skid-0.png was therefore taken from the official v0.6.3 tag of the
+same repository:
+https://github.com/SuperTux/supertux/blob/v0.6.3/data/images/creatures/tux/fire/skid-0.png
+
+License
+-------
+SuperTux is free software distributed under the GNU General Public License,
+version 3 (GPL-3.0). As stated in the upstream README.md, most of the data
+directory (including the artwork) is also licensed under Creative Commons
+Attribution-ShareAlike (CC BY-SA).
+
+Upstream license and credit references:
+  https://github.com/SuperTux/supertux/blob/master/LICENSE.txt
+  https://github.com/SuperTux/supertux/blob/master/README.md
+  https://github.com/SuperTux/supertux/blob/master/data/credits.stxt
+
+Tux the penguin was originally created by Larry Ewing. SuperTux artwork is
+the work of the SuperTux team and its contributors; see data/credits.stxt.
+
+These adapted GIFs are derivative works of the SuperTux artwork and are
+provided under the same GPL-3.0 / CC BY-SA terms. This asset pack is not
+endorsed by or affiliated with the SuperTux project.
+
+Changes made
+------------
+The source sprites were cropped to the head/face using nearest-neighbor
+resizing to 60x60 pixels, converted to a 255-color indexed palette with
+1-bit transparency, and assembled into looping GIF animations at 250 ms
+per frame with disposal method 2.

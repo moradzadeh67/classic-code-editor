@@ -90,6 +90,8 @@ void main() {
         EditorFontFamily.monaco => '/System/Library/Fonts/Monaco.ttf',
         EditorFontFamily.recursive =>
           'assets/fonts/RecursiveMonoCslSt-Regular.ttf',
+        EditorFontFamily.ligaComicMono => 'assets/fonts/LigaComicMono.ttf',
+        EditorFontFamily.firaCode => 'assets/fonts/FiraCode-Regular.ttf',
       };
       if (await register(family.fontFamily, path)) {
         available.add(family);
@@ -102,8 +104,14 @@ void main() {
     // The bundled faces must always be measurable - they ship with the app.
     expect(
       available,
-      contains(EditorFontFamily.recursive),
-      reason: 'the bundled Recursive asset must load',
+      containsAll(<EditorFontFamily>[
+        EditorFontFamily.recursive,
+        EditorFontFamily.ligaComicMono,
+        EditorFontFamily.firaCode,
+      ]),
+      reason:
+          'the bundled Recursive, Liga Comic Mono and Fira Code assets '
+          'must load',
     );
 
     final rows = <String>[];

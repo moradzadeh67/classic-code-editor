@@ -65,6 +65,8 @@ void main() {
       'RecursiveMonoCasual',
       'assets/fonts/RecursiveMonoCslSt-Regular.ttf',
     );
+    await register('LigaComicMono', 'assets/fonts/LigaComicMono.ttf');
+    await register('FiraCode', 'assets/fonts/FiraCode-Regular.ttf');
   });
 
   tearDown(() {
