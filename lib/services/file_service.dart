@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/language_config.dart';
 import '../models/tab_file.dart';
+import '../utils/python_indent_repair.dart';
 import 'tool_path_resolver.dart';
 
 /// Reads the current bytes of a tab's file, or null when it is gone or
@@ -265,9 +266,20 @@ class FileService extends ChangeNotifier {
     onFormatWarning?.call(message);
   }
 
-  Future<String> _formatCode(String content, String? filePath) async {
+  /// Called when the formatter rejected a file even after the indentation
+  /// repair (so the text was saved as typed). The argument is the file path.
+  ValueChanged<String?>? onFormatRejected;
+
+  bool _lastFormatRejected = false;
+
+  Future<String> _formatCode(
+    String content,
+    String? filePath, {
+    bool repaired = false,
+  }) async {
     final config = LanguageConfig.fromExtension(filePath);
     if (config.formatCommand == null) return content;
+    if (!repaired) _lastFormatRejected = false;
 
     // Found the way Run finds its tools: an app started from Finder, the Dock
     // or an IDE only has launchd's PATH (`/usr/bin:/bin:...`), so `dart` from
@@ -305,6 +317,18 @@ class FileService extends ChangeNotifier {
       }
       // The formatter ran but rejected the code (usually a syntax error):
       // keep the user's text exactly as typed.
+      // Python only: a slightly wrong indentation (one space too many, a
+      // dedent that matches nothing) is repaired and handed back to the
+      // formatter. The repair is kept only if the formatter accepts it.
+      if (config.extension == '.py' && !repaired) {
+        final fixed = PythonIndentRepair.repair(content);
+        if (fixed != null) {
+          final result = await _formatCode(fixed, filePath, repaired: true);
+          if (!_lastFormatRejected) return result;
+        }
+      }
+      _lastFormatRejected = true;
+      onFormatRejected?.call(filePath);
       final firstLine = stderr.trim().split('\n').first;
       _warnFormatOnce(
         'Format on save skipped (${command.join(' ')}): '

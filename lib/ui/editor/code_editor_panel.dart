@@ -2808,9 +2808,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       data: CodeThemeData(
         styles: MultiLanguageHighlighter.getThemeStyles(
           EditorSettingsService.instance.syntaxScheme,
-          // Menlo and Recursive Mono Casual paint keywords at normal weight
-          // (their bold faces read too heavy); only Monaco keeps them bold.
-          EditorSettingsService.instance.fontFamily == EditorFontFamily.monaco,
+          // Keywords are drawn at normal weight in every font, exactly as in
+          // Recursive Mono Casual; the same other words are bold in all five.
+          false,
         ),
       ),
       child: Stack(

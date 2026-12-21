@@ -124,15 +124,16 @@ class MultiLanguageHighlighter {
     ),
     _SyntaxCategory.string: TextStyle(color: stringColor),
     // Numbers, operators and every bracket are never bold, in any scheme or
-    // font (Recursive Mono Casual resolves w600 to its Bold face).
+    // font. Every bold word uses the real Bold weight (never w600), so all five
+    // fonts embolden exactly the same words.
     _SyntaxCategory.number: TextStyle(color: numberColor),
     _SyntaxCategory.type: TextStyle(
       color: typeColor,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.builtIn: TextStyle(
       color: typeColor,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.className: TextStyle(
       color: Color(0xFF006699),
@@ -242,12 +243,12 @@ class MultiLanguageHighlighter {
     _SyntaxCategory.builtIn: TextStyle(color: Color(0xFF8800FF)),
     _SyntaxCategory.className: TextStyle(
       color: Color(0xFF9C1C8C),
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.function: TextStyle(color: Color(0xFFA24B08)),
     _SyntaxCategory.functionTitle: TextStyle(
       color: Color(0xFFA24B08),
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.preprocessor: TextStyle(color: Color(0xFFB8860B)),
     _SyntaxCategory.annotation: TextStyle(color: Color(0xFF006E78)),
@@ -274,11 +275,72 @@ class MultiLanguageHighlighter {
     ),
   };
 
+  /// The Nordic scheme: calm, cool, muted tones (indigo keywords, jade strings,
+  /// rose numbers, teal types, slate operators) with near-black identifiers.
+  /// Bold words are the same as in every other scheme.
+  static const Map<_SyntaxCategory, TextStyle> _nordicStyleByCategory = {
+    _SyntaxCategory.keyword: TextStyle(
+      color: Color(0xFF2F4F9E),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.literal: TextStyle(
+      color: Color(0xFF7A4FA0),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.string: TextStyle(color: Color(0xFF2E8B6F)),
+    _SyntaxCategory.number: TextStyle(color: Color(0xFFC2587A)),
+    _SyntaxCategory.type: TextStyle(
+      color: Color(0xFF1F7F99),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.builtIn: TextStyle(
+      color: Color(0xFF6A5ACD),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.className: TextStyle(
+      color: Color(0xFF1F7F99),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.function: TextStyle(color: Color(0xFF2C6FBB)),
+    _SyntaxCategory.functionTitle: TextStyle(
+      color: Color(0xFF2C6FBB),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.preprocessor: TextStyle(
+      color: Color(0xFF8A6BB8),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.annotation: TextStyle(
+      color: Color(0xFF9A7B2F),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.docComment: TextStyle(
+      color: Color(0xFF5F8AA8),
+      fontStyle: FontStyle.italic,
+    ),
+    _SyntaxCategory.interpolation: TextStyle(color: Color(0xFFD1495B)),
+    _SyntaxCategory.operator: TextStyle(color: Color(0xFF5A7D9A)),
+    _SyntaxCategory.punctuation: TextStyle(color: Color(0xFF4A5568)),
+    _SyntaxCategory.curlyBrace: TextStyle(color: Color(0xFF6B7FA3)),
+    _SyntaxCategory.squareBracket: TextStyle(color: Color(0xFF6B7FA3)),
+    _SyntaxCategory.comment: TextStyle(
+      color: Color(0xFF7C8B99),
+      fontStyle: FontStyle.italic,
+    ),
+    _SyntaxCategory.params: TextStyle(color: Color(0xFF1F2933)),
+    _SyntaxCategory.variable: TextStyle(color: Color(0xFF1F2933)),
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: entryPointColor,
+      fontWeight: FontWeight.bold,
+    ),
+  };
+
   static Map<_SyntaxCategory, TextStyle> _stylesFor(SyntaxScheme scheme) =>
       switch (scheme) {
         SyntaxScheme.standard => _standardStyleByCategory,
         SyntaxScheme.colorful => _colorfulStyleByCategory,
         SyntaxScheme.earth => _earthStyleByCategory,
+        SyntaxScheme.nordic => _nordicStyleByCategory,
       };
 
   /// Token-class styles for the editor, built from one class → category mapping.
