@@ -192,7 +192,9 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   (`#F78C00`), curly braces and square brackets blue (`#1E64D8`), parentheses
   `#031CFC`, comments grey (`#8F8F8F`). The **Earth** scheme uses keywords
   `#FF0059`, literals `#0800FF`, operators `#FF00F2`, built-ins such as `print`
-  `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The code
+  `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The **Nordic**
+  scheme is calm and cool: indigo keywords, jade strings, rose numbers, teal
+  types and slate operators. The same words are bold in all five fonts. The code
   surface is `#fbfbf9` in every scheme and all four themes
 - **Program entry point:** `main`, its `( )` and the `{ }` of its body are bold
   `#00B6BD` in every scheme (Dart, C, C++); nested blocks inside keep the
@@ -252,7 +254,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   programming ligatures (`calt`, `liga`, `dlig`: `=>`, `!=`, `->`, `>=`, `++`, `//` …); Menlo and
   Monaco keep them off
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
-  (the classic colors, default), **Colorful** and **Earth** live in all four themes and for
+  (the classic colors, default), **Colorful**, **Earth** and **Nordic** (calm, cool tones) live in all four themes and for
   every language; the choice is remembered
 
 ### 🐛 Real Multi-Language Debuggers
@@ -533,6 +535,7 @@ lib/
     ├── app_shortcuts.dart
     ├── line_edit.dart               → Duplicate line (pure)
     ├── toggle_comment.dart          → Toggle line comment (pure)
+    ├── python_indent_repair.dart    → Fix slightly wrong Python indentation (pure)
     ├── completion_filter.dart
     ├── dart_highlighter.dart
     ├── json_rpc_client.dart
