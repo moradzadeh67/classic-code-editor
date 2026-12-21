@@ -166,7 +166,7 @@
   request; its deliberate changes are `entryPoint`, numbers `#FC8403` (split
   from literals, which keep `#E65100`), operators/separators `#04C494`, every
   bracket `#7204C7` and comments `#8F8F8F`; `colorful` = the
-  accent palette, `[ ]` share the `{ }` blue; `earth` = the warm/saturated one).
+  accent palette, `[ ]` share the `{ }` blue; `earth` = the warm/saturated one; `nordic` = the calm, cool one).
   Three categories exist only because of grammar renames in
   `patchSymbolModes`: `docComment` (Dart `///` / `/** */` renamed from
   `comment`, plus an added C/C++ `/** */` rule that leaves `/**/` alone),
@@ -332,6 +332,7 @@ lib/
     ├── line_edit.dart               (pure: duplicate line / selection)
     ├── multi_language_highlighter.dart
     ├── toggle_comment.dart          (pure: line comments per language)
+    ├── python_indent_repair.dart    (pure: fixes slightly wrong Python indentation before black retries)
     └── vm_service_client.dart
 
 assets/

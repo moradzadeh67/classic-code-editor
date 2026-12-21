@@ -561,7 +561,7 @@ The editor surface does not read the per-theme `SyntaxColors` tables above; it
 loads `MultiLanguageHighlighter.getThemeStyles(scheme)`
 (`lib/utils/multi_language_highlighter.dart`) through `CodeThemeData`.
 `View > Syntax Colors` picks the scheme (`SyntaxScheme.standard` — the default —,
-`SyntaxScheme.colorful` or `SyntaxScheme.earth`), persisted as `syntaxScheme` in
+`SyntaxScheme.colorful`, `SyntaxScheme.earth` or `SyntaxScheme.nordic`), persisted as `syntaxScheme` in
 `editor_settings.json` and applied live: only the `CodeThemeData` changes, the
 `CodeController`, its highlighted nodes, the cursor and the undo history are
 reused.
@@ -625,7 +625,7 @@ stack (see AGENTS.md Rule 13).
 > their own colors.
 
 ### Syntax scheme change flow
-`View > Syntax Colors > Standard | Colorful | Earth`
+`View > Syntax Colors > Standard | Colorful | Earth | Nordic`
 → `EditorSettingsService.setSyntaxScheme()` (notifies + saves)
 → `CodeEditorPanel` rebuilds on that notification
 → `CodeThemeData(styles: getThemeStyles(scheme))` → `CodeTheme.updateShouldNotify`
