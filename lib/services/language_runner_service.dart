@@ -90,7 +90,12 @@ class LanguageRunnerService extends ChangeNotifier {
     }
   }
 
+  /// Awaited by every Run entry point (toolbar, menu, F5) before the code is
+  /// read, so the shell can save an edited Python file first.
+  Future<void> Function()? beforeRun;
+
   Future<void> runActiveFile(FileService fileService) async {
+    await beforeRun?.call();
     final tab = fileService.activeTab;
     final content = tab?.content ?? fileService.fileContent;
     if (content.isNotEmpty) {

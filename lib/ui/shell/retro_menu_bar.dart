@@ -429,11 +429,12 @@ class RetroMenuBar extends StatelessWidget {
                     ),
                 ],
               ],
-              onSelected: (value) {
+              onSelected: (value) async {
                 if (value == 'run') {
                   if (onRun != null) {
                     onRun!();
                   } else if (dartRunnerService != null && fileService != null) {
+                    await dartRunnerService!.beforeRun?.call();
                     final path = fileService!.currentFilePath;
                     final content =
                         fileService!.activeTab?.content ??

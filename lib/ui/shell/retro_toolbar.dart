@@ -81,7 +81,8 @@ class RetroToolbar extends StatelessWidget {
         };
     final runCallback =
         onRun ??
-        () {
+        () async {
+          await dartRunnerService?.beforeRun?.call();
           final path = fileService?.currentFilePath;
           final content =
               fileService?.activeTab?.content ?? fileService?.fileContent ?? '';

@@ -235,7 +235,7 @@ class PanelLayoutState extends State<PanelLayout> {
       // the stdin input bar; below that the output ListView collapses to a
       // few pixels and the console looks empty. The Tux strip, when shown,
       // is added on top of this height (see [_tuxStripExtent]).
-      _consoleHeight = (_consoleHeight - delta).clamp(200, 400);
+      _consoleHeight = (_consoleHeight - delta).clamp(150, 550);
     });
   }
 

@@ -170,6 +170,7 @@ class _IDEShellState extends State<IDEShell> {
     _fileService.addListener(_onFileServiceChanged);
     // A missing or failing formatter is reported in the Console, not swallowed.
     _fileService.onFormatWarning = _dartRunnerService.emitOutput;
+    _dartRunnerService.beforeRun = _saveModifiedPythonBeforeRun;
     _explorerService.addListener(_onExplorerServiceChanged);
     // Mirror every language debugger's output into the Console stream so a
     // debug session is never silent.
@@ -546,7 +547,21 @@ class _IDEShellState extends State<IDEShell> {
 
   Future<void> _handleRun() async {
     _flushPendingDocumentChange();
+    // runActiveFile awaits [_dartRunnerService.beforeRun] (the save below).
     _dartRunnerService.runActiveFile(_fileService);
+  }
+
+  /// Python runs the file on disk, so an unsaved edit would be ignored and the
+  /// old text would run. Every Run entry point saves first (this also formats).
+  Future<void> _saveModifiedPythonBeforeRun() async {
+    _flushPendingDocumentChange();
+    final tab = _fileService.activeTab;
+    if (tab != null &&
+        tab.filePath != null &&
+        tab.isModified &&
+        tab.filePath!.toLowerCase().endsWith('.py')) {
+      await _handleSave();
+    }
   }
 
   /// Sends any document change the service's debounce still holds so Run/Debug
