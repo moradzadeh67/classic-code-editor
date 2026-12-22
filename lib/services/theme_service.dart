@@ -13,7 +13,7 @@ enum ThemeType { vc6, delphi, vb6, turboPascal }
 ///
 /// Kept as one constant on purpose: the Standard and Colorful palettes are
 /// tuned against this one surface, so no theme may paint a different one.
-const Color kEditorBackgroundColor = Color(0xFFFBFBF9);
+const Color kEditorBackgroundColor = Color(0xFFE9E9E8);
 
 class ThemeColorsData {
   final Color background;
@@ -95,6 +95,23 @@ class ThemeColorsData {
 }
 
 class ThemeService extends ChangeNotifier {
+  /// Old-terminal look of the Live Values pane, the same in every theme.
+  static const Color liveValuesBackground = Color(0xFF000000);
+  static const Color liveValuesText = Color(0xFF00FF41);
+
+  /// The Live Values header text (every theme has a light header).
+  static const Color liveValuesTitle = Color(0xFF000080);
+
+  /// Non-zero error and warning counts in the status bar, readable on every
+  /// theme's panel.
+  static const Color statusError = Color(0xFFCC0000);
+  static const Color statusWarning = Color(0xFFA85800);
+
+  /// Backgrounds of the bracket pair at the caret: `( )`, `{ }` and `[ ]`.
+  static const Color bracketPairRound = Color(0xFFFFE14D);
+  static const Color bracketPairCurly = Color(0xFF93E49A);
+  static const Color bracketPairSquare = Color(0xFFFFAFD2);
+
   static final ThemeService instance = ThemeService._internal();
 
   ThemeService._internal() {
@@ -172,7 +189,7 @@ class ThemeService extends ChangeNotifier {
           editorLineNumberText: Color(0xFF000000),
           editorCursor: Color(0xFF000000),
           pausedLine: Color(0xFFFFF0A0),
-          folderIcon: Color(0xFFE8A90C),
+          folderIcon: Color(0xFF000080),
           fileIcon: Color(0xFF4A6FA5),
         );
 
@@ -198,7 +215,7 @@ class ThemeService extends ChangeNotifier {
           editorLineNumberText: Color(0xFF000000),
           editorCursor: Color(0xFF000000),
           pausedLine: Color(0xFFE9D9A5),
-          folderIcon: Color(0xFFB06A00),
+          folderIcon: Color(0xFF000080),
           fileIcon: Color(0xFF5A4A28),
         );
 
@@ -224,7 +241,7 @@ class ThemeService extends ChangeNotifier {
           editorLineNumberText: Color(0xFF000000),
           editorCursor: Color(0xFF000000),
           pausedLine: Color(0xFFDCDCA8),
-          folderIcon: Color(0xFFF0C040),
+          folderIcon: Color(0xFF000080),
           fileIcon: Color(0xFF3A5A9A),
         );
 
@@ -253,11 +270,11 @@ class ThemeService extends ChangeNotifier {
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
           editorSelectionText: Color(0xFFFFFFFF),
-          editorLineNumberBg: Color(0xFF00A8A8),
+          editorLineNumberBg: Color(0xFF8FB8B8),
           editorLineNumberText: Color(0xFF000000),
           editorCursor: Color(0xFF000000),
           pausedLine: Color(0xFFDCDCA8),
-          folderIcon: Color(0xFFFFD84A),
+          folderIcon: Color(0xFF000080),
           fileIcon: Color(0xFF1A3A7A),
         );
     }

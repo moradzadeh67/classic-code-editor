@@ -21,6 +21,7 @@ import '../retro/retro_border.dart';
 import '../retro/retro_about_dialog.dart';
 import '../retro/retro_input_dialog.dart';
 import '../debugger/live_values_controller.dart';
+import '../editor/editor_metrics.dart';
 import 'retro_menu_item.dart';
 import 'retro_toolbar.dart';
 
@@ -174,9 +175,21 @@ class RetroMenuBar extends StatelessWidget {
                   shortcut: 'Cmd + Y',
                 ),
                 RetroMenuSeparator<String>(),
-                RetroMenuItem<String>(value: 'cut', label: 'Cut'),
-                RetroMenuItem<String>(value: 'copy', label: 'Copy'),
-                RetroMenuItem<String>(value: 'paste', label: 'Paste'),
+                RetroMenuItem<String>(
+                  value: 'cut',
+                  label: 'Cut',
+                  shortcut: 'Cmd + X',
+                ),
+                RetroMenuItem<String>(
+                  value: 'copy',
+                  label: 'Copy',
+                  shortcut: 'Cmd + C',
+                ),
+                RetroMenuItem<String>(
+                  value: 'paste',
+                  label: 'Paste',
+                  shortcut: 'Cmd + V',
+                ),
                 RetroMenuSeparator<String>(),
                 RetroMenuItem<String>(
                   value: 'select_all',
@@ -681,9 +694,11 @@ class RetroMenuBar extends StatelessWidget {
   /// View > "Font Size...": one-click [kFontSizePresets] buttons (the current
   /// size drawn pressed) plus a field for any whole size, applied to the editor
   /// (every font shares it). Anything [validateFontSizeInput] rejects keeps the
-  /// prompt open with an error; Cancel changes nothing.
+  /// prompt open with an error. `−` / `+` / `Default` apply at once, so the
+  /// editor follows while the prompt is open; Cancel restores the old size.
   Future<void> _promptFontSize(BuildContext context) async {
     final settings = EditorSettingsService.instance;
+    final original = settings.fontSize;
     final value = await showRetroInputDialog(
       context,
       title: 'Font Size',
@@ -693,9 +708,50 @@ class RetroMenuBar extends StatelessWidget {
       initialValue: '${settings.fontSize.toInt()}',
       validator: validateFontSizeInput,
       quickPicks: [for (final size in kFontSizePresets) '$size'],
+      textSize: 14,
+      stepper: RetroStepper(
+        min: EditorSettingsService.minFontSize.toInt(),
+        max: EditorSettingsService.maxFontSize.toInt(),
+        defaultValue: EditorSettingsService.defaultFontSize.toInt(),
+        onStep: (size) => settings.setFontSize(size.toDouble()),
+      ),
+      previewBuilder: _fontSizePreview,
     );
-    if (value == null) return;
+    if (value == null) {
+      settings.setFontSize(original);
+      return;
+    }
     settings.setFontSize(double.parse(value.trim()));
+  }
+
+  /// One line of code in the editor's font at the size typed in the prompt.
+  /// The box keeps one height, so the dialog never jumps while stepping.
+  Widget _fontSizePreview(String text) {
+    final settings = EditorSettingsService.instance;
+    final colors = ThemeService.instance.colors;
+    final size = validateFontSizeInput(text) == null
+        ? double.parse(text.trim())
+        : settings.fontSize;
+    return Container(
+      key: const ValueKey<String>('font-size-preview'),
+      height: 52,
+      width: double.infinity,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      clipBehavior: Clip.hardEdge,
+      decoration: RetroBorder.sunken(backgroundColor: colors.editorBackground),
+      child: Text(
+        'int x = a + 1; // 0O',
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          fontFamily: settings.fontFamily.fontFamily,
+          fontFeatures: EditorMetrics.fontFeaturesFor(settings.fontFamily),
+          fontSize: size,
+          color: colors.editorText,
+        ),
+      ),
+    );
   }
 
   /// Builds one dropdown with the shared retro look.

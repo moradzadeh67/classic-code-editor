@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 
+import '../editor/bracket_code_controller.dart';
+import '../../models/debugger_models.dart';
+import '../../services/base_debugger.dart';
 import '../../services/theme_service.dart';
 import '../../services/dart_runner_service.dart';
 import '../../services/file_explorer_service.dart';
@@ -75,7 +78,7 @@ class _IDEShellState extends State<IDEShell> {
   /// temp workspace (see [UnsavedBufferWorkspace]).
   final UnsavedBufferWorkspace _unsavedWorkspace = UnsavedBufferWorkspace();
   final TerminalService _terminalService = TerminalService();
-  final CodeController _codeController = CodeController();
+  final CodeController _codeController = BracketCodeController();
 
   /// Owns one debugger per language and swaps the active one as tabs change.
   late final DebuggerManager _debuggerManager = DebuggerManager(
@@ -700,6 +703,15 @@ class _IDEShellState extends State<IDEShell> {
     editor.runEditCommand(EditorCommand.redo);
   }
 
+  /// Runs a step key on the paused debugger. Like the toolbar's step buttons,
+  /// it takes over from Animate.
+  void _handleStep(Future<void> Function(BaseDebugger debugger) step) {
+    final debugger = _debuggerManager.activeDebugger;
+    if (debugger.state != DebugState.paused) return;
+    _debugAnimator.pause();
+    unawaited(step(debugger));
+  }
+
   @override
   Widget build(BuildContext context) {
     return KeyboardListener(
@@ -733,6 +745,18 @@ class _IDEShellState extends State<IDEShell> {
           // 3. Run (F5)
           else if (event.logicalKey == LogicalKeyboardKey.f5) {
             _handleRun();
+          }
+          // Debugger keys, as in Visual C++: F9 breakpoint, F10 Step Over,
+          // F11 Step Into, Shift+F11 Step Out.
+          else if (event.logicalKey == LogicalKeyboardKey.f9) {
+            _editorKey.currentState?.toggleBreakpointAtCaret();
+          } else if (event.logicalKey == LogicalKeyboardKey.f10) {
+            _handleStep((debugger) => debugger.stepOver());
+          } else if (event.logicalKey == LogicalKeyboardKey.f11) {
+            final out = HardwareKeyboard.instance.isShiftPressed;
+            _handleStep(
+              (debugger) => out ? debugger.stepOut() : debugger.stepInto(),
+            );
           }
           // 2b. Close Tab (Cmd+W) — through the unsaved-changes guard.
           else if (event.logicalKey == LogicalKeyboardKey.keyW &&
@@ -888,16 +912,18 @@ class _IDEShellState extends State<IDEShell> {
                       liveValues: _liveValues,
                     ),
                   ),
-                  RetroStatusBar(
-                    positionText: 'Ln $_caretLine, Col $_caretColumn',
-                    analyzerService: _analyzerService,
-                    lspService: _lspService,
-                    gitController: _gitController,
-                    onGitSegmentTap: _handleOpenSourceControlTab,
-                  ),
+                  // The margin keeps the bar a full rectangle inside the
+                  // window's rounded bottom corners.
                   Container(
-                    height: 2,
                     color: ThemeService.instance.uiColors['panel'],
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                    child: RetroStatusBar(
+                      positionText: 'Ln $_caretLine, Col $_caretColumn',
+                      analyzerService: _analyzerService,
+                      lspService: _lspService,
+                      gitController: _gitController,
+                      onGitSegmentTap: _handleOpenSourceControlTab,
+                    ),
                   ),
                 ],
               ),

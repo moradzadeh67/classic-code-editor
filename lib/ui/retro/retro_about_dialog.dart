@@ -368,7 +368,11 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('Cmd + L', 'Go to Line'),
         ('Cmd + /', 'Toggle Comment'),
         ('Ctrl + D', 'Duplicate Line (also Cmd + Shift + D)'),
+        ('Option + ↑ / ↓', 'Move Line Up / Down'),
+        ('Cmd + Shift + K', 'Delete Line'),
+        ('J + H together', 'Go to Start of Line'),
         ('J + K together', 'Go to End of Line'),
+        ('J + L together', 'Go to Next Line'),
         ('F + D together', 'Move Caret One Character Forward'),
         ('S + D together', 'Move Caret One Character Back'),
         ('Tab', 'Indent Line / Selection'),
@@ -389,7 +393,16 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('Escape', 'Dismiss Autocomplete / Tooltip'),
       ],
     ),
-    ('Run', [('F5', 'Run Active Code File')]),
+    (
+      'Run & Debug',
+      [
+        ('F5', 'Run Active Code File'),
+        ('F9', 'Toggle Breakpoint'),
+        ('F10', 'Step Over'),
+        ('F11', 'Step Into'),
+        ('Shift + F11', 'Step Out'),
+      ],
+    ),
     (
       'File Explorer & Source Control',
       [

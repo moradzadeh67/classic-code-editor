@@ -180,5 +180,47 @@ void main() {
       expect(EditorSettingsService.instance.fontSize, 13);
       expect(find.text('Font Size'), findsNothing);
     });
+
+    testWidgets('+ and - apply one point at once, Cancel restores', (
+      tester,
+    ) async {
+      await openPrompt(tester);
+      Finder button(String name) =>
+          find.byKey(ValueKey<String>('retro-input-$name'));
+
+      await tester.tap(button('plus'));
+      await tester.tap(button('plus'));
+      await tester.pump();
+      expect(EditorSettingsService.instance.fontSize, 15);
+
+      await tester.tap(button('minus'));
+      await tester.pump();
+      expect(EditorSettingsService.instance.fontSize, 14);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(EditorSettingsService.instance.fontSize, 13);
+    });
+
+    testWidgets('Default goes back to 13 and + stops at the maximum', (
+      tester,
+    ) async {
+      EditorSettingsService.instance.setFontSize(32);
+      await openPrompt(tester);
+
+      await tester.tap(find.byKey(const ValueKey<String>('retro-input-plus')));
+      await tester.pump();
+      expect(EditorSettingsService.instance.fontSize, 32);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('retro-input-default')),
+      );
+      await tester.pump();
+      expect(EditorSettingsService.instance.fontSize, 13);
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(EditorSettingsService.instance.fontSize, 13);
+    });
   });
 }

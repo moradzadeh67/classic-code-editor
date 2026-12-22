@@ -7,6 +7,10 @@ All notable changes to Classic Code Editor are documented here. The format follo
 ## [Unreleased]
 
 ### Added
+- **Bracket pair highlighting.** With the caret next to a bracket, it and its partner get a background: yellow for `( )`, green for `{ }`, pink for `[ ]`. With no bracket beside the caret, the bracket the current line leaves open is shown. Brackets inside strings and comments are ignored (Dart `${...}` interpolations count). `lib/utils/bracket_match.dart`.
+- **Line editing shortcuts.** `J` + `H` pressed together goes to the first character of the line. `J` + `L` goes to the code on the next line: a blank line gets the block's indentation, and on the last line a new line is opened. `Option` + `Up` / `Down` moves the current or selected lines. `Cmd` + `Shift` + `K` deletes them.
+- **Debugger keys, as in Visual C++.** `F9` toggles a breakpoint on the caret line; `F10`, `F11` and `Shift` + `F11` are Step Over, Step Into and Step Out while paused. A Mac may need `Fn` with the function keys.
+- **Font Size dialog:** `−` / `+` buttons that apply at once (Cancel restores the old size), a `Default` button and a preview line.
 - **Nordic syntax scheme.** A fourth palette under `View > Syntax Colors`, calm and cool next to the warm Standard / Colorful / Earth: indigo keywords `#2F4F9E`, jade strings `#2E8B6F`, rose numbers `#C2587A`, teal types `#1F7F99`, blue calls `#2C6FBB`, slate operators `#5A7D9A` and brackets `#6B7FA3`, grey-blue italic comments, near-black identifiers. Persisted as `syntaxScheme: "nordic"`.
 - **Python indentation repair on save.** When `black` rejects a file only because the indentation is slightly off (one space too many, a dedent that matches no open block, `elif` / `else` / `except` / `finally` not lined up with their `if` / `try`), the text is repaired (`lib/utils/python_indent_repair.dart`) and handed back to `black`. The repair is kept only if `black` accepts it; otherwise the file is saved exactly as typed. Valid code is never restructured.
 - **A modified Python file is saved before Run.** The toolbar button, *Run > Run* and F5 all wait for the save (and its formatting) first, so Run no longer executes the old text on disk while the editor shows newer edits.
@@ -29,6 +33,7 @@ All notable changes to Classic Code Editor are documented here. The format follo
 - **Open Folder button in the Explorer header**, always visible when a folder is open.
 
 ### Changed
+- **Graphics improvements** across the editor, gutter, status bar, panels and themes.
 - **Fira Code is the default editor font.** A fresh install, an old settings file without a font, or an unknown/corrupt value now opens in Fira Code instead of Menlo (`EditorFontFamily.defaultFamily`). Menlo stays in `View > Font` and remains the last-resort fallback for glyphs a bundled face lacks.
 - **Comic Mono was replaced by Liga Comic Mono** for the Tux messages; the same family is now also an editor font. `ComicMono*.ttf` and `LICENSE_COMIC_MONO.txt` were removed.
 - **Numbers, operators and brackets are never bold**, in any scheme, theme or font (Recursive Mono Casual resolved Standard's `w600` numbers to its Bold face). Only `main` and its own `( )` / `{ }` stay bold.

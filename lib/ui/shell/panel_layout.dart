@@ -585,7 +585,7 @@ class PanelLayoutState extends State<PanelLayout> {
             Text(
               value,
               key: kLanguageDropdownLabelKey,
-              style: TextStyle(fontSize: 12, color: uiColors['text']),
+              style: TextStyle(fontSize: 13, color: uiColors['text']),
             ),
             const SizedBox(width: 3),
             Icon(Icons.arrow_drop_down, size: 18, color: uiColors['text']),
@@ -626,7 +626,7 @@ class PanelLayoutState extends State<PanelLayout> {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
             color: ThemeService.instance.uiColors['text'],
           ),

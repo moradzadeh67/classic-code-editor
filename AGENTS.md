@@ -33,7 +33,7 @@
 - All borders are 2px, sharp, no BoxShadow
 - Colors come from `ThemeService` (NOT hardcoded)
 - Four themes: VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal 7.0
-- Vertical UI metrics (px): menu bar 24, toolbar 28, button 22 (fixed), status bar 24
+- Vertical UI metrics (px): menu bar 24, toolbar 28, button 22 (fixed), status bar 30
 
 ### Rule 4: No Fabrication
 - If something does not work, say so
@@ -175,6 +175,9 @@
   `interpolation` (`subst`). `doctag` is only the `TODO:` marker inside a
   comment, never a doc comment (`new_syntax_categories_test.dart`). A new language or token class is added to the map only —
   never with its own colors, and never per theme (all four themes share it)
+- Backslash escapes in Dart / C / C++ / Python strings are the `escape` class
+  (`_patchEscapeModes`, its own color in every scheme, never bold); raw
+  strings keep the plain string color (`escape_syntax_colors_test.dart`)
 - A grammar patch must **never** put a `contains` rule that can match the
   enclosing mode's `end` character: `contains` wins over `end`, so the mode
   would never close (a `)` rule inside a C++ `params` mode swallowed the rest of
@@ -261,7 +264,7 @@ lib/
 │   │   ├── ide_shell.dart           (layout + theme-aware rebuild root)
 │   │   ├── retro_menu_bar.dart      (24px, File/Edit/View/Run/Tools/Help)
 │   │   ├── retro_toolbar.dart       (28px, New/Open/Save/Run/Stop + theme selector)
-│   │   ├── retro_status_bar.dart    (24px)
+│   │   ├── retro_status_bar.dart    (30px)
 │   │   ├── panel_layout.dart        (explorer + editor + bottom panel)
 │   │   ├── vertical_splitter.dart
 │   │   └── horizontal_splitter.dart
@@ -269,6 +272,7 @@ lib/
 │   ├── editor/ ← Editor surface
 │   │   ├── code_editor_panel.dart   (editor + gutter: lines, breakpoints, ▶)
 │   │   ├── editor_metrics.dart      (font-size driven metrics)
+│   │   ├── bracket_code_controller.dart (highlights the bracket pair at the caret)
 │   │   ├── tab_bar.dart             (multi-file tab strip)
 │   │   ├── autocomplete_popup.dart  (LSP + offline completion popup)
 │   │   ├── completion_doc_panel.dart (doc panel + kCompletionDocPanelDelay)
@@ -329,7 +333,8 @@ lib/
     ├── snippet_expander.dart        (LSP snippet syntax → text + caret)
     ├── dart_highlighter.dart
     ├── json_rpc_client.dart
-    ├── line_edit.dart               (pure: duplicate line / selection)
+    ├── line_edit.dart               (pure: duplicate / move / delete lines, caret jumps)
+    ├── bracket_match.dart           (pure: the bracket pair at the caret)
     ├── multi_language_highlighter.dart
     ├── toggle_comment.dart          (pure: line comments per language)
     ├── python_indent_repair.dart    (pure: fixes slightly wrong Python indentation before black retries)

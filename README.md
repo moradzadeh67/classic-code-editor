@@ -195,7 +195,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The **Nordic**
   scheme is calm and cool: indigo keywords, jade strings, rose numbers, teal
   types and slate operators. The same words are bold in all five fonts. The code
-  surface is `#fbfbf9` in every scheme and all four themes
+  surface is `#e9e9e8` in every scheme and all four themes
 - **Program entry point:** `main`, its `( )` and the `{ }` of its body are bold
   `#00B6BD` in every scheme (Dart, C, C++); nested blocks inside keep the
   ordinary brace color
@@ -228,9 +228,10 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   instant
 - **Offline Completion:** Falls back to a built-in per-language keyword/API list
   when the language server is unavailable
-- **Breakpoint Gutter:** Click line number to toggle breakpoints; numbers sit on
-  the left of the gutter and the gutter's scrollbar owns the right edge, so the
-  two can never overlap
+- **Breakpoint Gutter:** Click a line number to toggle breakpoints; markers sit
+  in their own strip on the left and the numbers are right-aligned
+- **Bracket Pairs:** the pair at the caret is highlighted, in one color each for
+  `( )`, `{ }` and `[ ]`
 - **Current-Line Highlight:** the caret's row is tinted full-width with a
   hairline outline, and its line number is emphasised — clicking anywhere on a
   row, including the empty space past the last character, selects that row
@@ -337,6 +338,8 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 
 ### ⌨️ Keyboard Shortcuts
 - `F5` — Run code
+- `F9` — Toggle a breakpoint on the caret line
+- `F10` / `F11` / `Shift+F11` — Step Over / Step Into / Step Out (while paused; a Mac may need `Fn`)
 - `Cmd+S` — Save & auto-format
 - `Cmd+Shift+S` — Save as
 - `Cmd+N` — New file
@@ -348,7 +351,11 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - `Cmd+/` — Toggle line comment
 - `Cmd+Shift+D` — Duplicate line
 - `Ctrl+D` — Duplicate line (all languages)
+- `Option+↑` / `Option+↓` — Move the current or selected lines up / down
+- `Cmd+Shift+K` — Delete the current or selected lines
+- `J` + `H` pressed together — Go to the first character of the line
 - `J` + `K` pressed together — Go to end of line (all languages, adds nothing)
+- `J` + `L` pressed together — Go to the code on the next line (a blank line is indented to its block; on the last line a new line is opened)
 - `F` + `D` pressed together — Move the caret exactly one character forward (all languages, adds nothing; at the end of a line it steps onto the next line)
 - `S` + `D` pressed together — Move the caret exactly one character back (all languages, adds nothing; at the start of a line it steps onto the previous line)
 - `Cmd+X` / `Cmd+C` / `Cmd+V` — Cut / Copy / Paste
@@ -533,7 +540,8 @@ lib/
 │
 └── utils/                           → Helpers, constants
     ├── app_shortcuts.dart
-    ├── line_edit.dart               → Duplicate line (pure)
+    ├── line_edit.dart               → Duplicate / move / delete lines, caret jumps (pure)
+    ├── bracket_match.dart           → Bracket pair at the caret (pure)
     ├── toggle_comment.dart          → Toggle line comment (pure)
     ├── python_indent_repair.dart    → Fix slightly wrong Python indentation (pure)
     ├── completion_filter.dart
@@ -549,12 +557,12 @@ lib/
 
 | Theme | Background | Panel | Editor BG |
 |-------|:---:|:---:|:---:|
-| **VC++ 6.0** | `#0055EA` (blue XP) | `#ECE9D8` | `#fbfbf9` |
-| **Borland Delphi** | `#D2BA7E` (warm beige) | `#DFCD9B` | `#fbfbf9` |
-| **Visual Basic 6.0** | `#2C4A8E` (dark blue) | `#C0C0C0` | `#fbfbf9` |
-| **Turbo Pascal 7.0** | `#0000A8` (DOS navy) | `#C0C0C0` | `#fbfbf9` |
+| **VC++ 6.0** | `#0055EA` (blue XP) | `#ECE9D8` | `#e9e9e8` |
+| **Borland Delphi** | `#D2BA7E` (warm beige) | `#DFCD9B` | `#e9e9e8` |
+| **Visual Basic 6.0** | `#2C4A8E` (dark blue) | `#C0C0C0` | `#e9e9e8` |
+| **Turbo Pascal 7.0** | `#0000A8` (DOS navy) | `#8FB8B8` | `#e9e9e8` |
 
-> The editor surface is `#fbfbf9` in **every** theme on purpose: the syntax palette is
+> The editor surface is `#e9e9e8` in **every** theme on purpose: the syntax palette is
 > shared by all four themes, so a light editor keeps the code readable regardless of
 > the chrome around it. The console's output area paints the very same constant
 > (`kEditorBackgroundColor`), so both panes are one near-white surface.

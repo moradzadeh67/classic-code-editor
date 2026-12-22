@@ -540,7 +540,7 @@ class RetroThemeDropdown extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: 30),
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 0),
               decoration: RetroBorder.raised(
                 backgroundColor: uiColors['panel'],
               ),
@@ -549,14 +549,16 @@ class RetroThemeDropdown extends StatelessWidget {
                 children: [
                   Text(
                     'Theme',
+                    maxLines: 1,
+                    softWrap: false,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'Tahoma',
                       color: uiColors['text'],
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 7),
                   Icon(
                     Icons.arrow_drop_down,
                     size: 14,

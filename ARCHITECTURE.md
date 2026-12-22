@@ -44,7 +44,7 @@ Borland Delphi (beige), Visual Basic 6.0, and Turbo Pascal 7.0 (DOS navy).
   shows `DebuggerSidebar` only while a session is `running` or `paused` — a
   gutter breakpoint alone no longer opens the panel. The bottom panel switches between Console,
   Diagnostics and Terminal via an internal retro tab strip.
-- `retro_status_bar.dart` — 24px; status text + analysis counts + Git
+- `retro_status_bar.dart` — 30px; status text + analysis counts + Git
   repository + LSP status + `Ln x, Col y`. The Git segment is optional: it is
   passed a `GitController` and lays out nothing when that controller has no
   repository (or no `git`), so the other segments keep their positions.
@@ -458,7 +458,7 @@ UI Selection: #316AC5 (XP active-selection blue)
 UI Text: #000000
 UI Error: #CC0000
 Menu Active: #316AC5 / Menu Active Text: #FFFFFF
-Editor Background: #fbfbf9 (light neutral, shared)
+Editor Background: #e9e9e8 (light neutral, shared)
 Editor Text: #000000
 Editor Selection: #000080 / Selection Text: #FFFFFF
 Editor Line-Number BG: #ECE9D8 / Text: #000000
@@ -485,7 +485,7 @@ UI Selection: #A08035 (dark mustard)
 UI Text: #000000
 UI Error: #CC0000
 Menu Active: #A08035 / Menu Active Text: #FFFFFF
-Editor Background: #fbfbf9 (light neutral, shared)
+Editor Background: #e9e9e8 (light neutral, shared)
 Editor Text: #000000
 Editor Selection: #000080 / Selection Text: #FFFFFF
 Editor Line-Number BG: #DFCD9B / Text: #000000
@@ -512,7 +512,7 @@ UI Selection: #1B3260
 UI Text: #000000
 UI Error: #CC0000
 Menu Active: #1B3260 / Menu Active Text: #FFFFFF
-Editor Background: #fbfbf9 (light neutral, shared)
+Editor Background: #e9e9e8 (light neutral, shared)
 Editor Text: #000000
 Editor Selection: #000080 / Selection Text: #FFFFFF
 Editor Line-Number BG: #C0C0C0 / Text: #000000
@@ -539,14 +539,14 @@ UI Selection: #0000A8
 UI Text: #000000
 UI Error: #CC0000
 Menu Active: #00A8A8 / Menu Active Text: #000000
-Editor Background: #fbfbf9 (light neutral, shared)
+Editor Background: #e9e9e8 (light neutral, shared)
 Editor Text: #000000
 Editor Selection: #000080 / Selection Text: #FFFFFF
 Editor Line-Number BG: #C8D0D8 / Text: #000080
 Editor Cursor: #000000
 Paused Line: #DCDCA8
 
-> NOTE: In every theme `Editor Background` is intentionally `#fbfbf9`
+> NOTE: In every theme `Editor Background` is intentionally `#e9e9e8`
 > (near-white), held by the single constant `kEditorBackgroundColor` in
 > `ThemeService` — kept by design decision so the editor reads clearly against
 > each theme's chrome, and so both syntax schemes are tuned against one surface.
@@ -641,7 +641,7 @@ no controller recreation.
 - Editor line height: `editorFontSize` 13.0 × `editorLineHeightFactor` (19/13 = ~1.46) = **19.0px**
   (shared by the editor text, strut style, and line number gutter so rows and baselines never drift)
 - Button height: 22.0 (fixed) — 1px gap above/below inside the toolbar
-- Bar heights (px): menu bar 24, toolbar 28, status bar 24
+- Bar heights (px): menu bar 24, toolbar 28, status bar 30
 - Paused-line highlight: `ThemeService.colors.pausedLine` (#FFF0A0 VC6 /
   #E9D9A5 Delphi / #DCDCA8 VB6 / #DCDCA8 Turbo Pascal)
 - Current-line band: `colors.selection` at alpha 0.14 fill + alpha 0.45 hairline
