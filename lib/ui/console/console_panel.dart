@@ -277,8 +277,8 @@ class _ConsolePanelState extends State<ConsolePanel> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: RetroBorder.sunken(
                   backgroundColor: isRunning
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFFF0F0F0),
+                      ? const Color(0xFFEDEDED)
+                      : const Color(0xFFDFDFDF),
                 ),
                 child: Row(
                   children: [

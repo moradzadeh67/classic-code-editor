@@ -17,7 +17,13 @@ const Key kGitSegmentTextKey = ValueKey<String>('git-segment-text');
 ///
 /// A constant keeps the segments beside it from shifting while a refresh
 /// resolves; a long branch name is ellipsized instead of overflowing.
-const double kGitSegmentWidth = 150;
+const double kGitSegmentWidth = 170;
+
+/// Height of the status bar.
+const double kStatusBarHeight = 30;
+
+/// Text size of every status bar segment.
+const double kStatusBarFontSize = 14;
 
 class RetroStatusBar extends StatelessWidget {
   final String statusText;
@@ -75,9 +81,25 @@ class RetroStatusBar extends StatelessWidget {
           isAnalyzing = lsp?.isStarting ?? false;
         }
 
+        // Each non-zero count gets its own color; zero stays plain text.
+        TextStyle? countStyle(int count, Color color) => count > 0
+            ? TextStyle(color: color, fontWeight: FontWeight.bold)
+            : null;
         final analysisText = isAnalyzing
-            ? 'Analyzing...'
-            : 'Errors: $errors, Warnings: $warnings';
+            ? const TextSpan(text: 'Analyzing...')
+            : TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Errors: $errors',
+                    style: countStyle(errors, ThemeService.statusError),
+                  ),
+                  const TextSpan(text: ', '),
+                  TextSpan(
+                    text: 'Warnings: $warnings',
+                    style: countStyle(warnings, ThemeService.statusWarning),
+                  ),
+                ],
+              );
 
         final lspText = lsp?.statusLabel ?? 'LSP: Stopped';
         final lspConnected = lsp?.isConnected ?? false;
@@ -88,9 +110,8 @@ class RetroStatusBar extends StatelessWidget {
         final gitLabel = git?.statusLabel;
         final gitTooltip = git?.tooltipText ?? '';
 
-        // Compact, matching the classic Windows 9x status bar (~22-24px).
         return Container(
-          height: 26,
+          height: kStatusBarHeight,
           decoration: RetroBorder.raised(
             backgroundColor: ThemeService.instance.uiColors['panel'],
           ),
@@ -104,7 +125,7 @@ class RetroStatusBar extends StatelessWidget {
                   child: Text(
                     statusText,
                     style: TextStyle(
-                      fontSize: 12.0,
+                      fontSize: kStatusBarFontSize,
                       fontWeight: FontWeight.w400,
                       fontFamily: 'Arial',
                       height: 1.0,
@@ -117,14 +138,16 @@ class RetroStatusBar extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _segment(
-                  child: Text(
+                  child: Text.rich(
                     analysisText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.0,
+                      fontSize: kStatusBarFontSize,
                       fontWeight: FontWeight.w400,
                       fontFamily: 'Arial',
                       height: 1.0,
-                      color: errors > 0 ? const Color(0xFFCC0000) : textColor,
+                      color: textColor,
                     ),
                   ),
                 ),
@@ -150,7 +173,7 @@ class RetroStatusBar extends StatelessWidget {
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12.0,
+                            fontSize: kStatusBarFontSize,
                             fontWeight: FontWeight.w400,
                             fontFamily: 'Arial',
                             height: 1.0,
@@ -164,15 +187,15 @@ class RetroStatusBar extends StatelessWidget {
                 const SizedBox(width: 4),
               ],
               _segment(
-                width: 110,
+                width: 130,
                 child: Tooltip(
                   message: lsp?.statusDetail ?? '',
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 8,
-                        height: 8,
+                        width: 10,
+                        height: 10,
                         decoration: BoxDecoration(
                           border: Border.all(
                             color:
@@ -195,7 +218,7 @@ class RetroStatusBar extends StatelessWidget {
                         child: Text(
                           lspText,
                           style: TextStyle(
-                            fontSize: 11.0,
+                            fontSize: kStatusBarFontSize - 1,
                             fontWeight: FontWeight.w400,
                             fontFamily: 'Arial',
                             height: 1.0,
@@ -209,13 +232,13 @@ class RetroStatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               _segment(
-                width: 100,
+                width: 115,
                 alignment: Alignment.centerRight,
                 child: Text(
                   positionText,
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    fontSize: 12.0,
+                    fontSize: kStatusBarFontSize,
                     fontWeight: FontWeight.w400,
                     fontFamily: 'Arial',
                     height: 1.0,

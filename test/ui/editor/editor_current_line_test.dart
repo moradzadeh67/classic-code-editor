@@ -59,8 +59,7 @@ Border? _bandBorder(WidgetTester tester) {
 Finder _gutterCaretTint() => find.byWidgetPredicate(
   (widget) =>
       widget is Container &&
-      widget.color ==
-          ThemeService.instance.colors.selection.withValues(alpha: 0.14),
+      widget.color == ThemeService.instance.colors.selection,
   description: 'gutter caret tint',
 );
 

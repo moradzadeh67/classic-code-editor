@@ -46,6 +46,9 @@ class TuxStatusMonitor extends StatefulWidget {
   /// Side of the square sprite, and height of the message frame.
   static const double spriteSize = 40;
 
+  /// Side of the raised box around the sprite: the sprite plus its 2px bevel.
+  static const double spriteBoxSize = spriteSize + 4;
+
   /// Free space above and below the content.
   static const double inset = 2;
 
@@ -253,23 +256,32 @@ class _TuxStatusMonitorState extends State<TuxStatusMonitor>
                     ),
                   ),
                   const SizedBox(width: 4),
-                  // No background: the sprite's transparent pixels show the
-                  // strip behind it.
+                  // A raised box lifts Tux off the strip; its face stays the
+                  // panel color, so the sprite's transparent pixels look as
+                  // before. The bevel uses the strip's top and bottom inset
+                  // (hence the overflow), so the sprite keeps its 40 px.
                   SizedBox(
-                    width: TuxStatusMonitor.spriteSize,
-                    height: TuxStatusMonitor.spriteSize,
-                    child: Image.asset(
-                      state.assetPath,
-                      key: ValueKey<TuxState>(state),
-                      width: TuxStatusMonitor.spriteSize,
-                      height: TuxStatusMonitor.spriteSize,
-                      // The whole 60x60 sprite, scaled, never cropped.
-                      fit: BoxFit.fill,
-                      // CSS `image-rendering: pixelated`.
-                      filterQuality: FilterQuality.none,
-                      gaplessPlayback: true,
-                      errorBuilder: (context, error, stackTrace) =>
-                          Icon(Icons.pets, color: textColor),
+                    width: TuxStatusMonitor.spriteBoxSize,
+                    child: OverflowBox(
+                      minHeight: TuxStatusMonitor.spriteBoxSize,
+                      maxHeight: TuxStatusMonitor.spriteBoxSize,
+                      child: Container(
+                        decoration: RetroBorder.raised(backgroundColor: panel),
+                        alignment: Alignment.center,
+                        child: Image.asset(
+                          state.assetPath,
+                          key: ValueKey<TuxState>(state),
+                          width: TuxStatusMonitor.spriteSize,
+                          height: TuxStatusMonitor.spriteSize,
+                          // The whole 60x60 sprite, scaled, never cropped.
+                          fit: BoxFit.fill,
+                          // CSS `image-rendering: pixelated`.
+                          filterQuality: FilterQuality.none,
+                          gaplessPlayback: true,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Icon(Icons.pets, color: textColor),
+                        ),
+                      ),
                     ),
                   ),
                 ],

@@ -189,7 +189,7 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
                   message: 'Open Folder...',
                   child: Icon(
                     Icons.folder_open_sharp,
-                    size: 15,
+                    size: 16,
                     color: uiColors['folderIcon'],
                   ),
                 ),
