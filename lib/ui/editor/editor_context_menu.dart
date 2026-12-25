@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../services/theme_service.dart';
 import '../retro/retro_border.dart';
 import '../shell/retro_menu_item.dart';
+import '../retro/pencil_textures.dart';
+import '../retro/theme_frame.dart';
 
 /// Height of one row of the editor's context menu.
 const double kEditorMenuRowHeight = 26;
@@ -195,7 +197,7 @@ class _EditorContextMenuState extends State<EditorContextMenu> {
         child: Container(
           key: EditorContextMenu.menuKey,
           height: menuHeight,
-          decoration: RetroBorder.raised(
+          decoration: RetroBorder.popup(
             backgroundColor: ThemeService.instance.uiColors['panel'],
           ),
           // 2 px frame inside the retro bevel, like the menu bar popups.
@@ -324,7 +326,16 @@ class _EditorContextMenuRowState extends State<EditorContextMenuRow> {
           onTap: widget.enabled ? widget.onTap : null,
           child: Container(
             height: kEditorMenuRowHeight,
-            color: active ? colors.menuActive : Colors.transparent,
+            decoration: active && colors.frame.pencilFill
+                ? PencilTextures.box(colors.menuActive)
+                : active && colors.frame.crayon
+                ? CrayonDecoration(colors.menuActive)
+                : null,
+            color: active && (colors.frame.pencilFill || colors.frame.crayon)
+                ? null
+                : active
+                ? colors.menuActive
+                : Colors.transparent,
             padding: EdgeInsets.only(
               left:
                   RetroMenuMetrics.leftPadding +

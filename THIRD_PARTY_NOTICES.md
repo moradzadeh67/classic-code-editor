@@ -147,3 +147,17 @@ bundled into the app with them; that file is the authoritative copy.
 Flutter, `flutter_code_editor`, `highlight`, the Dart Language Server, the Dart
 VM Service and LLDB are used under their respective licenses; see
 [README > Credits & Attribution](README.md#-credits--attribution).
+
+## Special Elite (editor font)
+
+`assets/fonts/SpecialElite-Regular.ttf`, by Astigmatic, from
+<https://github.com/google/fonts/tree/main/apache/specialelite>. Licensed under
+the Apache License 2.0: `assets/fonts/LICENSE_SPECIAL_ELITE.txt`, shipped inside
+the app.
+
+## Colored-pencil artwork (Hand Drawn theme)
+
+The sprites in [`assets/tux_states_pencil/`](assets/tux_states_pencil/) are redrawn
+from the SuperTux-derived sprites above and are provided under the same
+GPL-3.0 / CC BY-SA terms. The images in [`assets/icons_pencil/`](assets/icons_pencil/)
+are pencil-style renderings of the language icons in `assets/icons/`.

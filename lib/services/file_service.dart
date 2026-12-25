@@ -140,7 +140,7 @@ class FileService extends ChangeNotifier {
 
   @visibleForTesting
   void openFilePath(String filePath, String content) {
-    final name = filePath.split('/').last;
+    final name = filePath.split(RegExp(r'[\\/]')).last;
 
     // Check if file is already open
     final existingIndex = _openTabs.indexWhere(
@@ -421,16 +421,19 @@ class FileService extends ChangeNotifier {
       // No extension filter on purpose: with a custom filter the macOS save
       // panel opened its own un-themed window that rendered black. The
       // suggested file name still carries the right extension.
+      final tab = activeTab;
       final savedUri = await FilePicker.saveFile(
         dialogTitle: 'Save File As',
-        fileName: activeTab?.fileName ?? 'main.dart',
+        fileName: tab == null
+            ? 'Untitled.c'
+            : LanguageConfig.suggestedSaveName(tab, content),
         bytes: utf8.encode(content),
       );
       final path = savedUri?.toFilePath();
       if (path == null) return false;
       // Only format/write once the user has chosen a destination.
       final formattedContent = await _formatCode(content, path);
-      final fileName = path.split('/').last;
+      final fileName = path.split(RegExp(r'[\\/]')).last;
       final file = File(path);
       await file.writeAsString(formattedContent);
       // If active tab exists, update it or add new

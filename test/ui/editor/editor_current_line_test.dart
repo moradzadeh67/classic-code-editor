@@ -138,8 +138,8 @@ void main() {
     );
     await tester.pump();
 
-    // The caret's line is emphasised with the theme's strong text colour.
-    final strong = ThemeService.instance.colors.text;
+    // The caret's number sits on the selection colour, in its text colour.
+    final strong = ThemeService.instance.colors.editorSelectionText;
 
     // Nothing tapped yet: the caret sits on line 1.
     expect(tester.widget<Text>(find.text('1')).style!.color, strong);

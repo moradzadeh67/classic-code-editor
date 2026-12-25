@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/theme_service.dart';
+import '../retro/theme_frame.dart';
+import '../retro/pencil_textures.dart';
 
 /// Shared sizing/text constants for the retro menu chrome.
 ///
@@ -41,8 +43,8 @@ class RetroMenuMetrics {
 
   /// Base label/shortcut style: Arial 12 w500, like the rest of the chrome.
   /// The color is supplied per state by [RetroMenuItem].
-  static const TextStyle textStyle = TextStyle(
-    fontFamily: uiFontFamily,
+  static TextStyle get textStyle => TextStyle(
+    fontFamily: ThemeService.instance.colors.uiFont ?? uiFontFamily,
     fontSize: uiFontSize,
     fontWeight: FontWeight.w500,
     height: 1.2,
@@ -213,7 +215,14 @@ class _RetroMenuItemState<T> extends State<RetroMenuItem<T>> {
               width: widget.rowWidth > 0 ? widget.rowWidth : null,
               height: RetroMenuMetrics.itemHeight,
               child: Container(
-                color: background,
+                decoration: colors.frame.pencilFill
+                    ? PencilTextures.box(background)
+                    : colors.frame.crayon
+                    ? CrayonDecoration(background)
+                    : null,
+                color: colors.frame.pencilFill || colors.frame.crayon
+                    ? null
+                    : background,
                 padding: const EdgeInsets.only(
                   left: RetroMenuMetrics.leftPadding,
                   right: RetroMenuMetrics.rightPadding,
@@ -371,6 +380,15 @@ class RetroPopupShape extends ShapeBorder {
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
     final colors = ThemeService.instance.colors;
+    if (colors.frame.isBrutalist) {
+      // Nothing can cover a menu, so its shadow falls outside.
+      canvas.drawPath(
+        shadowPath(rect, colors.frame),
+        Paint()..color = colors.frame.shadowColor,
+      );
+      Border.all(color: colors.frame.ink, width: width).paint(canvas, rect);
+      return;
+    }
     Border(
       top: BorderSide(color: colors.borderLight, width: width),
       left: BorderSide(color: colors.borderLight, width: width),

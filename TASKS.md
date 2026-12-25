@@ -2187,3 +2187,55 @@ cases time out with "stdout is still block-buffered", while the line-number case
 **Verification.** `flutter analyze` clean; full `flutter test` 779 pass / 14 skipped (the opt-in
 `BORLAND_REAL_*` gates and this file's compiler gates). `outputStream` is a broadcast stream, so the
 tests `pumpEventQueue()` after a run before asserting on the tail of the output.
+
+### TASK-106: File Explorer Refresh button matches the Open Folder button
+**Status:** ✅ DONE
+
+The Refresh button held a narrow `⟳` text glyph. It now holds `Icons.refresh_sharp` at size 16, the same
+size as the folder icon, so both header buttons are equally wide.
+
+**Verification.** `flutter analyze` clean; `file_explorer_panel_test.dart` 7 pass. No new test.
+
+### TASK-107: Save As suggests a file name with the language's extension
+**Status:** ✅ DONE (native save panel not yet checked by hand)
+
+`LanguageConfig.suggestedSaveName` names the Save As suggestion for an unsaved tab: the extension comes from
+the tab's explicit language selection, else from the content, else `.c`. An empty buffer is suggested as
+`Untitled` + extension (`Untitled.c` by default) and can be saved empty, with no warning. A tab that already
+has a file keeps its name. The content check is a heuristic: Dart code with no `void main` or `dart:` import
+is suggested as `.c`.
+
+**Verification.** `flutter analyze` clean; full `flutter test` 1035 pass / 17 skipped. No new test.
+
+**Open.** Check the suggested name in the real macOS save panel.
+
+### TASK-108: Separator before the mini player in the menu bar
+**Status:** ✅ DONE (look not yet checked in the running app)
+
+A 2 px etched vertical line (the toolbar separator's style, colors from `ThemeService`) sits left of the
+playlist button in `mini_player_bar.dart`. Part of the uncommitted player work: keep it out of git.
+
+**Verification.** `flutter analyze` clean; full `flutter test` 1035 pass / 17 skipped. No new test.
+
+### TASK-109: Status bar text sits 1 px lower (all themes but Hand Drawn)
+**Status:** ✅ DONE (look not yet checked in the running app)
+
+`_lowered` in `retro_status_bar.dart` shifts each segment's text 1 px down with `Transform.translate`
+(status, errors/warnings, Git, LSP label, Ln/Col). The LSP square does not move. Hand Drawn is unchanged.
+
+**Verification.** `flutter analyze` clean; full `flutter test` 1035 pass / 17 skipped. No new test.
+
+---
+
+### TASK-110: Player and themes merged into `main`
+**Status:** ✅ Merged locally (push open)
+
+`themes-and-player` (`7fb434d`: music player, new themes, TASK-106 to TASK-109) merged into `main`.
+17 files conflicted. The branch copy of every code file already held all of `main`'s changes, so the
+merged code equals the branch. Docs were merged by hand, keeping both sides; the editor background is
+documented as `#e9e9e8`, the value in the code.
+
+**Verification:** `flutter analyze` clean; `flutter test` 1025 pass / 17 skipped;
+`flutter build macos --debug` succeeded. The app was not checked by hand.
+
+**Open.** Push `main`. The `kids-edition` folder still has its changes uncommitted.

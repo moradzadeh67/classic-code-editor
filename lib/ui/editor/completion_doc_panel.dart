@@ -45,9 +45,11 @@ class CompletionDocPanel extends StatelessWidget {
         return Container(
           constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
           padding: const EdgeInsets.all(8),
-          decoration: RetroBorder.sunken(
-            backgroundColor: uiColors['editorBackground'],
-          ),
+          decoration: ThemeService.instance.colors.frame.isBrutalist
+              ? RetroBorder.popup(backgroundColor: uiColors['editorBackground'])
+              : RetroBorder.sunken(
+                  backgroundColor: uiColors['editorBackground'],
+                ),
           child: SingleChildScrollView(
             child: Text(
               text,

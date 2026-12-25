@@ -33,12 +33,25 @@ void main() {
       expect(TuxState.warning.textArgb, 0xFF000000);
     });
 
-    test('every state has eight distinct messages', () {
+    test('every state has distinct messages', () {
+      final expectedLengths = <TuxState, int>{
+        TuxState.idle: 11,
+        TuxState.success: 13,
+        TuxState.syntaxError: 11,
+        TuxState.compileError: 12,
+        TuxState.runtimeCrash: 12,
+        TuxState.warning: 11,
+      };
       for (final state in TuxState.values) {
-        expect(state.messages, hasLength(8), reason: state.id);
-        expect(state.messages.toSet(), hasLength(8), reason: state.id);
+        final expectedCount = expectedLengths[state]!;
+        expect(state.messages, hasLength(expectedCount), reason: state.id);
+        expect(
+          state.messages.toSet(),
+          hasLength(expectedCount),
+          reason: state.id,
+        );
       }
-      expect(TuxState.wakeUpMessages, hasLength(3));
+      expect(TuxState.wakeUpMessages, hasLength(6));
     });
 
     test('only errors/crashes shake', () {

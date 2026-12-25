@@ -165,7 +165,12 @@ class _RetroInputDialogState extends State<_RetroInputDialog> {
           (delta < 0 ? current > stepper!.min : current < stepper!.max);
       return RetroButton(
         key: ValueKey<String>(key),
-        onPressed: enabled ? () => _step(current + delta) : null,
+        // Read again at the tap: two quick taps must count twice.
+        onPressed: enabled
+            ? () => _step(
+                (int.tryParse(_controller.text.trim()) ?? current) + delta,
+              )
+            : null,
         child: Text(
           label,
           style: textStyle.copyWith(
@@ -203,7 +208,7 @@ class _RetroInputDialogState extends State<_RetroInputDialog> {
       child: SizedBox(
         width: widget.textSize > 12 ? 370 : 320,
         child: Container(
-          decoration: RetroBorder.raised(backgroundColor: colors.panel),
+          decoration: RetroBorder.popup(backgroundColor: colors.panel),
           padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,

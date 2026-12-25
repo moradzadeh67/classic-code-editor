@@ -1,7 +1,7 @@
 /// The six moods of the Tux status monitor in the bottom panel header.
 ///
 /// Pure data: the sprite, the two colors (as ARGB values, so this file stays
-/// free of Flutter) and the pool of witty messages (exactly eight per state).
+/// free of Flutter) and the pool of witty messages.
 /// The colors are the same in every IDE theme, like the syntax palette. The
 /// sprites are adapted from SuperTux; see `assets/tux_states/LICENSE_TUX.txt`.
 enum TuxState {
@@ -15,6 +15,9 @@ enum TuxState {
     'Feeding the CPU some fresh code...',
     "No pressure, I'm just staring at you.",
     'Turning coffee into machine code...',
+    'Your keyboard misses you already.',
+    'Thinking is free. Try it sometime!',
+    'Still waiting for your masterpiece...',
   ]),
 
   /// Build passed, no errors.
@@ -27,6 +30,11 @@ enum TuxState {
     'Zero warnings? Go buy a lottery ticket!',
     'Even the compiler is smiling right now.',
     'Flawless victory! Floppy disk worthy.',
+    'Wow! You did something right!',
+    'Even a broken clock gets it right twice a day!',
+    "Don't get cocky. It was probably luck!",
+    'Step aside! The new Steve Jobs has arrived!',
+    "Elon Musk better pack his bags and start selling street food. You're taking over!",
   ]),
 
   /// Syntax or linter error.
@@ -39,6 +47,9 @@ enum TuxState {
     'Are you coding with your monitor turned off?',
     'Are you inventing a new programming language?',
     "Even Turbo Pascal wouldn't forgive that typo.",
+    'The keyboard deserves an apology!',
+    "That's not syntax. That's a cry for help!",
+    'Even the compiler has lost faith in you!',
   ]),
 
   /// The build failed.
@@ -51,6 +62,10 @@ enum TuxState {
     'So close, yet so far from compiling.',
     'My disappointment is immeasurable, fix the build.',
     'Linker is crying in the corner right now.',
+    "I'm pretty sure the people who said you could code were just messing with you!",
+    'Your code has trust issues with the compiler!',
+    'The compiler is considering a career change!',
+    "Your entry into the developer community was AI's darkest joke on humanity!",
   ]),
 
   /// Crash, fatal error or infinite loop.
@@ -63,6 +78,10 @@ enum TuxState {
     'Pointer went rogue! Evacuate the RAM!',
     'Congrats, you just summoned a kernel panic!',
     'Divide by zero? Bold move, human.',
+    'Your code just rage-quit!',
+    'Even the bugs are confused by your code!',
+    "AI's ultimate revenge on humanity? Giving idiots like you the power to write code!",
+    "AI didn't just replace developers. It also let people like you become one!",
   ]),
 
   /// Compiler warnings, or no typing for a while.
@@ -75,6 +94,9 @@ enum TuxState {
     'Technical debt is growing...',
     'Warnings today, mystery bugs tomorrow morning.',
     'Still thinking, or did you fall asleep?',
+    'Your progress bar is moving backwards!',
+    "Coffee won't fix your code. Probably.",
+    'Warnings are just bugs wearing formal clothes!',
   ]);
 
   const TuxState(this.id, this.backgroundArgb, this.textArgb, this.messages);
@@ -97,10 +119,16 @@ enum TuxState {
     'Oh look, you pressed a key! Need another nap?',
     "Whoa, slow down! Don't break the keyboard now.",
     'Welcome back from retirement! Ready for one more letter?',
+    "Look who's pretending to be productive!",
+    'One keystroke. What an achievement!',
+    "Welcome back! Your code didn't miss you.",
   ];
 
   /// Asset path of the animated sprite.
   String get assetPath => 'assets/tux_states/$id.gif';
+
+  /// The colored-pencil drawing of the same sprite.
+  String get pencilAssetPath => 'assets/tux_states_pencil/$id.gif';
 
   /// Whether the monitor paints this state in the IDE theme's own panel and
   /// text colors (one look per theme) instead of [backgroundArgb] /

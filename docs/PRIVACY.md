@@ -12,7 +12,7 @@ backend.
 | Debugging | Attaches to a **local** Dart VM Service (WebSocket on localhost), a local Python `sys.settrace` tracer, or `clang` + `lldb` | Your machine only |
 | Language server (LSP) | A local language server is spawned and spoken to over stdio | Your machine only |
 | Terminal panel | Runs shell commands you type, in the working directory you opened | Your machine only |
-| Theme preference | Written to a small JSON file (`.retro_theme_config.json`, in the app's working directory) | Your disk only |
+| Theme preference | `theme_settings.json` in the app's Application Support folder | Your disk only |
 | Editor font size and font choice | `editor_settings.json` in the app's Application Support folder (`path_provider`): the size plus a short id (`menlo` or `recursive`) | Your disk only, never leaves the machine |
 | Session + recent files | `session.json` in the same Application Support folder: the **paths** of the open files, the active file and up to 10 recent paths. Buffer contents are **not** stored | Your disk only, never leaves the machine |
 
@@ -32,8 +32,8 @@ backend.
 
 ## Uninstalling / cleaning up
 
-Delete `Classic Code Editor.app`; optionally remove the `.retro_theme_config.json` file from the folder
-you ran it in. Nothing else is stored outside your own project files.
+Delete `Classic Code Editor.app`; optionally remove its Application Support folder (settings, theme and
+session). Nothing else is stored outside your own project files.
 
 ## Reporting a problem
 

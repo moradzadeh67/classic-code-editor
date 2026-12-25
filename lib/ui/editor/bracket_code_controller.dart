@@ -86,6 +86,12 @@ class BracketCodeController extends CodeController {
             style: TextStyle(
               backgroundColor: color,
               color: const Color(0xFF000000),
+              // A thickened bracket (see `getThemeStyles`) turns black as a
+              // whole.
+              shadows: [
+                for (final shadow in span.style?.shadows ?? const <Shadow>[])
+                  Shadow(color: const Color(0xFF000000), offset: shadow.offset),
+              ],
             ),
           ),
         );

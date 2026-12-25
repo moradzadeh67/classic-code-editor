@@ -74,7 +74,9 @@ class BreakpointsPanel extends StatelessWidget {
                         itemCount: breakpoints.length,
                         itemBuilder: (context, index) {
                           final bp = breakpoints[index];
-                          final fileName = bp.filePath.split('/').last;
+                          final fileName = bp.filePath
+                              .split(RegExp(r'[\\/]'))
+                              .last;
                           return Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,

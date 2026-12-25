@@ -2,6 +2,7 @@ import 'package:classic_code_editor/models/debugger_models.dart';
 import 'package:classic_code_editor/services/base_debugger.dart';
 import 'package:classic_code_editor/services/debug_animator.dart';
 import 'package:classic_code_editor/services/theme_service.dart';
+import 'package:classic_code_editor/ui/retro/theme_frame.dart';
 import 'package:classic_code_editor/ui/shell/retro_toolbar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +105,32 @@ void main() {
     await tester.pump();
     final up = decorationOf(tester, 'save').border! as Border;
     expect(up.top.color, colors.borderLight);
+  });
+
+  testWidgets('on paper a pressed button sinks into its shadow', (
+    tester,
+  ) async {
+    ThemeService.instance.switchTheme(ThemeType.sketchbook);
+    addTearDown(() => ThemeService.instance.switchTheme(ThemeType.vc6));
+    await pumpToolbar(tester);
+
+    final button = find.byKey(const ValueKey('toolbar-save'));
+    BrutalistShape shape() {
+      final container = tester.widget<Container>(
+        find.descendant(of: button, matching: find.byType(Container)),
+      );
+      return (container.decoration! as BrutalistDecoration).shape;
+    }
+
+    final size = tester.getSize(button);
+    expect(shape(), BrutalistShape.raised);
+    final press = await tester.startGesture(tester.getCenter(button));
+    await tester.pump(kPressTimeout);
+    expect(shape(), BrutalistShape.pressed);
+    expect(tester.getSize(button), size);
+    await press.up();
+    await tester.pump();
+    expect(shape(), BrutalistShape.raised);
   });
 
   testWidgets('buttons sit 4px below the top and 1px above the bottom', (

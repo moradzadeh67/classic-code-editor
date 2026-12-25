@@ -5,6 +5,14 @@ import '../../services/theme_service.dart';
 class RetroColors {
   static Color get background => ThemeService.instance.colors.background;
   static Color get panel => ThemeService.instance.colors.panel;
+
+  /// Fill of the window between its panels: see-through on a paper theme, so
+  /// the sheet behind it shows.
+  static Color get chrome =>
+      ThemeService.instance.colors.paper ? const Color(0x00000000) : panel;
+  static Color get button => ThemeService.instance.colors.buttonFace ?? panel;
+  static Color get activeTab => ThemeService.instance.colors.activeTab ?? panel;
+
   static Color get borderDark => ThemeService.instance.colors.borderDark;
   static Color get borderLight => ThemeService.instance.colors.borderLight;
   static Color get highlight => ThemeService.instance.colors.highlight;

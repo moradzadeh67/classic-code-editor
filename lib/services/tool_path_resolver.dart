@@ -110,6 +110,9 @@ class ToolPathResolver {
 
   /// Directories searched after the login shell, most specific first.
   Future<List<String>> searchDirectories() async {
+    // Windows: the process PATH is already correct; the macOS install places
+    // below do not exist there.
+    if (Platform.isWindows) return <String>[];
     final home = _homeDir;
     final directories = <String>[
       '/opt/homebrew/bin',
@@ -159,6 +162,9 @@ class ToolPathResolver {
   /// Without this an app started from Finder cannot find `dart`, `clang` or
   /// `python3` even though the same command works in Terminal.
   Future<Map<String, String>> processEnvironment() async {
+    // Windows joins PATH with `;`, so rebuilding it with `:` would break it.
+    // An empty map keeps the inherited environment untouched.
+    if (Platform.isWindows) return <String, String>{};
     final directories = <String>[];
     void addAll(String? path) {
       if (path == null || path.isEmpty) return;
@@ -181,8 +187,24 @@ class ToolPathResolver {
     return _whichCache.putIfAbsent(name, () async {
       final provider = _loginShellWhich;
       if (provider != null) return _cleanExecutable(await provider(name));
+      if (Platform.isWindows) return _whereOnWindows(name);
       return _runShell('command -v $name');
     });
+  }
+
+  /// Windows: `where.exe <name>` (first hit), bounded by [shellTimeout].
+  Future<String?> _whereOnWindows(String name) async {
+    try {
+      final result = await Process.run('where.exe', <String>[
+        name,
+      ]).timeout(shellTimeout);
+      if (result.exitCode != 0) return null;
+      return _clean('${result.stdout}'.split('\n').first);
+    } on TimeoutException {
+      return null;
+    } on ProcessException {
+      return null;
+    }
   }
 
   /// Runs [command] through the user's shell, bounded by [shellTimeout].
