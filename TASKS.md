@@ -2228,7 +2228,7 @@ playlist button in `mini_player_bar.dart`. Part of the uncommitted player work: 
 ---
 
 ### TASK-110: Player and themes merged into `main`
-**Status:** ✅ Merged locally (push open)
+**Status:** ✅ DONE (merged and pushed)
 
 `themes-and-player` (`7fb434d`: music player, new themes, TASK-106 to TASK-109) merged into `main`.
 17 files conflicted. The branch copy of every code file already held all of `main`'s changes, so the
@@ -2238,4 +2238,4 @@ documented as `#e9e9e8`, the value in the code.
 **Verification:** `flutter analyze` clean; `flutter test` 1025 pass / 17 skipped;
 `flutter build macos --debug` succeeded. The app was not checked by hand.
 
-**Open.** Push `main`. The `kids-edition` folder still has its changes uncommitted.
+**Open.** Check the app by hand. The `kids-edition` folder still has its changes uncommitted.
