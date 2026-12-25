@@ -72,6 +72,8 @@ class TuxSoundService {
   /// cutting off a sound that is still playing.
   static Future<void> _playWithAfplay(String assetPath) async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    // `afplay` is macOS only; elsewhere the monitor stays silent.
+    if (!Platform.isMacOS) return;
     var file = _extracted[assetPath];
     if (file == null || !file.existsSync()) {
       final data = await rootBundle.load(assetPath);

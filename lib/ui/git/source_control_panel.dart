@@ -161,7 +161,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
 
         return Container(
           key: const Key('source-control-panel'),
-          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.panel(backgroundColor: uiColors['panel']),
           child: _buildBody(
             context,
             uiColors: uiColors,

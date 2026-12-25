@@ -68,13 +68,18 @@ flutter:
     # Tux status monitor sprites, adapted from SuperTux (GPL-3.0 / CC BY-SA).
     # LICENSE_TUX.txt sits in the same folder and is bundled with them.
     - assets/tux_states/
+    - assets/tux_states_pencil/
+    - assets/icons_pencil/
     # Tux status sounds: original, synthesized from math (no third-party audio).
     - assets/tux_sounds/
+    # Colored-pencil fills of the Hand Drawn theme (generated, no third-party art).
+    - assets/textures/
     # License notices of the bundled Recursive Mono Casual (SIL OFL 1.1),
     # Liga Comic Mono (MIT + Fira Code ligature glyphs) and Fira Code
     # (SIL OFL 1.1) fonts, shipped inside the app.
     - assets/fonts/OFL.txt
     - assets/fonts/LICENSE_LIGA_COMIC_MONO.txt
+    - assets/fonts/LICENSE_SPECIAL_ELITE.txt
     - assets/fonts/LICENSE_FIRA_CODE.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -110,6 +115,11 @@ flutter:
           weight: 700
     # Editor font. SIL OFL 1.1, assets/fonts/LICENSE_FIRA_CODE.txt.
     # Regular + Bold only (Fira Code has no italic): comments are synthesized.
+    # Editor font (typewriter face). Apache 2.0,
+    # assets/fonts/LICENSE_SPECIAL_ELITE.txt. Regular only.
+    - family: SpecialElite
+      fonts:
+        - asset: assets/fonts/SpecialElite-Regular.ttf
     - family: FiraCode
       fonts:
         - asset: assets/fonts/FiraCode-Regular.ttf

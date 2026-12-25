@@ -72,7 +72,7 @@ class _RetroConfirmDialog extends StatelessWidget {
       child: SizedBox(
         width: 340,
         child: Container(
-          decoration: RetroBorder.raised(backgroundColor: colors.panel),
+          decoration: RetroBorder.popup(backgroundColor: colors.panel),
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -133,7 +133,7 @@ class _RetroUnsavedDialog extends StatelessWidget {
       child: SizedBox(
         width: 340,
         child: Container(
-          decoration: RetroBorder.raised(backgroundColor: colors.panel),
+          decoration: RetroBorder.popup(backgroundColor: colors.panel),
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,

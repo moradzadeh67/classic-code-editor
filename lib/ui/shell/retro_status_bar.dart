@@ -6,6 +6,7 @@ import '../../services/git_controller.dart';
 import '../../services/lsp_service.dart';
 import '../../services/theme_service.dart';
 import '../retro/retro_border.dart';
+import '../retro/retro_colors.dart';
 
 /// Key of the Git segment (absent when no repository is shown).
 const Key kGitSegmentKey = ValueKey<String>('git-segment');
@@ -17,7 +18,13 @@ const Key kGitSegmentTextKey = ValueKey<String>('git-segment-text');
 ///
 /// A constant keeps the segments beside it from shifting while a refresh
 /// resolves; a long branch name is ellipsized instead of overflowing.
-const double kGitSegmentWidth = 150;
+const double kGitSegmentWidth = 170;
+
+/// Height of the status bar.
+const double kStatusBarHeight = 30;
+
+/// Text size of every status bar segment.
+const double kStatusBarFontSize = 14;
 
 class RetroStatusBar extends StatelessWidget {
   final String statusText;
@@ -75,9 +82,25 @@ class RetroStatusBar extends StatelessWidget {
           isAnalyzing = lsp?.isStarting ?? false;
         }
 
+        // Each non-zero count gets its own color; zero stays plain text.
+        TextStyle? countStyle(int count, Color color) => count > 0
+            ? TextStyle(color: color, fontWeight: FontWeight.bold)
+            : null;
         final analysisText = isAnalyzing
-            ? 'Analyzing...'
-            : 'Errors: $errors, Warnings: $warnings';
+            ? const TextSpan(text: 'Analyzing...')
+            : TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Errors: $errors',
+                    style: countStyle(errors, ThemeService.errorCountColor),
+                  ),
+                  const TextSpan(text: ', '),
+                  TextSpan(
+                    text: 'Warnings: $warnings',
+                    style: countStyle(warnings, ThemeService.warningCountColor),
+                  ),
+                ],
+              );
 
         final lspText = lsp?.statusLabel ?? 'LSP: Stopped';
         final lspConnected = lsp?.isConnected ?? false;
@@ -88,10 +111,9 @@ class RetroStatusBar extends StatelessWidget {
         final gitLabel = git?.statusLabel;
         final gitTooltip = git?.tooltipText ?? '';
 
-        // Compact, matching the classic Windows 9x status bar (~22-24px).
         return Container(
-          height: 26,
-          decoration: RetroBorder.raised(
+          height: kStatusBarHeight,
+          decoration: RetroBorder.bar(
             backgroundColor: ThemeService.instance.uiColors['panel'],
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
@@ -101,14 +123,17 @@ class RetroStatusBar extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _segment(
-                  child: Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.w400,
-                      fontFamily: 'Arial',
-                      height: 1.0,
-                      color: textColor,
+                  cell: 0,
+                  child: _lowered(
+                    Text(
+                      statusText,
+                      style: TextStyle(
+                        fontSize: kStatusBarFontSize,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: 'Arial',
+                        height: 1.0,
+                        color: textColor,
+                      ),
                     ),
                   ),
                 ),
@@ -117,14 +142,19 @@ class RetroStatusBar extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _segment(
-                  child: Text(
-                    analysisText,
-                    style: TextStyle(
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.w400,
-                      fontFamily: 'Arial',
-                      height: 1.0,
-                      color: errors > 0 ? const Color(0xFFCC0000) : textColor,
+                  cell: 1,
+                  child: _lowered(
+                    Text.rich(
+                      analysisText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kStatusBarFontSize,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: 'Arial',
+                        height: 1.0,
+                        color: textColor,
+                      ),
                     ),
                   ),
                 ),
@@ -139,22 +169,25 @@ class RetroStatusBar extends StatelessWidget {
                     onTap: onGitSegmentTap,
                     behavior: HitTestBehavior.opaque,
                     child: _segment(
+                      cell: 2,
                       key: kGitSegmentKey,
                       width: kGitSegmentWidth,
                       child: Tooltip(
                         message: gitTooltip,
-                        child: Text(
-                          gitLabel,
-                          key: kGitSegmentTextKey,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.0,
-                            fontWeight: FontWeight.w400,
-                            fontFamily: 'Arial',
-                            height: 1.0,
-                            color: textColor,
+                        child: _lowered(
+                          Text(
+                            gitLabel,
+                            key: kGitSegmentTextKey,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: kStatusBarFontSize,
+                              fontWeight: FontWeight.w400,
+                              fontFamily: 'Arial',
+                              height: 1.0,
+                              color: textColor,
+                            ),
                           ),
                         ),
                       ),
@@ -164,15 +197,16 @@ class RetroStatusBar extends StatelessWidget {
                 const SizedBox(width: 4),
               ],
               _segment(
-                width: 110,
+                cell: 3,
+                width: 130,
                 child: Tooltip(
                   message: lsp?.statusDetail ?? '',
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 8,
-                        height: 8,
+                        width: 10,
+                        height: 10,
                         decoration: BoxDecoration(
                           border: Border.all(
                             color:
@@ -192,14 +226,16 @@ class RetroStatusBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Expanded(
-                        child: Text(
-                          lspText,
-                          style: TextStyle(
-                            fontSize: 11.0,
-                            fontWeight: FontWeight.w400,
-                            fontFamily: 'Arial',
-                            height: 1.0,
-                            color: textColor,
+                        child: _lowered(
+                          Text(
+                            lspText,
+                            style: TextStyle(
+                              fontSize: kStatusBarFontSize - 1,
+                              fontWeight: FontWeight.w400,
+                              fontFamily: 'Arial',
+                              height: 1.0,
+                              color: textColor,
+                            ),
                           ),
                         ),
                       ),
@@ -209,17 +245,20 @@ class RetroStatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               _segment(
-                width: 100,
+                cell: 4,
+                width: 115,
                 alignment: Alignment.centerRight,
-                child: Text(
-                  positionText,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w400,
-                    fontFamily: 'Arial',
-                    height: 1.0,
-                    color: textColor,
+                child: _lowered(
+                  Text(
+                    positionText,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: kStatusBarFontSize,
+                      fontWeight: FontWeight.w400,
+                      fontFamily: 'Arial',
+                      height: 1.0,
+                      color: textColor,
+                    ),
                   ),
                 ),
               ),
@@ -230,10 +269,20 @@ class RetroStatusBar extends StatelessWidget {
     );
   }
 
+  /// Puts a segment's text 1 px lower, where Arial sits centered. Hand Drawn
+  /// is left as it is.
+  Widget _lowered(Widget text) => Transform.translate(
+    offset: ThemeService.instance.currentTheme == ThemeType.handDrawn
+        ? Offset.zero
+        : const Offset(0, 1),
+    child: text,
+  );
+
   Widget _segment({
     Key? key,
     required Widget child,
     double? width,
+    int cell = 0,
     Alignment alignment = Alignment.centerLeft,
   }) {
     return Container(
@@ -241,7 +290,11 @@ class RetroStatusBar extends StatelessWidget {
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       alignment: alignment,
-      decoration: RetroBorder.sunken(),
+      decoration: RetroBorder.sunken(
+        backgroundColor:
+            ThemeService.instance.colors.statusCells?[cell] ??
+            RetroColors.button,
+      ),
       child: child,
     );
   }

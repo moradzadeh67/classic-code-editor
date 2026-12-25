@@ -7,6 +7,7 @@ import 'package:highlight/languages/python.dart';
 
 import '../models/language_config.dart';
 import '../models/syntax_scheme.dart';
+import '../ui/editor/bracket_code_controller.dart';
 
 void registerHighlightLanguages() {
   MultiLanguageHighlighter.patchSymbolModes();
@@ -28,6 +29,9 @@ class MultiLanguageHighlighter {
 
   /// `$name` / `${expr}` inside a string in Standard.
   static const Color interpolationColor = Color(0xFF0277BD);
+
+  /// Backslash escapes (`\n`, `\t`, `\\`) inside a string in Standard.
+  static const Color escapeColor = Color(0xFF1A1AFF);
 
   /// `true` / `false` / `null` in Standard (numbers had this color before).
   static const Color literalColor = Color(0xFFE65100);
@@ -70,6 +74,8 @@ class MultiLanguageHighlighter {
     // String interpolation expressions ($variable or ${expression}) emit 'subst',
     // with their own color so they stand out from the string around them.
     'subst': _SyntaxCategory.interpolation,
+    // `\n`, `\t`, `\x41` ... (see [_patchEscapeModes]).
+    'escape': _SyntaxCategory.escape,
     'title': _SyntaxCategory.functionTitle,
     'title.function': _SyntaxCategory.functionTitle,
     'function': _SyntaxCategory.function,
@@ -107,6 +113,13 @@ class MultiLanguageHighlighter {
   /// before this setting existed.
   static const Set<String> _unstyledInStandard = {'doctag'};
 
+  static const Set<_SyntaxCategory> _bracketCategories = {
+    _SyntaxCategory.punctuation,
+    _SyntaxCategory.curlyBrace,
+    _SyntaxCategory.squareBracket,
+    _SyntaxCategory.entryPoint,
+  };
+
   /// Colors of the classic (Standard) palette, per category.
   ///
   /// These values are what `View > Syntax Colors > Standard` renders; change
@@ -124,15 +137,16 @@ class MultiLanguageHighlighter {
     ),
     _SyntaxCategory.string: TextStyle(color: stringColor),
     // Numbers, operators and every bracket are never bold, in any scheme or
-    // font (Recursive Mono Casual resolves w600 to its Bold face).
+    // font. Every bold word uses the real Bold weight (never w600), so all five
+    // fonts embolden exactly the same words.
     _SyntaxCategory.number: TextStyle(color: numberColor),
     _SyntaxCategory.type: TextStyle(
       color: typeColor,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.builtIn: TextStyle(
       color: typeColor,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.className: TextStyle(
       color: Color(0xFF006699),
@@ -167,6 +181,7 @@ class MultiLanguageHighlighter {
     ),
     _SyntaxCategory.variable: TextStyle(color: variableColor),
     _SyntaxCategory.interpolation: TextStyle(color: interpolationColor),
+    _SyntaxCategory.escape: TextStyle(color: escapeColor),
     // The one deliberate addition to the classic palette (Rule 13): only
     // `main(` uses it, every other token is unchanged.
     _SyntaxCategory.entryPoint: TextStyle(
@@ -175,7 +190,7 @@ class MultiLanguageHighlighter {
     ),
   };
 
-  /// The Colorful scheme: accent colors tuned for the shared `#fbfbf9`
+  /// The Colorful scheme: accent colors tuned for the shared `#e9e9e8`
   /// editor background (see `kEditorBackgroundColor`).
   ///
   /// Identifiers and parameter lists keep the default text color, which is what
@@ -203,6 +218,7 @@ class MultiLanguageHighlighter {
       fontStyle: FontStyle.italic,
     ),
     _SyntaxCategory.interpolation: TextStyle(color: Color(0xFFB71C1C)),
+    _SyntaxCategory.escape: TextStyle(color: Color(0xFFD6006E)),
     _SyntaxCategory.operator: TextStyle(color: colorfulOperatorColor),
     _SyntaxCategory.punctuation: TextStyle(color: Color(0xFF031CFC)),
     _SyntaxCategory.curlyBrace: TextStyle(color: colorfulCurlyBraceColor),
@@ -226,7 +242,7 @@ class MultiLanguageHighlighter {
   /// `#5C5239` numbers, olive-green strings, burnt-brown calls, `#FF00F2`
   /// operators and separators (`;` `:` `,` `.`) and one `#3C00FF` for every
   /// bracket.
-  /// Identifiers are pure black. Shown on the same `#fbfbf9` editor
+  /// Identifiers are pure black. Shown on the same `#e9e9e8` editor
   /// background.
   static const Map<_SyntaxCategory, TextStyle> _earthStyleByCategory = {
     _SyntaxCategory.keyword: TextStyle(
@@ -242,12 +258,12 @@ class MultiLanguageHighlighter {
     _SyntaxCategory.builtIn: TextStyle(color: Color(0xFF8800FF)),
     _SyntaxCategory.className: TextStyle(
       color: Color(0xFF9C1C8C),
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.function: TextStyle(color: Color(0xFFA24B08)),
     _SyntaxCategory.functionTitle: TextStyle(
       color: Color(0xFFA24B08),
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.preprocessor: TextStyle(color: Color(0xFFB8860B)),
     _SyntaxCategory.annotation: TextStyle(color: Color(0xFF006E78)),
@@ -256,6 +272,7 @@ class MultiLanguageHighlighter {
       fontStyle: FontStyle.italic,
     ),
     _SyntaxCategory.interpolation: TextStyle(color: Color(0xFF0277BD)),
+    _SyntaxCategory.escape: TextStyle(color: Color(0xFFC25A00)),
     _SyntaxCategory.operator: TextStyle(color: Color(0xFFFF00F2)),
     _SyntaxCategory.punctuation: TextStyle(color: Color(0xFF3C00FF)),
     // Braces and square brackets share the parentheses' blue.
@@ -274,11 +291,172 @@ class MultiLanguageHighlighter {
     ),
   };
 
+  /// The Nordic scheme: calm, cool, muted tones (indigo keywords, jade strings,
+  /// rose numbers, teal types, slate operators) with near-black identifiers.
+  /// Bold words are the same as in every other scheme.
+  static const Map<_SyntaxCategory, TextStyle> _nordicStyleByCategory = {
+    _SyntaxCategory.keyword: TextStyle(
+      color: Color(0xFF2F4F9E),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.literal: TextStyle(
+      color: Color(0xFF7A4FA0),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.string: TextStyle(color: Color(0xFF2E8B6F)),
+    _SyntaxCategory.number: TextStyle(color: Color(0xFFC2587A)),
+    _SyntaxCategory.type: TextStyle(
+      color: Color(0xFF1F7F99),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.builtIn: TextStyle(
+      color: Color(0xFF6A5ACD),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.className: TextStyle(
+      color: Color(0xFF1F7F99),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.function: TextStyle(color: Color(0xFF2C6FBB)),
+    _SyntaxCategory.functionTitle: TextStyle(
+      color: Color(0xFF2C6FBB),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.preprocessor: TextStyle(
+      color: Color(0xFF8A6BB8),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.annotation: TextStyle(
+      color: Color(0xFF9A7B2F),
+      fontWeight: FontWeight.bold,
+    ),
+    _SyntaxCategory.docComment: TextStyle(
+      color: Color(0xFF5F8AA8),
+      fontStyle: FontStyle.italic,
+    ),
+    _SyntaxCategory.interpolation: TextStyle(color: Color(0xFFD1495B)),
+    _SyntaxCategory.escape: TextStyle(color: Color(0xFFB4558C)),
+    _SyntaxCategory.operator: TextStyle(color: Color(0xFF5A7D9A)),
+    _SyntaxCategory.punctuation: TextStyle(color: Color(0xFF4A5568)),
+    _SyntaxCategory.curlyBrace: TextStyle(color: Color(0xFF6B7FA3)),
+    _SyntaxCategory.squareBracket: TextStyle(color: Color(0xFF6B7FA3)),
+    _SyntaxCategory.comment: TextStyle(
+      color: Color(0xFF7C8B99),
+      fontStyle: FontStyle.italic,
+    ),
+    _SyntaxCategory.params: TextStyle(color: Color(0xFF1F2933)),
+    _SyntaxCategory.variable: TextStyle(color: Color(0xFF1F2933)),
+    _SyntaxCategory.entryPoint: TextStyle(
+      color: entryPointColor,
+      fontWeight: FontWeight.bold,
+    ),
+  };
+
+  // The same four schemes in neon chalk, for a dark editor. Only the colors
+  // differ; weights and italics stay those of the light palettes.
+
+  static const Map<_SyntaxCategory, Color> _standardChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFFFF5CE1),
+    _SyntaxCategory.literal: Color(0xFFFF7D4D),
+    _SyntaxCategory.string: Color(0xFFFFF06A),
+    _SyntaxCategory.number: Color(0xFFFF9F1C),
+    _SyntaxCategory.type: Color(0xFF00F5C4),
+    _SyntaxCategory.builtIn: Color(0xFF00F5C4),
+    _SyntaxCategory.className: Color(0xFF8FD8FF),
+    _SyntaxCategory.function: Color(0xFF45AAFF),
+    _SyntaxCategory.functionTitle: Color(0xFF45AAFF),
+    _SyntaxCategory.params: Color(0xFFA9C0FF),
+    _SyntaxCategory.operator: Color(0xFF39FF14),
+    _SyntaxCategory.punctuation: Color(0xFFB78CFF),
+    _SyntaxCategory.curlyBrace: Color(0xFFB78CFF),
+    _SyntaxCategory.squareBracket: Color(0xFFB78CFF),
+    _SyntaxCategory.comment: Color(0xFF77776F),
+    _SyntaxCategory.docComment: Color(0xFF6F86D6),
+    _SyntaxCategory.annotation: Color(0xFFFFC98A),
+    _SyntaxCategory.preprocessor: Color(0xFFFF7070),
+    _SyntaxCategory.variable: Color(0xFFDCE6FF),
+  };
+
+  static const Map<_SyntaxCategory, Color> _colorfulChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFFCB7DFF),
+    _SyntaxCategory.literal: Color(0xFFFFCF99),
+    _SyntaxCategory.string: Color(0xFF3DFFA2),
+    _SyntaxCategory.number: Color(0xFFFF8552),
+    _SyntaxCategory.type: Color(0xFF2EE6D6),
+    _SyntaxCategory.builtIn: Color(0xFFFF5AA5),
+    _SyntaxCategory.className: Color(0xFF2EE6D6),
+    _SyntaxCategory.function: Color(0xFF8CB4FF),
+    _SyntaxCategory.functionTitle: Color(0xFF8CB4FF),
+    _SyntaxCategory.params: Color(0xFFF4F1EA),
+    _SyntaxCategory.operator: Color(0xFFFFE600),
+    _SyntaxCategory.punctuation: Color(0xFF00BFFF),
+    _SyntaxCategory.curlyBrace: Color(0xFF8CF5FF),
+    _SyntaxCategory.squareBracket: Color(0xFF8CF5FF),
+    _SyntaxCategory.comment: Color(0xFF77776F),
+    _SyntaxCategory.docComment: Color(0xFF6F86D6),
+    _SyntaxCategory.annotation: Color(0xFFFFC247),
+    _SyntaxCategory.preprocessor: Color(0xFFA79BFF),
+    _SyntaxCategory.variable: Color(0xFFF4F1EA),
+  };
+
+  static const Map<_SyntaxCategory, Color> _earthChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFFFF5F85),
+    _SyntaxCategory.literal: Color(0xFF6FC3FF),
+    _SyntaxCategory.string: Color(0xFFC6FF3D),
+    _SyntaxCategory.number: Color(0xFFEADCA6),
+    _SyntaxCategory.type: Color(0xFFFFB5F2),
+    _SyntaxCategory.builtIn: Color(0xFFC795FF),
+    _SyntaxCategory.className: Color(0xFFFFB5F2),
+    _SyntaxCategory.function: Color(0xFFFFA35C),
+    _SyntaxCategory.functionTitle: Color(0xFFFFA35C),
+    _SyntaxCategory.params: Color(0xFFF4F1EA),
+    _SyntaxCategory.operator: Color(0xFFFF55E9),
+    _SyntaxCategory.punctuation: Color(0xFF98A1FF),
+    _SyntaxCategory.curlyBrace: Color(0xFF98A1FF),
+    _SyntaxCategory.squareBracket: Color(0xFF98A1FF),
+    _SyntaxCategory.comment: Color(0xFF8A7056),
+    _SyntaxCategory.docComment: Color(0xFF9079BE),
+    _SyntaxCategory.annotation: Color(0xFF3DF5C6),
+    _SyntaxCategory.preprocessor: Color(0xFFFFD23F),
+    _SyntaxCategory.variable: Color(0xFFF4F1EA),
+  };
+
+  static const Map<_SyntaxCategory, Color> _nordicChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFF78A6FF),
+    _SyntaxCategory.literal: Color(0xFFD592FF),
+    _SyntaxCategory.string: Color(0xFF4DFFC3),
+    _SyntaxCategory.number: Color(0xFFFF86B4),
+    _SyntaxCategory.type: Color(0xFF38D9FF),
+    _SyntaxCategory.builtIn: Color(0xFFAFA2FF),
+    _SyntaxCategory.className: Color(0xFF38D9FF),
+    _SyntaxCategory.function: Color(0xFFA3D2FF),
+    _SyntaxCategory.functionTitle: Color(0xFFA3D2FF),
+    _SyntaxCategory.params: Color(0xFFF4F1EA),
+    _SyntaxCategory.operator: Color(0xFF7FE8D0),
+    _SyntaxCategory.punctuation: Color(0xFFE3E9FF),
+    _SyntaxCategory.curlyBrace: Color(0xFFA9BCE8),
+    _SyntaxCategory.squareBracket: Color(0xFFA9BCE8),
+    _SyntaxCategory.comment: Color(0xFF6E7F8E),
+    _SyntaxCategory.docComment: Color(0xFF5C8AAA),
+    _SyntaxCategory.annotation: Color(0xFFFFD87A),
+    _SyntaxCategory.preprocessor: Color(0xFFCFAEFF),
+    _SyntaxCategory.variable: Color(0xFFF4F1EA),
+  };
+
+  static Color? _chalk(SyntaxScheme scheme, _SyntaxCategory category) =>
+      switch (scheme) {
+        SyntaxScheme.standard => _standardChalkColors,
+        SyntaxScheme.colorful => _colorfulChalkColors,
+        SyntaxScheme.earth => _earthChalkColors,
+        SyntaxScheme.nordic => _nordicChalkColors,
+      }[category];
+
   static Map<_SyntaxCategory, TextStyle> _stylesFor(SyntaxScheme scheme) =>
       switch (scheme) {
         SyntaxScheme.standard => _standardStyleByCategory,
         SyntaxScheme.colorful => _colorfulStyleByCategory,
         SyntaxScheme.earth => _earthStyleByCategory,
+        SyntaxScheme.nordic => _nordicStyleByCategory,
       };
 
   /// Token-class styles for the editor, built from one class → category mapping.
@@ -288,9 +466,15 @@ class MultiLanguageHighlighter {
   /// [boldKeywords] false the keyword category keeps its color but is painted
   /// at normal weight; the editor passes false for Menlo and Recursive Mono
   /// Casual (their bold faces read too heavy) and true only for Monaco.
+  /// [bracketStroke] thickens `( )`, `{ }`, `[ ]` and `main(){ }` by that many
+  /// pixels to the right. The editor uses it with Special Elite, whose brackets
+  /// are very thin: the font has one weight, and Flutter does not synthesize a
+  /// bold one for it. Unblurred shadows change no metric of the text.
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
     bool boldKeywords = true,
+    double bracketStroke = 0,
+    bool dark = false,
   ]) {
     final standard = scheme == SyntaxScheme.standard;
     final byCategory = _stylesFor(scheme);
@@ -300,8 +484,19 @@ class MultiLanguageHighlighter {
       if (standard && _unstyledInStandard.contains(className)) return;
       var style = byCategory[category];
       if (style == null) return;
+      if (dark) {
+        style = style.copyWith(color: _chalk(scheme, category) ?? style.color);
+      }
       if (!boldKeywords && category == _SyntaxCategory.keyword) {
         style = style.copyWith(fontWeight: FontWeight.normal);
+      }
+      if (bracketStroke > 0 && _bracketCategories.contains(category)) {
+        final offset = Offset(bracketStroke, bracketStroke * 0.4);
+        // To the right only: a copy to the left ran `(` into a wide letter
+        // before it, as in `printf(`.
+        style = style.copyWith(
+          shadows: [Shadow(color: style.color!, offset: offset)],
+        );
       }
       styles[className] = style;
     });
@@ -796,8 +991,95 @@ class MultiLanguageHighlighter {
       functionMode.compiled = false;
     }
 
+    _patchEscapeModes();
+
     dart.compiled = false;
     cpp.compiled = false; // recompile everything touched above
+  }
+
+  /// Gives backslash escapes inside strings their own `escape` class.
+  ///
+  /// The stock grammars already match them (so `\"` does not close a string)
+  /// but leave the rule unnamed, so it rendered in the string color. Raw
+  /// strings (`r'...'`) have no escapes and keep the string color.
+  static void _patchEscapeModes() {
+    const stockEscape = r'\\[\s\S]';
+    final escape = Mode(
+      className: 'escape',
+      begin:
+          r'\\(?:x[0-9A-Fa-f]{1,2}|u\{[0-9A-Fa-f]{1,6}\}|u[0-9A-Fa-f]{4}|'
+          r'U[0-9A-Fa-f]{8}|N\{[A-Za-z0-9 \-]+\}|[0-7]{1,3}|[\s\S])',
+      relevance: 0,
+    );
+
+    List<Mode?>? named(List<Mode?>? rules) => rules == null
+        ? null
+        : [
+            for (final m in rules)
+              m != null && m.className == null && m.begin == stockEscape
+                  ? escape
+                  : m,
+          ];
+
+    // Variants are copied: some are objects shared with other grammars
+    // (`QUOTE_STRING_MODE`).
+    void nameEscapes(Mode string) {
+      string.contains = named(string.contains);
+      string.variants = [
+        for (final v in string.variants!)
+          v == null || v.contains == null
+              ? v
+              : (Mode.inherit(v)..contains = named(v.contains)),
+      ];
+    }
+
+    nameEscapes(dart.refs!['~contains~0']!);
+
+    // Python's raw prefixes share their rules with the cooked ones, so raw
+    // variants keeping the unnamed escape are put ahead of the stock list.
+    final pyString = python.refs!['~contains~3']!;
+    final stock = Mode(begin: stockEscape, relevance: 0);
+    final prompt = Mode(ref: '~contains~0');
+    final braces = [
+      Mode(ref: '~contains~3~variants~2~contains~2'),
+      Mode(ref: '~contains~3~variants~2~contains~3'),
+    ];
+    final rawVariants = <Mode>[
+      for (final (prefix, rules) in [
+        (r'(?:[uUbB]?[rR]|[rR][bB])', <Mode>[]),
+        (r'(?:[fF][rR]|[rR][fF])', braces),
+      ])
+        for (final quote in const ["'''", '"""', "'", '"'])
+          Mode(
+            begin: '$prefix$quote',
+            end: quote,
+            contains: [stock, if (quote.length == 3) prompt, ...rules],
+          ),
+    ];
+    nameEscapes(pyString);
+    pyString.variants = [...rawVariants, ...pyString.variants!];
+
+    nameEscapes(cpp.refs!['~contains~0~contains~4']!);
+    final cppString = cpp.refs!['~contains~0~contains~4~variants~0']!;
+    cppString.contains = named(cppString.contains);
+
+    // `'\n'`: the stock rule takes the whole literal as one lexeme. Here the
+    // opening quote is consumed first, then `starts` lexes the escape and the
+    // closing quote, which ends the literal too.
+    final charBody = Mode(end: "'", endsParent: true, contains: [escape]);
+    cpp.refs!['~contains~0~contains~4']!.variants!.insert(
+      0,
+      Mode(
+        begin:
+            r"(?:u8?|U|L)?'\\(?:x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|"
+            r"U[0-9A-Fa-f]{8}|[0-7]{1,3}|\S)'",
+        returnBegin: true,
+        end: "'",
+        contains: [
+          Mode(begin: r"(?:u8?|U|L)?'", starts: charBody, relevance: 0),
+        ],
+      ),
+    );
   }
 
   static Mode getModeForLanguage(String highlightLanguage) {
@@ -832,7 +1114,7 @@ class MultiLanguageHighlighter {
       preferredLanguage: preferredLanguage,
     ).language;
     final mode = getModeForLanguage(config.highlightLanguage);
-    return CodeController(text: text, language: mode);
+    return BracketCodeController(text: text, language: mode);
   }
 }
 
@@ -898,6 +1180,9 @@ enum _SyntaxCategory {
 
   /// `$name` and `${expr}` (Dart) / `{expr}` (Python f-strings) in strings.
   interpolation,
+
+  /// Backslash escapes inside strings (`\n`).
+  escape,
 
   /// `main` where a Dart / C / C++ program starts.
   entryPoint,

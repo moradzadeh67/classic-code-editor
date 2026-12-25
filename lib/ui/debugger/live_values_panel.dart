@@ -97,7 +97,6 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
       listenable: ThemeService.instance,
       builder: (context, _) {
         final ui = ThemeService.instance.uiColors;
-        final text = ui['text'];
         final variables = _variables;
         final returned = _returned;
         final waiting = variables.isEmpty && returned == null;
@@ -106,11 +105,11 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
           fontSize: 12,
           fontFamily: 'Menlo',
           fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-          color: text,
+          color: ThemeService.liveValuesText,
         );
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: ui['panel']),
+          decoration: RetroBorder.panel(backgroundColor: ui['panel']),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -123,11 +122,15 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                     Expanded(
                       child: Text(
                         'Live Values',
+                        // Not 12: in Arial Bold 12 the dot of the "i"
+                        // fuses with its stem and reads as an "l".
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           fontFamily: 'Arial',
-                          color: text,
+                          color: ThemeService.instance.colors.dark
+                              ? ThemeService.instance.colors.selection
+                              : ThemeService.liveValuesTitle,
                         ),
                       ),
                     ),
@@ -147,7 +150,9 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Arial',
-                                color: text,
+                                color: ThemeService.instance.colors.dark
+                                    ? ThemeService.instance.colors.selection
+                                    : ThemeService.liveValuesTitle,
                               ),
                             ),
                           ),
@@ -158,48 +163,53 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                 ),
               ),
               Expanded(
-                child: waiting
-                    ? Center(
-                        child: Text(
-                          widget.debugger.state == DebugState.inactive
-                              ? 'No values yet.'
-                              : 'Waiting for the program...',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'Arial',
-                            color: text?.withValues(alpha: 0.6),
+                child: ColoredBox(
+                  color: ThemeService.liveValuesBackground,
+                  child: waiting
+                      ? Center(
+                          child: Text(
+                            widget.debugger.state == DebugState.inactive
+                                ? 'No values yet.'
+                                : 'Waiting for the program...',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'Arial',
+                              color: ThemeService.liveValuesText.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
                           ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          children: [
+                            if (returned != null)
+                              Padding(
+                                key: const ValueKey('live-return'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                child: Text(
+                                  returned.toString(),
+                                  style: code(bold: true),
+                                ),
+                              ),
+                            for (final v in variables)
+                              Padding(
+                                key: ValueKey<String>('live-${v.name}'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                child: Text(
+                                  '${v.name} = ${v.value}',
+                                  style: code(),
+                                ),
+                              ),
+                          ],
                         ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        children: [
-                          if (returned != null)
-                            Padding(
-                              key: const ValueKey('live-return'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              child: Text(
-                                returned.toString(),
-                                style: code(bold: true),
-                              ),
-                            ),
-                          for (final v in variables)
-                            Padding(
-                              key: ValueKey<String>('live-${v.name}'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              child: Text(
-                                '${v.name} = ${v.value}',
-                                style: code(),
-                              ),
-                            ),
-                        ],
-                      ),
+                ),
               ),
             ],
           ),

@@ -68,12 +68,12 @@ void main() {
     final frameBorder = (frame.decoration! as BoxDecoration).border! as Border;
     final fieldBorder = (field.decoration! as BoxDecoration).border! as Border;
     // A dark outer line and a light inner line, identical on every side.
-    for (final border in <Border>[frameBorder, fieldBorder]) {
-      expect(border.isUniform, isTrue);
-      expect(border.top.width, 2);
-    }
+    expect(frameBorder.isUniform, isTrue);
+    expect(frameBorder.top.width, 2);
+    expect(fieldBorder.isUniform, isTrue);
+    expect(fieldBorder.top.width, 3);
     expect(frameBorder.top.color, RetroColors.borderDark);
-    expect(fieldBorder.top.color, RetroColors.borderLight);
+    expect(fieldBorder.top.color, const Color(0xFFFFFFFF));
     expect(
       (frame.decoration! as BoxDecoration).borderRadius,
       BorderRadius.zero,
@@ -171,15 +171,24 @@ void main() {
       return (field.decoration! as BoxDecoration).color!;
     }
 
-    testWidgets('idle uses each theme\'s panel and text color', (tester) async {
+    testWidgets('idle uses each theme\'s banner or panel colors', (
+      tester,
+    ) async {
       await pumpMonitor(tester);
       final seen = <Color>{};
       for (final theme in ThemeType.values) {
         ThemeService.instance.switchTheme(theme);
         await tester.pump();
-        final ui = ThemeService.instance.uiColors;
-        expect(fieldColor(tester), ui['panel'], reason: theme.name);
-        expect(messageText(tester).style?.color, ui['text']);
+        final colors = ThemeService.instance.colors;
+        expect(
+          fieldColor(tester),
+          colors.banner ?? colors.panel,
+          reason: theme.name,
+        );
+        expect(
+          messageText(tester).style?.color,
+          colors.bannerText ?? colors.text,
+        );
         seen.add(fieldColor(tester));
       }
       expect(seen, hasLength(ThemeType.values.length));

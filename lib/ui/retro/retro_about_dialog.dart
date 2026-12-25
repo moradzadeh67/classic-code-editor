@@ -21,7 +21,8 @@ const String kFontsCredit =
     'Fonts: Recursive Mono Casual (OFL 1.1), Fira Code (OFL 1.1, '
     'github.com/tonsky/FiraCode), Liga Comic Mono (MIT, '
     'github.com/wayou/comic-mono-font; based on Comic Mono by dtinth and '
-    'Comic Shanns by Shannon Miwa, ligatures from Fira Code).';
+    'Comic Shanns by Shannon Miwa, ligatures from Fira Code), Special Elite '
+    '(Apache 2.0, Astigmatic).';
 
 /// Shows a retro 90s-styled "About Classic Code Editor" dialog.
 void showRetroAboutDialog(BuildContext context, {int initialTab = 0}) {
@@ -60,7 +61,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
       insetPadding: const EdgeInsets.all(20),
       child: Container(
         width: 560,
-        decoration: RetroBorder.raised(backgroundColor: colors.panel),
+        decoration: RetroBorder.popup(backgroundColor: colors.panel),
         padding: const EdgeInsets.all(4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -73,7 +74,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
               color: colors.selection,
               child: Row(
                 children: [
-                  const Icon(Icons.code, size: 14, color: Colors.white),
+                  Icon(Icons.code, size: 14, color: colors.menuActiveText),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -95,13 +96,16 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
                         backgroundColor: colors.panel,
                       ),
                       child: Center(
-                        child: Text(
-                          '×',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            height: 1.0,
-                            color: colors.text,
+                        child: Transform.translate(
+                          offset: RetroBorder.contentShift(),
+                          child: Text(
+                            '×',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              height: 1.0,
+                              color: colors.text,
+                            ),
                           ),
                         ),
                       ),
@@ -180,15 +184,18 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: isActive
-            ? RetroBorder.sunken(backgroundColor: colors.panel)
-            : RetroBorder.raised(backgroundColor: colors.panel),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-            fontFamily: 'Arial',
-            color: colors.text,
+            ? RetroBorder.tab(active: true)
+            : RetroBorder.tab(active: false),
+        child: Transform.translate(
+          offset: RetroBorder.contentShift(),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+              fontFamily: 'Arial',
+              color: (isActive ? colors.activeTabText : null) ?? colors.text,
+            ),
           ),
         ),
       ),
@@ -208,13 +215,16 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
               height: 52,
               decoration: RetroBorder.raised(backgroundColor: colors.panel),
               child: Center(
-                child: Image.asset(
-                  'assets/branding/about-logo.png',
-                  width: 46,
-                  height: 46,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Icon(Icons.terminal, size: 32, color: colors.selection),
+                child: Transform.translate(
+                  offset: RetroBorder.contentShift(),
+                  child: Image.asset(
+                    'assets/branding/about-logo.png',
+                    width: 46,
+                    height: 46,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                        Icon(Icons.terminal, size: 32, color: colors.selection),
+                  ),
                 ),
               ),
             ),
@@ -368,7 +378,11 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('Cmd + L', 'Go to Line'),
         ('Cmd + /', 'Toggle Comment'),
         ('Ctrl + D', 'Duplicate Line (also Cmd + Shift + D)'),
+        ('Option + ↑ / ↓', 'Move Line Up / Down'),
+        ('Cmd + Shift + K', 'Delete Line'),
+        ('J + H together', 'Go to Start of Line'),
         ('J + K together', 'Go to End of Line'),
+        ('J + L together', 'Go to Next Line'),
         ('F + D together', 'Move Caret One Character Forward'),
         ('S + D together', 'Move Caret One Character Back'),
         ('Tab', 'Indent Line / Selection'),
@@ -389,7 +403,16 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('Escape', 'Dismiss Autocomplete / Tooltip'),
       ],
     ),
-    ('Run', [('F5', 'Run Active Code File')]),
+    (
+      'Run & Debug',
+      [
+        ('F5', 'Run Active Code File'),
+        ('F9', 'Toggle Breakpoint'),
+        ('F10', 'Step Over'),
+        ('F11', 'Step Into'),
+        ('Shift + F11', 'Step Out'),
+      ],
+    ),
     (
       'File Explorer & Source Control',
       [
@@ -440,13 +463,16 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
             width: 150,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: RetroBorder.raised(backgroundColor: colors.panel),
-            child: Text(
-              keys,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Menlo',
-                color: colors.text,
+            child: Transform.translate(
+              offset: RetroBorder.contentShift(),
+              child: Text(
+                keys,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Menlo',
+                  color: colors.text,
+                ),
               ),
             ),
           ),

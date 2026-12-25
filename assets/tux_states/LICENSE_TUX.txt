@@ -56,3 +56,10 @@ The source sprites were cropped to the head/face using nearest-neighbor
 resizing to 60x60 pixels, converted to a 255-color indexed palette with
 1-bit transparency, and assembled into looping GIF animations at 250 ms
 per frame with disposal method 2.
+
+Colored-pencil versions
+-----------------------
+The six GIFs in assets/tux_states_pencil/ are redrawn in a colored-pencil style
+from the adapted GIFs above (180x180, same frame timing). They are derivative
+works of the same SuperTux artwork and are provided under the same
+GPL-3.0 / CC BY-SA terms.

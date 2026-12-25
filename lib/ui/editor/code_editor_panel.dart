@@ -32,11 +32,13 @@ import '../../utils/toggle_comment.dart';
 import 'package:flutter_code_editor/src/code_field/actions/comment_uncomment.dart';
 
 import '../../utils/multi_language_highlighter.dart';
+import '../retro/canvas_pattern.dart';
 import '../retro/retro_border.dart';
 import 'autocomplete_popup.dart';
 import 'completion_doc_panel.dart';
 import 'editor_context_menu.dart';
 import 'hover_tooltip.dart';
+import '../retro/pencil_textures.dart';
 
 /// Font size of the code editor's text.
 ///
@@ -123,7 +125,7 @@ class GutterDiagnosticTooltip extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(maxWidth: 340),
               padding: const EdgeInsets.all(6),
-              decoration: RetroBorder.raised(
+              decoration: RetroBorder.popup(
                 backgroundColor: uiColors['editorBackground'],
               ),
               child: Column(
@@ -183,13 +185,10 @@ const StrutStyle editorStrutStyle = StrutStyle(
 const double gutterWidth = 52.0;
 const double gutterGap = 4.0;
 
-/// Space reserved at the right edge of every gutter row.
-///
-/// On desktop, Material's scroll behaviour wraps the gutter's [ListView] in a
-/// [Scrollbar], so that slider is painted on the right edge of the gutter.
-/// Reserving this strip keeps the slider from painting over the breakpoint
-/// bullet; the line numbers sit on the left of the row, out of its way.
-const double gutterScrollbarInset = 10.0;
+/// Width of the gutter's breakpoint strip, the darker column left of the
+/// numbers, for a gutter [gutterWidth] wide (16 px at the default size).
+double gutterStripWidth(double gutterWidth) =>
+    (gutterWidth * 16 / 58).roundToDouble();
 
 /// Font size of the gutter's line numbers.
 const double lineNumberFontSize = 11.0;
@@ -2214,8 +2213,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   }
 
   /// Two-key chords (physical keys, so they work on any keyboard layout). Each
-  /// one moves the caret and adds nothing to the text:
+  /// one moves the caret without typing its letters:
+  ///  * J + H: to the first character of the current line.
   ///  * J + K: to the end of the current line.
+  ///  * J + L: to the code on the next line. A blank line gets the block's
+  ///    indentation, and on the last line a new line is opened.
   ///  * F + D: exactly one character forward (onto the next line when the
   ///    caret is at the end of a line).
   ///  * S + D: exactly one character back (onto the previous line when the
@@ -2223,18 +2225,31 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   static final List<_CaretChord> _caretChords = <_CaretChord>[
     _CaretChord(
       PhysicalKeyboardKey.keyJ,
+      PhysicalKeyboardKey.keyH,
+      (text, caret) =>
+          (text: text, caret: lineCodeStartOffset(text: text, caret: caret)),
+    ),
+    _CaretChord(
+      PhysicalKeyboardKey.keyJ,
       PhysicalKeyboardKey.keyK,
-      (text, caret) => lineEndOffset(text: text, caret: caret),
+      (text, caret) =>
+          (text: text, caret: lineEndOffset(text: text, caret: caret)),
+    ),
+    _CaretChord(
+      PhysicalKeyboardKey.keyJ,
+      PhysicalKeyboardKey.keyL,
+      (text, caret) => goToNextLine(text: text, caret: caret),
     ),
     _CaretChord(
       PhysicalKeyboardKey.keyF,
       PhysicalKeyboardKey.keyD,
-      (text, caret) => caret < text.length ? caret + 1 : caret,
+      (text, caret) =>
+          (text: text, caret: caret < text.length ? caret + 1 : caret),
     ),
     _CaretChord(
       PhysicalKeyboardKey.keyS,
       PhysicalKeyboardKey.keyD,
-      (text, caret) => caret > 0 ? caret - 1 : caret,
+      (text, caret) => (text: text, caret: caret > 0 ? caret - 1 : caret),
     ),
   ];
 
@@ -2291,10 +2306,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
 
     // This key was consumed; it typed nothing to take back later.
     _chordKeyCharacters[key] = null;
+    final result = chord.apply(text, caret);
     // A real edit (not `_programmaticText`): the tab must see it.
     _controller.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: chord.target(text, caret)),
+      text: result.text,
+      selection: TextSelection.collapsed(offset: result.caret),
     );
     _dismissCompletion();
     _dismissHover();
@@ -2349,6 +2365,55 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     _dismissCompletion();
   }
 
+  /// Option+Up / Option+Down move the current line (or the selected lines);
+  /// Cmd+Shift+K deletes them.
+  bool _tryLineCommand(KeyDownEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    final move =
+        (key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.arrowDown) &&
+        keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isShiftPressed;
+    final delete =
+        event.physicalKey == PhysicalKeyboardKey.keyK &&
+        keyboard.isMetaPressed &&
+        keyboard.isShiftPressed &&
+        !keyboard.isAltPressed;
+    if (!move && !delete) return false;
+
+    final selection = _controller.selection;
+    if (!selection.isValid) return true;
+    final result = delete
+        ? deleteLines(
+            text: _controller.text,
+            selectionStart: selection.start,
+            selectionEnd: selection.end,
+          )
+        : moveLines(
+            text: _controller.text,
+            selectionStart: selection.start,
+            selectionEnd: selection.end,
+            up: key == LogicalKeyboardKey.arrowUp,
+          );
+    // A real edit (not `_programmaticText`): the tab must see it.
+    _controller.value = TextEditingValue(
+      text: result.text,
+      selection: TextSelection(
+        baseOffset: result.selectionStart,
+        extentOffset: result.selectionEnd,
+      ),
+    );
+    _dismissCompletion();
+    _dismissHover();
+    return true;
+  }
+
+  /// F9: sets or removes a breakpoint on the caret's line.
+  void toggleBreakpointAtCaret() => _toggleBreakpoint(_caretLine);
+
   bool _tryDuplicateLine(KeyDownEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event.logicalKey != LogicalKeyboardKey.keyD ||
@@ -2384,7 +2449,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       // at once); navigation keys re-arm it through _scheduleCompletionDoc.
       _hideCompletionDoc();
       // Ctrl+D replaces macOS' "delete forward" inside the editor.
-      if (_tryDuplicateLine(event) || _tryStatementChord(event)) {
+      if (_tryDuplicateLine(event) ||
+          _tryLineCommand(event) ||
+          _tryStatementChord(event)) {
         return KeyEventResult.handled;
       }
       if (event.logicalKey == LogicalKeyboardKey.arrowDown &&
@@ -2621,7 +2688,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     });
   }
 
-  /// Gives a gutter digit a box exactly one row tall, top-aligned.
+  /// Gives a gutter number a box exactly one row tall, top- and right-aligned.
   ///
   /// `TextPainter` floors the strut's ascent and descent halves, so with Monaco
   /// the digit's own box is 1-3 px shorter than a row. Left to the row's
@@ -2631,7 +2698,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   Widget _pinnedToEditorBaseline(Widget digit) {
     return SizedBox(
       height: _metrics.lineHeight,
-      child: Align(alignment: Alignment.topLeft, child: digit),
+      child: Align(alignment: Alignment.topRight, child: digit),
     );
   }
 
@@ -2808,9 +2875,14 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       data: CodeThemeData(
         styles: MultiLanguageHighlighter.getThemeStyles(
           EditorSettingsService.instance.syntaxScheme,
-          // Menlo and Recursive Mono Casual paint keywords at normal weight
-          // (their bold faces read too heavy); only Monaco keeps them bold.
-          EditorSettingsService.instance.fontFamily == EditorFontFamily.monaco,
+          // Keywords are drawn at normal weight in every font, exactly as in
+          // Recursive Mono Casual; the same other words are bold in all five.
+          false,
+          EditorSettingsService.instance.fontFamily ==
+                  EditorFontFamily.specialElite
+              ? EditorSettingsService.instance.fontSize * 0.035
+              : 0,
+          ThemeService.instance.colors.dark,
         ),
       ),
       child: Stack(
@@ -2818,583 +2890,631 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         children: [
           Container(
             color: ThemeService.instance.colors.editorBackground,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        // How the editor really wraps at this width, so every
-                        // visual row gets a gutter row of its own.
-                        final metrics = _metrics;
-                        final editorWidth =
-                            (constraints.maxWidth -
-                                    metrics.gutterWidth -
-                                    gutterGap)
-                                .clamp(1.0, double.infinity);
-                        // Once the renderer has been measured its width is the
-                        // key, so the exact rows survive rebuilds; before that
-                        // (first frame) the computed width is the best guess.
-                        final measured = _gutterRowsCache;
-                        final keyWidth =
-                            measured != null && measured.fromRenderer
-                            ? measured.maxWidth
-                            : editorWidth;
-                        final gutterRows = _gutterRows(
-                          _controller.text,
-                          keyWidth,
-                          MediaQuery.textScalerOf(context),
-                        );
-                        // Diagnostics of the active document, grouped by line.
-                        // Read from the per-URI map the server already fills.
-                        final diagnosticsByLine = _diagnosticsByLine();
-                        // The exact rows come from the renderer's own line
-                        // metrics; schedule that pass for every width/text
-                        // change (the value above is a one-frame stopgap).
-                        //
-                        // It is queued on *every* build, not just on text/width
-                        // changes: on first open a big paste could be measured
-                        // against the width the editor had before the panel
-                        // settled, and the retry in `_runGutterRowsRebuild`
-                        // plus this unconditional queue is what makes the model
-                        // converge without the user resizing the window.
-                        _queueGutterRowsRebuild();
+            // Always there, also for a plain canvas: a theme switch must not
+            // move the text field in the tree, or it would lose its undo
+            // history.
+            child: CustomPaint(
+              painter: CanvasPatternPainter(
+                pattern: ThemeService.instance.colors.editorPattern,
+                color:
+                    ThemeService.instance.colors.editorPattern ==
+                        CanvasPattern.dots
+                    ? ThemeService.instance.colors.dotColor
+                    : ThemeService.instance.colors.gridColor,
+                cell:
+                    ThemeService.instance.colors.editorPattern ==
+                        CanvasPattern.grid
+                    ? gridCell(_metrics.lineHeight)
+                    : kDotSpacing,
+                // The code starts 8 px in.
+                origin: const Offset(8, 7),
+                scroll: _editorScrollController,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // How the editor really wraps at this width, so every
+                          // visual row gets a gutter row of its own.
+                          final metrics = _metrics;
+                          final editorWidth =
+                              (constraints.maxWidth -
+                                      metrics.gutterWidth -
+                                      gutterGap)
+                                  .clamp(1.0, double.infinity);
+                          // Once the renderer has been measured its width is the
+                          // key, so the exact rows survive rebuilds; before that
+                          // (first frame) the computed width is the best guess.
+                          final measured = _gutterRowsCache;
+                          final keyWidth =
+                              measured != null && measured.fromRenderer
+                              ? measured.maxWidth
+                              : editorWidth;
+                          final gutterRows = _gutterRows(
+                            _controller.text,
+                            keyWidth,
+                            MediaQuery.textScalerOf(context),
+                          );
+                          // Diagnostics of the active document, grouped by line.
+                          // Read from the per-URI map the server already fills.
+                          final diagnosticsByLine = _diagnosticsByLine();
+                          // The exact rows come from the renderer's own line
+                          // metrics; schedule that pass for every width/text
+                          // change (the value above is a one-frame stopgap).
+                          //
+                          // It is queued on *every* build, not just on text/width
+                          // changes: on first open a big paste could be measured
+                          // against the width the editor had before the panel
+                          // settled, and the retry in `_runGutterRowsRebuild`
+                          // plus this unconditional queue is what makes the model
+                          // converge without the user resizing the window.
+                          _queueGutterRowsRebuild();
 
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Gutter for breakpoints & line numbers
-                            Container(
-                              width: metrics.gutterWidth,
-                              color: ThemeService
-                                  .instance
-                                  .colors
-                                  .editorLineNumberBg,
-                              // A 1 px retro "sunken" edge between the gutter
-                              // and the code: a dark line with the theme's light
-                              // border right beside it. Painted inside the
-                              // gutter's own width, so no metric moves.
-                              child: Stack(
-                                children: [
-                                  // The gutter never scrolls on its own: it only
-                                  // mirrors the editor. A user-scrollable gutter
-                                  // used to slide the numbers while the code
-                                  // stayed put, so scrolling is disabled here and
-                                  // the editor owns the scroll.
-                                  ListView.builder(
-                                    controller: _gutterScrollController,
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    itemCount: gutterRows.length,
-                                    itemExtent: _metrics.lineHeight,
-                                    itemBuilder: (context, index) {
-                                      final lineNumber = gutterRows[index];
-                                      if (lineNumber == 0) {
-                                        // Continuation row of a wrapped line: keep the
-                                        // height so everything below stays aligned.
-                                        return SizedBox(
-                                          height: _metrics.lineHeight,
-                                        );
-                                      }
-                                      // `lineNumber` is `0` on the continuation rows
-                                      // of a wrapped line: they carry no number, no
-                                      // breakpoint and can never be the paused line.
-                                      final hasBp =
-                                          lineNumber > 0 &&
-                                          _hasBreakpoint(lineNumber);
-                                      final debugger = widget.debugger;
-                                      // Keep the marker while the debugger owns a
-                                      // paused line and has not been torn down, so it
-                                      // also survives a plain `running` step.
-                                      final isPausedLine =
-                                          debugger != null &&
-                                          lineNumber > 0 &&
-                                          debugger.currentPausedLine ==
-                                              lineNumber &&
-                                          debugger.state != DebugState.inactive;
-                                      // Twice the size the old `●` glyph painted
-                                      // (a 12px glyph draws a ~7px dot), kept inside
-                                      // one row so it never overlaps its neighbours.
-                                      final markerDiameter =
-                                          _metrics.lineHeight * 0.7;
-                                      final lineDiagnostics =
-                                          diagnosticsByLine[lineNumber];
-                                      final markerColor = _markerColorFor(
-                                        lineDiagnostics,
-                                      );
-                                      // The caret's row is tinted in the gutter
-                                      // with the same fill as the band behind the
-                                      // code, but the paused line keeps its own
-                                      // stronger colour so the two never fight.
-                                      final gutterTint = isPausedLine
-                                          ? ThemeService
-                                                .instance
-                                                .colors
-                                                .pausedLine
-                                          : lineNumber == _caretLine
-                                          ? ThemeService
-                                                .instance
-                                                .colors
-                                                .selection
-                                                .withValues(alpha: 0.14)
-                                          : null;
-                                      return GestureDetector(
-                                        onTap: lineNumber > 0
-                                            ? () =>
-                                                  _toggleBreakpoint(lineNumber)
-                                            : null,
-                                        behavior: HitTestBehavior.opaque,
-                                        child: Container(
-                                          height: _metrics.lineHeight,
-                                          color: gutterTint,
-                                          padding: const EdgeInsets.only(
-                                            left: 2,
-                                            right: gutterScrollbarInset,
-                                          ),
-                                          // Top-aligned: the number's line box
-                                          // starts on the same row grid as the
-                                          // code, so line 1 of both begin at the
-                                          // same y and every row below matches.
-                                          alignment: Alignment.topLeft,
-                                          child: Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              // Numbers first: the gutter's own
-                                              // scrollbar owns the right edge, so
-                                              // digits stay clear of it.
-                                              _pinnedToEditorBaseline(
-                                                Text(
-                                                  '$lineNumber',
-                                                  // The very same strut the code uses:
-                                                  // it fixes the row height AND the
-                                                  // baseline position, so the digit
-                                                  // sits on the code's baseline by
-                                                  // construction.
-                                                  strutStyle:
-                                                      _metrics.strutStyle,
-                                                  // Proportional leading, set
-                                                  // explicitly so the ambient
-                                                  // `TextHeightBehavior` cannot move
-                                                  // the digit off the code's baseline.
-                                                  textHeightBehavior:
-                                                      const TextHeightBehavior(
-                                                        leadingDistribution:
-                                                            TextLeadingDistribution
-                                                                .even,
-                                                      ),
-                                                  // The caret's line is emphasised in
-                                                  // the gutter too, the way Xcode and
-                                                  // VS Code show the active line.
-                                                  style: TextStyle(
-                                                    // Same family as the code, so a
-                                                    // number never looks foreign
-                                                    // beside the text it labels.
-                                                    fontFamily:
-                                                        _metrics.fontFamily,
-                                                    fontFamilyFallback: const [
-                                                      EditorMetrics
-                                                          .fallbackFamily,
-                                                    ],
-                                                    fontSize: _metrics
-                                                        .lineNumberFontSize,
-                                                    height:
-                                                        _metrics.lineHeight /
-                                                        _metrics
-                                                            .lineNumberFontSize,
-                                                    fontWeight:
-                                                        lineNumber == _caretLine
-                                                        ? FontWeight.bold
-                                                        : null,
-                                                    // The caret's line uses the
-                                                    // theme's strong text colour;
-                                                    // the rest are dimmed so the
-                                                    // code stays the focus, except
-                                                    // lines with a diagnostic
-                                                    // marker or the paused line.
-                                                    color:
-                                                        lineNumber == _caretLine
-                                                        ? ThemeService
-                                                              .instance
-                                                              .colors
-                                                              .text
-                                                        : (markerColor !=
-                                                                  null ||
-                                                              isPausedLine)
-                                                        ? ThemeService
-                                                              .instance
-                                                              .colors
-                                                              .editorLineNumberText
-                                                        : ThemeService
-                                                              .instance
-                                                              .colors
-                                                              .editorLineNumberText
-                                                              .withValues(
-                                                                alpha: 0.7,
-                                                              ),
-                                                  ),
-                                                ),
-                                              ),
-                                              // Flexible so a three-digit line
-                                              // number can never overflow the row.
-                                              Flexible(
-                                                child: Align(
-                                                  alignment:
-                                                      Alignment.centerRight,
-                                                  child:
-                                                      !isPausedLine &&
-                                                          !hasBp &&
-                                                          markerColor == null
-                                                      ? null
-                                                      : FittedBox(
-                                                          fit: BoxFit.scaleDown,
-                                                          alignment: Alignment
-                                                              .centerRight,
-                                                          child: Row(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                            children: [
-                                                              // The paused-line arrow
-                                                              // and the breakpoint
-                                                              // bullet are drawn
-                                                              // together, so pausing on
-                                                              // a breakpoint never
-                                                              // hides the fact that it
-                                                              // is a breakpoint.
-                                                              if (isPausedLine)
-                                                                Text(
-                                                                  '▶',
-                                                                  style: TextStyle(
-                                                                    color: ThemeService
-                                                                        .instance
-                                                                        .colors
-                                                                        .selection,
-                                                                    fontSize:
-                                                                        _metrics
-                                                                            .markerFontSize,
-                                                                  ),
-                                                                ),
-                                                              if (hasBp)
-                                                                Container(
-                                                                  width:
-                                                                      markerDiameter,
-                                                                  height:
-                                                                      markerDiameter,
-                                                                  decoration: BoxDecoration(
-                                                                    color: ThemeService
-                                                                        .instance
-                                                                        .colors
-                                                                        .error,
-                                                                    shape: BoxShape
-                                                                        .circle,
-                                                                  ),
-                                                                ),
-                                                              // Diagnostic marker:
-                                                              // a small filled
-                                                              // square at the inner
-                                                              // edge. It is last, so
-                                                              // it owns the right
-                                                              // edge and the
-                                                              // breakpoint bullet
-                                                              // stays to its left.
-                                                              // No gesture handler
-                                                              // of its own, so a tap
-                                                              // still reaches the
-                                                              // row's breakpoint
-                                                              // toggle.
-                                                              if (markerColor !=
-                                                                  null)
-                                                                Padding(
-                                                                  padding:
-                                                                      const EdgeInsets.only(
-                                                                        left: 4,
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Gutter for breakpoints & line numbers
+                              Container(
+                                width: metrics.gutterWidth,
+                                color: ThemeService
+                                    .instance
+                                    .colors
+                                    .editorLineNumberBg,
+                                // Visual C++ style margin: a darker breakpoint
+                                // strip, right-aligned numbers and a sunken edge
+                                // next to the code, all inside the gutter's own
+                                // width, so no metric moves.
+                                child: Stack(
+                                  children: [
+                                    Positioned(
+                                      top: 0,
+                                      bottom: 0,
+                                      left: 0,
+                                      width: gutterStripWidth(
+                                        metrics.gutterWidth,
+                                      ),
+                                      child: ColoredBox(
+                                        color: Color.alphaBlend(
+                                          ThemeService
+                                              .instance
+                                              .colors
+                                              .borderDark
+                                              .withValues(alpha: 0.28),
+                                          ThemeService
+                                              .instance
+                                              .colors
+                                              .editorLineNumberBg,
+                                        ),
+                                      ),
+                                    ),
+                                    // The gutter never scrolls on its own: it only
+                                    // mirrors the editor. A user-scrollable gutter
+                                    // used to slide the numbers while the code
+                                    // stayed put, so scrolling is disabled here and
+                                    // the editor owns the scroll.
+                                    ScrollConfiguration(
+                                      behavior: ScrollConfiguration.of(context)
+                                          .copyWith(scrollbars: false),
+                                      child: ListView.builder(
+                                        controller: _gutterScrollController,
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        itemCount: gutterRows.length,
+                                        itemExtent: _metrics.lineHeight,
+                                        itemBuilder: (context, index) {
+                                          final lineNumber = gutterRows[index];
+                                          if (lineNumber == 0) {
+                                            // Continuation row of a wrapped line: keep the
+                                            // height so everything below stays aligned.
+                                            return SizedBox(
+                                              height: _metrics.lineHeight,
+                                            );
+                                          }
+                                          // `lineNumber` is `0` on the continuation rows
+                                          // of a wrapped line: they carry no number, no
+                                          // breakpoint and can never be the paused line.
+                                          final hasBp =
+                                              lineNumber > 0 &&
+                                              _hasBreakpoint(lineNumber);
+                                          final debugger = widget.debugger;
+                                          // Keep the marker while the debugger owns a
+                                          // paused line and has not been torn down, so it
+                                          // also survives a plain `running` step.
+                                          final isPausedLine =
+                                              debugger != null &&
+                                              lineNumber > 0 &&
+                                              debugger.currentPausedLine ==
+                                                  lineNumber &&
+                                              debugger.state !=
+                                                  DebugState.inactive;
+                                          // Twice the size the old `●` glyph painted
+                                          // (a 12px glyph draws a ~7px dot), kept inside
+                                          // one row so it never overlaps its neighbours.
+                                          final markerDiameter =
+                                              _metrics.lineHeight * 0.7;
+                                          final lineDiagnostics =
+                                              diagnosticsByLine[lineNumber];
+                                          final markerColor = _markerColorFor(
+                                            lineDiagnostics,
+                                          );
+                                          // The caret's row is filled with the
+                                          // selection colour behind its number; the
+                                          // paused line keeps its own colour so the
+                                          // two never fight.
+                                          final colors =
+                                              ThemeService.instance.colors;
+                                          final isCaretRow =
+                                              lineNumber == _caretLine &&
+                                              !isPausedLine;
+                                          final gutterTint = isPausedLine
+                                              ? colors.pausedLine
+                                              : isCaretRow
+                                              ? colors.selection
+                                              : null;
+                                          // A pencil theme fills the caret's row
+                                          // with black pencil instead.
+                                          final pencilRow =
+                                              isCaretRow &&
+                                              colors.frame.pencilFill;
+                                          final numberColor = isCaretRow
+                                              ? colors.editorSelectionText
+                                              : (lineNumber == _caretLine ||
+                                                    markerColor != null ||
+                                                    isPausedLine)
+                                              ? colors.editorLineNumberText
+                                              : colors.editorLineNumberText
+                                                    .withValues(alpha: 0.8);
+                                          final hasMarker =
+                                              isPausedLine ||
+                                              hasBp ||
+                                              markerColor != null;
+                                          return GestureDetector(
+                                            onTap: () =>
+                                                _toggleBreakpoint(lineNumber),
+                                            behavior: HitTestBehavior.opaque,
+                                            child: SizedBox(
+                                              height: _metrics.lineHeight,
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  // The strip: paused arrow,
+                                                  // breakpoint and diagnostic
+                                                  // marker, shrunk to fit together.
+                                                  SizedBox(
+                                                    width: gutterStripWidth(
+                                                      metrics.gutterWidth,
+                                                    ),
+                                                    child: !hasMarker
+                                                        ? null
+                                                        : Center(
+                                                            child: FittedBox(
+                                                              fit: BoxFit
+                                                                  .scaleDown,
+                                                              child: Row(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  // The paused-line arrow
+                                                                  // and the breakpoint
+                                                                  // bullet are drawn
+                                                                  // together, so pausing on
+                                                                  // a breakpoint never
+                                                                  // hides the fact that it
+                                                                  // is a breakpoint.
+                                                                  if (isPausedLine)
+                                                                    Text(
+                                                                      '▶',
+                                                                      style: TextStyle(
+                                                                        color:
+                                                                            colors.frame.isBrutalist
+                                                                            ? colors.text
+                                                                            : colors.selection,
+                                                                        fontSize:
+                                                                            _metrics.markerFontSize,
                                                                       ),
-                                                                  child: MouseRegion(
-                                                                    onEnter:
-                                                                        (
-                                                                          event,
-                                                                        ) => _showGutterTooltip(
-                                                                          lineDiagnostics!,
-                                                                          event
-                                                                              .position,
-                                                                        ),
-                                                                    onHover:
-                                                                        (
-                                                                          event,
-                                                                        ) => _showGutterTooltip(
-                                                                          lineDiagnostics!,
-                                                                          event
-                                                                              .position,
-                                                                        ),
-                                                                    onExit: (
-                                                                      _,
-                                                                    ) => _hideGutterTooltip(),
-                                                                    child: Container(
-                                                                      key: gutterMarkerKey(
-                                                                        lineNumber,
-                                                                      ),
-                                                                      width:
-                                                                          kGutterMarkerSize,
-                                                                      height:
-                                                                          kGutterMarkerSize,
-                                                                      color:
-                                                                          markerColor,
                                                                     ),
-                                                                  ),
-                                                                ),
-                                                            ],
+                                                                  if (hasBp)
+                                                                    Container(
+                                                                      width:
+                                                                          markerDiameter,
+                                                                      height:
+                                                                          markerDiameter,
+                                                                      decoration: BoxDecoration(
+                                                                        color: colors
+                                                                            .error,
+                                                                        shape: BoxShape
+                                                                            .circle,
+                                                                      ),
+                                                                    ),
+                                                                  // Diagnostic marker:
+                                                                  // a small filled
+                                                                  // square. No gesture
+                                                                  // handler of its own,
+                                                                  // so a tap still
+                                                                  // reaches the row's
+                                                                  // breakpoint toggle.
+                                                                  if (markerColor !=
+                                                                      null)
+                                                                    Padding(
+                                                                      padding: EdgeInsets.only(
+                                                                        left:
+                                                                            hasBp ||
+                                                                                isPausedLine
+                                                                            ? 4
+                                                                            : 0,
+                                                                      ),
+                                                                      child: MouseRegion(
+                                                                        onEnter: (event) => _showGutterTooltip(
+                                                                          lineDiagnostics!,
+                                                                          event
+                                                                              .position,
+                                                                        ),
+                                                                        onHover: (event) => _showGutterTooltip(
+                                                                          lineDiagnostics!,
+                                                                          event
+                                                                              .position,
+                                                                        ),
+                                                                        onExit: (
+                                                                          _,
+                                                                        ) => _hideGutterTooltip(),
+                                                                        child: Container(
+                                                                          key: gutterMarkerKey(
+                                                                            lineNumber,
+                                                                          ),
+                                                                          width:
+                                                                              kGutterMarkerSize,
+                                                                          height:
+                                                                              kGutterMarkerSize,
+                                                                          color:
+                                                                              markerColor,
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                  ),
+                                                  // The number, right-aligned and
+                                                  // top-aligned: its line box starts
+                                                  // on the same row grid as the code.
+                                                  Expanded(
+                                                    child: Container(
+                                                      color: pencilRow
+                                                          ? null
+                                                          : gutterTint,
+                                                      decoration: pencilRow
+                                                          ? PencilTextures.box(
+                                                              const Color(
+                                                                0xFF000000,
+                                                              ),
+                                                            )
+                                                          : null,
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                            // Clear of the strip
+                                                            // and of the edge.
+                                                            left: 3,
+                                                            right: 7,
+                                                          ),
+                                                      alignment:
+                                                          Alignment.topRight,
+                                                      child: _pinnedToEditorBaseline(
+                                                        Text(
+                                                          '$lineNumber',
+                                                          maxLines: 1,
+                                                          softWrap: false,
+                                                          // The very same strut the
+                                                          // code uses: it fixes the
+                                                          // row height AND the
+                                                          // baseline position.
+                                                          strutStyle: _metrics
+                                                              .strutStyle,
+                                                          // Set explicitly so the
+                                                          // ambient
+                                                          // `TextHeightBehavior`
+                                                          // cannot move the digit
+                                                          // off the code's baseline.
+                                                          textHeightBehavior:
+                                                              const TextHeightBehavior(
+                                                                leadingDistribution:
+                                                                    TextLeadingDistribution
+                                                                        .even,
+                                                              ),
+                                                          style: TextStyle(
+                                                            // Same family as the
+                                                            // code.
+                                                            fontFamily: _metrics
+                                                                .fontFamily,
+                                                            fontFamilyFallback:
+                                                                const [
+                                                                  EditorMetrics
+                                                                      .fallbackFamily,
+                                                                ],
+                                                            fontSize: _metrics
+                                                                .lineNumberFontSize,
+                                                            height:
+                                                                _metrics
+                                                                    .lineHeight /
+                                                                _metrics
+                                                                    .lineNumberFontSize,
+                                                            fontWeight:
+                                                                lineNumber ==
+                                                                    _caretLine
+                                                                ? FontWeight
+                                                                      .bold
+                                                                : null,
+                                                            color: numberColor,
                                                           ),
                                                         ),
-                                                ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                    // Sunken edge: the theme's dark border next
+                                    // to the gutter, its light border on the code
+                                    // side.
+                                    Positioned(
+                                      top: 0,
+                                      bottom: 0,
+                                      right: 0,
+                                      child: IgnorePointer(
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Container(
+                                              width: 2,
+                                              color: ThemeService
+                                                  .instance
+                                                  .colors
+                                                  .borderDark,
+                                            ),
+                                            Container(
+                                              width: 2,
+                                              color: ThemeService
+                                                  .instance
+                                                  .colors
+                                                  .borderLight,
+                                            ),
+                                          ],
                                         ),
-                                      );
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              // Text Editor Area
+                              Expanded(
+                                child: Focus(
+                                  onKeyEvent: (node, event) =>
+                                      _handleKeyEvent(event),
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onTapUp: (details) {
+                                      _focusNode.requestFocus();
+                                      _hoverDebounce?.cancel();
                                     },
-                                  ),
-                                  // 1 px sunken edge: the theme's dark border
-                                  // next to the gutter, its light border on the
-                                  // code side.
-                                  Positioned(
-                                    top: 0,
-                                    bottom: 0,
-                                    right: 0,
-                                    child: IgnorePointer(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
+                                    child: Listener(
+                                      // A secondary press (right click, and
+                                      // Control+click on macOS) must never be
+                                      // swallowed by this GestureDetector: the
+                                      // listener is invisible to the gesture
+                                      // arena, so the field still receives the
+                                      // tap and shows its context menu.
+                                      behavior: HitTestBehavior.translucent,
+                                      onPointerDown: (event) {
+                                        if (event.buttons &
+                                                kSecondaryMouseButton ==
+                                            0) {
+                                          return;
+                                        }
+                                        _contextMenuPointer = event.position;
+                                        _dismissCompletion();
+                                        _dismissHover();
+                                        _focusNode.requestFocus();
+                                        _primeContextMenu();
+                                      },
+                                      child: Stack(
+                                        fit: StackFit.expand,
                                         children: [
-                                          Container(
-                                            width: 1,
-                                            color: ThemeService
-                                                .instance
-                                                .colors
-                                                .borderDark,
+                                          // Current-line band. Clicking anywhere on
+                                          // a row - including the empty space past
+                                          // the last character - puts the caret on
+                                          // that line, and this paints the whole row
+                                          // behind the code so the selection is
+                                          // visible across the full editor width.
+                                          //
+                                          // The row comes from the renderer's own
+                                          // caret rect, not from the gutter's wrap
+                                          // model: if the cached rows ever lag behind
+                                          // the text (an edit, a resize, a paste) the
+                                          // band used to be painted a few rows above
+                                          // the caret while the numbers still looked
+                                          // aligned. Reading the caret rect makes that
+                                          // disagreement impossible. Its height spans
+                                          // every row of the logical line, so a
+                                          // wrapped line is highlighted as a whole.
+                                          Positioned.fill(
+                                            child: IgnorePointer(
+                                              child: Builder(
+                                                builder: (context) {
+                                                  final colors = ThemeService
+                                                      .instance
+                                                      .colors;
+                                                  final accent =
+                                                      colors.selection;
+                                                  // Measured here for an instant
+                                                  // response; a post-frame pass
+                                                  // corrects it when the field
+                                                  // scrolled after build (see
+                                                  // _queueBandUpdate).
+                                                  final band =
+                                                      _bandRectForCaret(
+                                                        metrics.lineHeight,
+                                                      );
+                                                  return Stack(
+                                                    clipBehavior: Clip.hardEdge,
+                                                    children: [
+                                                      Positioned(
+                                                        left: 0,
+                                                        right: 0,
+                                                        top: band.top,
+                                                        height: band.height,
+                                                        // Fill plus a hairline
+                                                        // outline, the equivalent
+                                                        // of VS Code's
+                                                        // `editor.lineHighlightBackground`
+                                                        // and
+                                                        // `editor.lineHighlightBorder`.
+                                                        child: DecoratedBox(
+                                                          decoration: BoxDecoration(
+                                                            color:
+                                                                colors
+                                                                    .lineHighlight ??
+                                                                accent
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          0.14,
+                                                                    ),
+                                                            border: Border.all(
+                                                              color:
+                                                                  colors
+                                                                      .lineHighlightBorder ??
+                                                                  accent
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            0.45,
+                                                                      ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  );
+                                                },
+                                              ),
+                                            ),
                                           ),
-                                          Container(
-                                            width: 1,
-                                            color: ThemeService
-                                                .instance
-                                                .colors
-                                                .borderLight,
+                                          MouseRegion(
+                                            onHover: (event) {
+                                              // No manual offset here:
+                                              // `_requestHover` derives the popup
+                                              // anchor from the caret, and this
+                                              // handler used to clobber it with
+                                              // `event.position + 24` before that
+                                              // ran, so a hover that found nothing
+                                              // left the tooltip/autocomplete
+                                              // anchored 24px below the mouse.
+                                              _requestHover();
+                                            },
+                                            onExit: (event) {
+                                              _hoverDebounce?.cancel();
+                                              Timer(
+                                                const Duration(
+                                                  milliseconds: 100,
+                                                ),
+                                                () {
+                                                  if (mounted) {
+                                                    setState(() {
+                                                      _hoverInfo = null;
+                                                    });
+                                                  }
+                                                },
+                                              );
+                                            },
+                                            child: TextField(
+                                              key: _editorKey,
+                                              controller: _controller,
+                                              focusNode: _focusNode,
+                                              scrollController:
+                                                  _editorScrollController,
+                                              maxLines: null,
+                                              expands: true,
+                                              // Pin every line to exactly
+                                              // [editorLineHeight]; Flutter rounds
+                                              // a paragraph's line height to a whole
+                                              // logical pixel, so the strut keeps
+                                              // the render and the gutter on the
+                                              // same grid.
+                                              strutStyle: _metrics.strutStyle,
+                                              // The built-in caret is used again:
+                                              // its blink speed is a private
+                                              // Flutter constant (500 ms), so only
+                                              // the thickness is customised.
+                                              cursorWidth: kEditorCaretWidth,
+                                              // The app's own retro menu; Flutter
+                                              // shows it for every secondary click
+                                              // at the pointer and the actions run
+                                              // through this field's own
+                                              // EditableTextState.
+                                              contextMenuBuilder:
+                                                  (context, editableTextState) {
+                                                    // The toolbar slot is laid out
+                                                    // at the window origin, so the
+                                                    // pointer and the window size
+                                                    // are used as-is.
+                                                    return EditorContextMenu(
+                                                      state: editableTextState,
+                                                      anchor:
+                                                          _contextMenuPointer ??
+                                                          Offset.zero,
+                                                      boundary:
+                                                          MediaQuery.sizeOf(
+                                                            context,
+                                                          ),
+                                                    );
+                                                  },
+                                              style: _metrics.textStyle
+                                                  .copyWith(
+                                                    color: ThemeService
+                                                        .instance
+                                                        .colors
+                                                        .editorText,
+                                                  ),
+                                              decoration:
+                                                  const InputDecoration.collapsed(
+                                                    hintText:
+                                                        '// Type code here...',
+                                                  ),
+                                            ),
                                           ),
+                                          if (_showAutocomplete)
+                                            Positioned.fill(
+                                              child: TapRegion(
+                                                onTapOutside: (_) =>
+                                                    _dismissCompletion(),
+                                                child: const SizedBox.expand(),
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            // Text Editor Area
-                            Expanded(
-                              child: Focus(
-                                onKeyEvent: (node, event) =>
-                                    _handleKeyEvent(event),
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onTapUp: (details) {
-                                    _focusNode.requestFocus();
-                                    _hoverDebounce?.cancel();
-                                  },
-                                  child: Listener(
-                                    // A secondary press (right click, and
-                                    // Control+click on macOS) must never be
-                                    // swallowed by this GestureDetector: the
-                                    // listener is invisible to the gesture
-                                    // arena, so the field still receives the
-                                    // tap and shows its context menu.
-                                    behavior: HitTestBehavior.translucent,
-                                    onPointerDown: (event) {
-                                      if (event.buttons &
-                                              kSecondaryMouseButton ==
-                                          0) {
-                                        return;
-                                      }
-                                      _contextMenuPointer = event.position;
-                                      _dismissCompletion();
-                                      _dismissHover();
-                                      _focusNode.requestFocus();
-                                      _primeContextMenu();
-                                    },
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        // Current-line band. Clicking anywhere on
-                                        // a row - including the empty space past
-                                        // the last character - puts the caret on
-                                        // that line, and this paints the whole row
-                                        // behind the code so the selection is
-                                        // visible across the full editor width.
-                                        //
-                                        // The row comes from the renderer's own
-                                        // caret rect, not from the gutter's wrap
-                                        // model: if the cached rows ever lag behind
-                                        // the text (an edit, a resize, a paste) the
-                                        // band used to be painted a few rows above
-                                        // the caret while the numbers still looked
-                                        // aligned. Reading the caret rect makes that
-                                        // disagreement impossible. Its height spans
-                                        // every row of the logical line, so a
-                                        // wrapped line is highlighted as a whole.
-                                        Positioned.fill(
-                                          child: IgnorePointer(
-                                            child: Builder(
-                                              builder: (context) {
-                                                final accent = ThemeService
-                                                    .instance
-                                                    .colors
-                                                    .selection;
-                                                // Measured here for an instant
-                                                // response; a post-frame pass
-                                                // corrects it when the field
-                                                // scrolled after build (see
-                                                // _queueBandUpdate).
-                                                final band = _bandRectForCaret(
-                                                  metrics.lineHeight,
-                                                );
-                                                return Stack(
-                                                  clipBehavior: Clip.hardEdge,
-                                                  children: [
-                                                    Positioned(
-                                                      left: 0,
-                                                      right: 0,
-                                                      top: band.top,
-                                                      height: band.height,
-                                                      // Fill plus a hairline
-                                                      // outline, the equivalent
-                                                      // of VS Code's
-                                                      // `editor.lineHighlightBackground`
-                                                      // and
-                                                      // `editor.lineHighlightBorder`.
-                                                      child: DecoratedBox(
-                                                        decoration:
-                                                            BoxDecoration(
-                                                              color: accent
-                                                                  .withValues(
-                                                                    alpha: 0.14,
-                                                                  ),
-                                                              border: Border.all(
-                                                                color: accent
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.45,
-                                                                    ),
-                                                              ),
-                                                            ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                );
-                                              },
-                                            ),
-                                          ),
-                                        ),
-                                        MouseRegion(
-                                          onHover: (event) {
-                                            // No manual offset here:
-                                            // `_requestHover` derives the popup
-                                            // anchor from the caret, and this
-                                            // handler used to clobber it with
-                                            // `event.position + 24` before that
-                                            // ran, so a hover that found nothing
-                                            // left the tooltip/autocomplete
-                                            // anchored 24px below the mouse.
-                                            _requestHover();
-                                          },
-                                          onExit: (event) {
-                                            _hoverDebounce?.cancel();
-                                            Timer(
-                                              const Duration(milliseconds: 100),
-                                              () {
-                                                if (mounted) {
-                                                  setState(() {
-                                                    _hoverInfo = null;
-                                                  });
-                                                }
-                                              },
-                                            );
-                                          },
-                                          child: TextField(
-                                            key: _editorKey,
-                                            controller: _controller,
-                                            focusNode: _focusNode,
-                                            scrollController:
-                                                _editorScrollController,
-                                            maxLines: null,
-                                            expands: true,
-                                            // Pin every line to exactly
-                                            // [editorLineHeight]; Flutter rounds
-                                            // a paragraph's line height to a whole
-                                            // logical pixel, so the strut keeps
-                                            // the render and the gutter on the
-                                            // same grid.
-                                            strutStyle: _metrics.strutStyle,
-                                            // The built-in caret is used again:
-                                            // its blink speed is a private
-                                            // Flutter constant (500 ms), so only
-                                            // the thickness is customised.
-                                            cursorWidth: kEditorCaretWidth,
-                                            // The app's own retro menu; Flutter
-                                            // shows it for every secondary click
-                                            // at the pointer and the actions run
-                                            // through this field's own
-                                            // EditableTextState.
-                                            contextMenuBuilder:
-                                                (context, editableTextState) {
-                                                  // The toolbar slot is laid out
-                                                  // at the window origin, so the
-                                                  // pointer and the window size
-                                                  // are used as-is.
-                                                  return EditorContextMenu(
-                                                    state: editableTextState,
-                                                    anchor:
-                                                        _contextMenuPointer ??
-                                                        Offset.zero,
-                                                    boundary: MediaQuery.sizeOf(
-                                                      context,
-                                                    ),
-                                                  );
-                                                },
-                                            style: _metrics.textStyle.copyWith(
-                                              color: ThemeService
-                                                  .instance
-                                                  .colors
-                                                  .editorText,
-                                            ),
-                                            decoration:
-                                                const InputDecoration.collapsed(
-                                                  hintText:
-                                                      '// Type code here...',
-                                                ),
-                                          ),
-                                        ),
-                                        if (_showAutocomplete)
-                                          Positioned.fill(
-                                            child: TapRegion(
-                                              onTapOutside: (_) =>
-                                                  _dismissCompletion(),
-                                              child: const SizedBox.expand(),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        );
-                      },
+                            ],
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           if (_gutterTooltipLines != null && _gutterTooltipPosition != null)
@@ -3435,13 +3555,13 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   }
 }
 
-/// A two-key caret chord: [a] and [b] held together move the caret to
-/// [target] (computed from the text and caret after the first key's letter
-/// has been taken back).
+/// A two-key caret chord: [a] and [b] held together run [apply], which gets
+/// the text and caret after the first key's letter has been taken back and
+/// returns the new ones.
 class _CaretChord {
-  const _CaretChord(this.a, this.b, this.target);
+  const _CaretChord(this.a, this.b, this.apply);
 
   final PhysicalKeyboardKey a;
   final PhysicalKeyboardKey b;
-  final int Function(String text, int caret) target;
+  final ({String text, int caret}) Function(String text, int caret) apply;
 }

@@ -3,8 +3,9 @@
 ## Overview
 classic_code_editor is a Flutter Desktop app for macOS.
 It provides a retro-styled environment to write, run, and debug Dart, Python,
-C, C++, and ARM64 Assembly code. Supports four themes: VC++ 6.0 (gray),
-Borland Delphi (beige), Visual Basic 6.0, and Turbo Pascal 7.0 (DOS navy).
+C, C++, and ARM64 Assembly code. Supports nine themes: VC++ 6.0 (gray),
+Borland Delphi (beige), Visual Basic 6.0, Turbo Pascal 7.0 (DOS navy), and two
+paper themes (Sketchbook, Hand Drawn, Quest), Neon Concrete and Chalkboard.
 
 ## Layers
 
@@ -36,9 +37,8 @@ Borland Delphi (beige), Visual Basic 6.0, and Turbo Pascal 7.0 (DOS navy).
   View menu toggles the explorer/console and switches themes; the Help menu
   opens the About dialog (`About` / `Keyboard Shortcuts` / `System Info` tabs).
 - `retro_toolbar.dart` — 28px; New / Open / Save | Run / Debug / Stop, plus the
-  theme selector (short labels: `VC++ 6.0` / `Delphi` / `VB6` / `Turbo Pascal`,
-  built from `ThemeType.values`). The selector lives
-  in an `Expanded` + horizontal `SingleChildScrollView` so it can never overflow.
+  **Theme ▾** button at the right end. It and `View > Theme...` open the same
+  list (`theme_menu.dart`, built from `ThemeType.values`).
 - `panel_layout.dart` — file explorer (200px) + editor + bottom panel (150px),
   toggleable from the View menu. `PanelLayout` listens to the active debugger and
   shows `DebuggerSidebar` only while a session is `running` or `paused` — a
@@ -664,6 +664,37 @@ no controller recreation.
 | `showRetroAboutDialog()` | Retro Help → About dialog (About & Developer / Shortcuts / System Info) |
 | `RetroWatchWindow` | Variables watch window (sunken panel bound to `DebugService`) |
 
+### Music player
+- **Service.** `lib/services/music_service.dart` holds up to ten playlists
+  (`lib/models/playlist.dart`), the playing song, shuffle / repeat / equalizer state
+  and the upcoming songs; it saves `music_player.json` in the Application Support
+  folder. It talks to the audio engine only through `MusicBackend`.
+- **Native side.** `macos/Runner/MainFlutterWindow.swift`, channel
+  `classic_code_editor/music`: `AVAudioEngine` with a 13-band `AVAudioUnitEQ`; the
+  spectrum comes from a vDSP FFT.
+- **UI.** `lib/ui/player/`: mini bar, visualizer, drawer panel, strip, equalizer and
+  playlist windows. `PlayerViewController` holds only what is on screen; the music
+  goes on whatever is shown.
+
 ### Theme persistence
-`ThemeService` writes the active theme to `.retro_theme_config.json` and
-restores it on launch. `enum ThemeType { vc6, delphi, vb6, turboPascal }`.
+`ThemeService` writes the active theme to `theme_settings.json` in the
+Application Support folder; `main()` awaits `load()` before the first frame. The
+old `.retro_theme_config.json` of the launch folder is still read once. `enum ThemeType { vc6, delphi, vb6, turboPascal, sketchbook, handDrawn, neonConcrete, chalkboard, quest }`.
+`View > Theme...` opens the theme list as its own popup, so the View menu stays short.
+Chalkboard sets `ThemeColorsData.dark`, which switches code, console and icon colors.
+
+### Paper themes
+`ThemeColorsData.frame` picks bevel or hand-drawn (`brutalist`) borders. The flags
+`shadowsOnRequest`, `plainSplitters` and `pencilFill` belong to Hand Drawn:
+`PencilTextures` fills chosen colors with hatching, `PencilShadePainter` shades the
+File Explorer's edges, `CanvasPatternPainter` draws the editor and console
+backgrounds, and the penguin and language logos come from
+`assets/tux_states_pencil/` and `assets/icons_pencil/`.
+
+Sketchbook sets `frame.hatch` (pencil-shaded shadows and bright fills). Quest sets
+`frame.trim` (gold inner line with corner notches on panels and popups),
+`activeTabText`, `explorerHeader` and `consoleHeader` (title bands).
+
+`PencilPlayer` (`ui/player/pencil_player.dart`) restyles the control panels under
+the visualizer in Sketchbook, Hand Drawn and Chalkboard. The visualizer itself is
+the same in every theme.

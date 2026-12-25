@@ -1,4 +1,5 @@
 import 'package:classic_code_editor/services/theme_service.dart';
+import 'package:classic_code_editor/ui/player/mini_player_bar.dart';
 import 'package:classic_code_editor/ui/shell/retro_menu_bar.dart';
 import 'package:classic_code_editor/ui/shell/retro_menu_item.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,6 +74,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// View > "Theme...": the list of themes.
+  Future<void> openThemes(WidgetTester tester) async {
+    await openMenu(tester, 'View');
+    await tester.tap(find.textContaining('Theme... ('));
+    await tester.pumpAndSettle();
+  }
+
+  List<String> checkedThemes(WidgetTester tester) => tester
+      .widgetList<RetroMenuItem<ThemeType>>(
+        find.byType(RetroMenuItem<ThemeType>),
+      )
+      .where((row) => row.checked == true)
+      .map((row) => row.label)
+      .toList();
+
+  testWidgets(
+    'every theme is visible in the theme list of the smallest window',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 600);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_wrap());
+      await openThemes(tester);
+      for (final type in ThemeType.values) {
+        final row = find.text('Theme: ${type.label}');
+        expect(row.hitTestable(), findsOneWidget, reason: type.label);
+      }
+    },
+  );
+
   testWidgets('all six menus open without exceptions', (tester) async {
     await tester.pumpWidget(_wrap());
 
@@ -111,38 +142,38 @@ void main() {
     await tester.pumpWidget(_wrap());
     await openMenu(tester, 'View');
 
-    expect(find.text('Theme: VC++ 6.0'), findsOneWidget);
-    expect(find.text('Theme: Borland Delphi'), findsOneWidget);
-    expect(find.text('Theme: Visual Basic 6.0'), findsOneWidget);
-    expect(find.text('Theme: Turbo Pascal'), findsOneWidget);
+    expect(find.text('Theme... (VC++ 6.0)'), findsOneWidget);
     expect(find.text('Font: Menlo'), findsOneWidget);
     expect(find.text('Font: Monaco'), findsOneWidget);
     expect(find.text('Font: Recursive Mono Casual'), findsOneWidget);
     expect(find.text('Font: Liga Comic Mono'), findsOneWidget);
     expect(find.text('Font: Fira Code'), findsOneWidget);
+    expect(
+      _checkedLabels(tester).where((label) => label.startsWith('Font: ')),
+      ['Font: Fira Code'],
+      reason: 'exactly one font row is checked, and it is the default',
+    );
+    await closeMenu(tester);
 
-    var checked = _checkedLabels(tester);
-    expect(checked.where((label) => label.startsWith('Theme: ')), [
+    await openThemes(tester);
+    expect(checkedThemes(tester), [
       'Theme: VC++ 6.0',
     ], reason: 'exactly one theme row is checked');
-    expect(checked.where((label) => label.startsWith('Font: ')), [
-      'Font: Fira Code',
-    ], reason: 'exactly one font row is checked, and it is the default');
-
     await closeMenu(tester);
 
     // Switch the theme and reopen: the check mark must move with it.
     ThemeService.instance.switchTheme(ThemeType.delphi);
     await tester.pumpWidget(_wrap());
-    await openMenu(tester, 'View');
+    await openThemes(tester);
+    expect(checkedThemes(tester), ['Theme: Borland Delphi']);
+    await closeMenu(tester);
 
-    checked = _checkedLabels(tester);
-    expect(checked.where((label) => label.startsWith('Theme: ')), [
-      'Theme: Borland Delphi',
-    ]);
-    expect(checked.where((label) => label.startsWith('Font: ')), [
-      'Font: Fira Code',
-    ], reason: 'a theme switch must not disturb the font choice');
+    await openMenu(tester, 'View');
+    expect(
+      _checkedLabels(tester).where((label) => label.startsWith('Font: ')),
+      ['Font: Fira Code'],
+      reason: 'a theme switch must not disturb the font choice',
+    );
   });
 
   testWidgets('shortcuts live in their own column, sized from the text', (
@@ -195,7 +226,16 @@ void main() {
     );
 
     await openMenu(tester, 'File');
-    expect(_roundedOrShadowedDecoration(), findsNothing);
+    // The music player in the bar has its own rounded lamps; only the menus
+    // have to stay sharp.
+    final inPlayer = find
+        .descendant(
+          of: find.byType(MiniPlayerBar),
+          matching: _roundedOrShadowedDecoration(),
+        )
+        .evaluate()
+        .length;
+    expect(_roundedOrShadowedDecoration(), findsNWidgets(inPlayer));
   });
 
   testWidgets('keyboard navigation highlights the focused row', (tester) async {
