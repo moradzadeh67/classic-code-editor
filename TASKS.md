@@ -2247,3 +2247,13 @@ documented as `#e9e9e8`, the value in the code.
 
 Version raised to `1.7.0+14`; CHANGELOG, RELEASE.md and theme counts updated. Release build installed
 in `/Applications` on the development Mac. No tag and no GitHub release.
+
+---
+
+### TASK-112: Version 2.0.0+15 instead of 1.7.0
+**Status:** ✅ DONE
+
+The music player and new themes call for a major version. `1.7.0+14` was never tagged or released.
+Release build `2.0.0+15` installed on the development Mac.
+
+**Open.** Hand check of the app, then tag `v2.0.0` and a GitHub release with the DMG.

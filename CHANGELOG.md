@@ -6,7 +6,7 @@ All notable changes to Classic Code Editor are documented here. The format follo
 
 ## [Unreleased]
 
-## [1.7.0] - 2026-12-25
+## [2.0.0] - 2026-12-25
 
 ### Added
 - **Bracket pair highlighting.** With the caret next to a bracket, it and its partner get a background: yellow for `( )`, green for `{ }`, pink for `[ ]`. With no bracket beside the caret, the bracket the current line leaves open is shown. Brackets inside strings and comments are ignored (Dart `${...}` interpolations count). `lib/utils/bracket_match.dart`.
