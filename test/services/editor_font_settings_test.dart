@@ -33,7 +33,7 @@ void main() {
       expect(EditorFontFamily.recursive.id, 'recursive');
       expect(EditorFontFamily.ligaComicMono.id, 'ligacomicmono');
       expect(EditorFontFamily.firaCode.id, 'firacode');
-      expect(EditorFontFamily.values, hasLength(5));
+      expect(EditorFontFamily.values, hasLength(6));
     });
 
     test('resolved family names are the ones Flutter looks up', () {

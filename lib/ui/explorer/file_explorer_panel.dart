@@ -5,8 +5,10 @@ import '../../models/file_node.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/theme_service.dart';
 import '../retro/language_logo.dart';
+import '../retro/pencil_shade.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
+import '../retro/retro_theme.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_confirm_dialog.dart';
 import '../retro/retro_input_dialog.dart';
@@ -161,54 +163,72 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
     final uiColors = ThemeService.instance.uiColors;
     final rootPath = widget.service.rootPath;
     final rows = _visibleRows();
+    final colors = ThemeService.instance.colors;
 
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
-      child: Column(
+    return _panel(
+      colors.explorer ?? uiColors['panel'],
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  rootPath == null ? 'File Explorer' : widget.service.rootName,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: uiColors['text'],
-                  ),
-                ),
-              ),
-              RetroButton(
-                height: 22,
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                onPressed: _openFolderDialog,
-                child: Tooltip(
-                  message: 'Open Folder...',
-                  child: Icon(
-                    Icons.folder_open_sharp,
-                    size: 15,
-                    color: uiColors['folderIcon'],
-                  ),
-                ),
-              ),
-              if (rootPath != null) const SizedBox(width: 4),
-              if (rootPath != null)
-                RetroButton(
-                  height: 22,
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  onPressed: () => widget.service.refresh(),
-                  child: Tooltip(
-                    message: 'Refresh',
+          ColoredBox(
+            color: colors.explorerHeader ?? const Color(0x00000000),
+            child: Padding(
+              padding: colors.explorerHeader == null
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.fromLTRB(4, 2, 2, 4),
+              child: Row(
+                children: [
+                  Expanded(
                     child: Text(
-                      '⟳',
-                      style: TextStyle(fontSize: 15, color: uiColors['text']),
+                      rootPath == null
+                          ? 'File Explorer'
+                          : widget.service.rootName,
+                      overflow: TextOverflow.ellipsis,
+                      style: RetroTheme.heading(
+                        TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              colors.explorerHeaderText ??
+                              colors.explorerText ??
+                              uiColors['text'],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-            ],
+                  RetroButton(
+                    height: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    onPressed: _openFolderDialog,
+                    child: Tooltip(
+                      message: 'Open Folder...',
+                      child: Icon(
+                        Icons.folder_open_sharp,
+                        size: 16,
+                        color: colors.explorerText == null
+                            ? uiColors['folderIcon']
+                            : uiColors['text'],
+                      ),
+                    ),
+                  ),
+                  if (rootPath != null) const SizedBox(width: 4),
+                  if (rootPath != null)
+                    RetroButton(
+                      height: 22,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      onPressed: () => widget.service.refresh(),
+                      child: Tooltip(
+                        message: 'Refresh',
+                        child: Icon(
+                          Icons.refresh_sharp,
+                          size: 16,
+                          color: uiColors['text'],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
           if (rootPath != null) ...[
             const SizedBox(height: 4),
@@ -263,6 +283,23 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
             ),
         ],
       ),
+    );
+  }
+
+  /// The panel's frame; a pencil theme also shades its edges.
+  Widget _panel(Color? color, Widget child) {
+    final padded = Padding(padding: const EdgeInsets.all(8), child: child);
+    return Container(
+      decoration: RetroBorder.panel(
+        backgroundColor: color,
+        flat: ThemeService.instance.colors.frame.chalk,
+      ),
+      child: ThemeService.instance.colors.frame.pencilFill
+          ? CustomPaint(
+              painter: const PencilShadePainter(Color(0xFF6E6E73)),
+              child: padded,
+            )
+          : padded,
     );
   }
 
@@ -625,10 +662,19 @@ class _FileTreeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiColors = ThemeService.instance.uiColors;
     final accent = ThemeService.instance.colors.selection;
+    final colors = ThemeService.instance.colors;
+    final own = colors.explorerText;
+    // The active row is filled with the selection color.
+    // A dark theme's marker is bright, so its row needs dark text too.
+    final ink = isActive && (own != null || colors.dark)
+        ? colors.editorSelectionText
+        : own ?? uiColors['text'];
+    // A highlighter marks at full strength; the classic themes only tint.
+    final marker = ThemeService.instance.colors.frame.isBrutalist;
     final background = isActive
-        ? accent.withValues(alpha: 0.35)
+        ? accent.withValues(alpha: marker ? 1 : 0.35)
         : isSelected
-        ? accent.withValues(alpha: 0.18)
+        ? accent.withValues(alpha: marker ? 0.4 : 0.18)
         : null;
 
     return GestureDetector(
@@ -647,7 +693,7 @@ class _FileTreeRow extends StatelessWidget {
               child: node.isDirectory && !node.isTruncationNotice
                   ? Text(
                       node.expanded ? '▾' : '▸',
-                      style: TextStyle(fontSize: 13, color: uiColors['text']),
+                      style: TextStyle(fontSize: 13, color: ink),
                     )
                   : null,
             ),
@@ -662,7 +708,7 @@ class _FileTreeRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                  color: uiColors['text'],
+                  color: ink,
                   fontStyle: node.isTruncationNotice
                       ? FontStyle.italic
                       : FontStyle.normal,

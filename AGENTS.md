@@ -6,8 +6,9 @@
 - Style: Retro 1990s (Borland C++, Visual C++ 6, Windows 95/98)
 - Language: Dart
 - Framework: Flutter
-- Themes (4): VC++ 6.0 (gray), Borland Delphi (beige), Visual Basic 6.0,
-  Turbo Pascal 7.0 (DOS navy)
+- Themes (9): VC++ 6.0 (gray), Borland Delphi (beige), Visual Basic 6.0,
+  Turbo Pascal 7.0 (DOS navy), Sketchbook, Hand Drawn, Quest (paper themes),
+  Neon Concrete, Chalkboard
 - UI metrics are tuned to authentic Windows 9x / Delphi 6 (96-DPI) values.
 
 ## Critical Rules
@@ -29,11 +30,11 @@
   INTERNAL widget (buttons, panels, status bar, console, editor, menus).
   The macOS window chrome corners are system-level and stay rounded.
 - Buttons must have a 3D raised/sunken effect (see `RetroBorder`)
-- Fonts: Arial for UI labels; Fira Code (default) for the code editor (View > Font offers five faces)
+- Fonts: Arial for UI labels; Fira Code (default) for the code editor (View > Font offers six faces)
 - All borders are 2px, sharp, no BoxShadow
 - Colors come from `ThemeService` (NOT hardcoded)
-- Four themes: VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal 7.0
-- Vertical UI metrics (px): menu bar 24, toolbar 28, button 22 (fixed), status bar 24
+- Nine themes: VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal 7.0, Sketchbook, Hand Drawn, Neon Concrete, Chalkboard, Quest
+- Vertical UI metrics (px): menu bar 24, toolbar 28, button 22 (fixed), status bar 30
 
 ### Rule 4: No Fabrication
 - If something does not work, say so
@@ -175,6 +176,9 @@
   `interpolation` (`subst`). `doctag` is only the `TODO:` marker inside a
   comment, never a doc comment (`new_syntax_categories_test.dart`). A new language or token class is added to the map only —
   never with its own colors, and never per theme (all four themes share it)
+- Backslash escapes in Dart / C / C++ / Python strings are the `escape` class
+  (`_patchEscapeModes`, its own color in every scheme, never bold); raw
+  strings keep the plain string color (`escape_syntax_colors_test.dart`)
 - A grammar patch must **never** put a `contains` rule that can match the
   enclosing mode's `end` character: `contains` wins over `end`, so the mode
   would never close (a `)` rule inside a C++ `params` mode swallowed the rest of
@@ -260,8 +264,9 @@ lib/
 │   ├── shell/ ← IDE shell
 │   │   ├── ide_shell.dart           (layout + theme-aware rebuild root)
 │   │   ├── retro_menu_bar.dart      (24px, File/Edit/View/Run/Tools/Help)
-│   │   ├── retro_toolbar.dart       (28px, New/Open/Save/Run/Stop + theme selector)
-│   │   ├── retro_status_bar.dart    (24px)
+│   │   ├── retro_toolbar.dart       (28px, New/Open/Save/Run/Stop, Theme ▾)
+│   │   ├── theme_menu.dart          (theme list: toolbar button and View > Theme...)
+│   │   ├── retro_status_bar.dart    (30px)
 │   │   ├── panel_layout.dart        (explorer + editor + bottom panel)
 │   │   ├── vertical_splitter.dart
 │   │   └── horizontal_splitter.dart
@@ -274,6 +279,14 @@ lib/
 │   │   ├── completion_doc_panel.dart (doc panel + kCompletionDocPanelDelay)
 │   │   └── hover_tooltip.dart       (LSP hover docs)
 │   │
+│   ├── player/ ← mini_player_bar.dart (right end of the menu bar), visualizer_box.dart,
+│   │              visualizer_levels.dart (pure: how the columns move), player_view.dart
+│   │              (where the player shows), player_dock.dart (corner/floating box + drawer),
+│   │              player_panel.dart (upright controls), player_strip.dart (flat controls under the small box
+│   │              in the Console area), player_widgets.dart (keys, slider, lettering),
+│   │              equalizer_window.dart (13 bands + presets),
+│   │              pencil_player.dart (hand-made control panels in three themes),
+│   │              playlist_window.dart (ten playlists, songs, up next)
 │   ├── console/ ← ConsolePanel (program + debug output)
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
@@ -282,7 +295,8 @@ lib/
 │   └── explorer/ ← File explorer panel
 │
 ├── services/ ← Business logic, SDK interaction
-│   ├── theme_service.dart           (4 themes + persistence)
+│   ├── music_service.dart           (MP3 playlists and playback over a native channel)
+│   ├── theme_service.dart           (9 themes + persistence)
 │   ├── session_service.dart         (open tabs + 10-entry MRU, session.json)
 │   ├── file_service.dart            (open/save, multi-tab, format-on-save)
 │   ├── dart_runner_service.dart     (execute Dart code)
@@ -313,6 +327,7 @@ lib/
 │
 ├── models/ ← Pure Dart data classes
 │   ├── tab_file.dart
+│   ├── playlist.dart
 │   ├── diagnostic.dart
 │   ├── lsp_models.dart
 │   ├── language_config.dart
@@ -345,6 +360,7 @@ assets/
     ├── LigaComicMono{,-Bold}.ttf    (editor font + Tux messages)
     ├── LICENSE_LIGA_COMIC_MONO.txt  (MIT + Fira Code ligature note, bundled as an asset)
     ├── FiraCode-{Regular,Bold}.ttf  (editor font)
+    ├── SpecialElite-Regular.ttf     (editor font, + LICENSE_SPECIAL_ELITE.txt)
     └── LICENSE_FIRA_CODE.txt        (SIL OFL 1.1, bundled as an asset)
 ```
 
@@ -357,12 +373,13 @@ installed family names (`Liga Comic Mono`, `Fira Code`) on purpose, so a copy on
 the host never shadows the bundled one. Fira Code is the default
 (`EditorFontFamily.defaultFamily`, id `firacode`). Menlo is a macOS system font
 and is **not** bundled (it stays the last-resort glyph fallback), and neither is
-Monaco. `EditorFontFamily` offers exactly five faces (`menlo`, `monaco`,
-`recursive`, `ligacomicmono`, `firacode`); its
+Monaco. `EditorFontFamily` offers exactly six faces (`menlo`, `monaco`,
+`recursive`, `ligacomicmono`, `firacode`, `specialelite`; Special Elite is a
+typewriter face, Regular only, not strictly monospaced); its
 `ligatures` flag turns `EditorMetrics.codeLigatures` on (`calt` + `liga` +
 `dlig`: Fira Code and Liga Comic Mono ligate under `calt`, Recursive under
 `dlig`) and is off only for Menlo and Monaco. View > Font builds one row per
-enum value. Adding a sixth means updating the enum, the `FontLoader`
+enum value. Adding another means updating the enum, the `FontLoader`
 registrations of the gutter/drift tests (`editor_font_{fallback_drift,gutter,
 measure}_test`, `editor_{gutter_baseline,wrapped_gutter}_test` — without them
 flutter_tester silently measures Menlo instead), the font tests and this file,

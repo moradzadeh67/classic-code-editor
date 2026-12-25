@@ -59,8 +59,7 @@ Border? _bandBorder(WidgetTester tester) {
 Finder _gutterCaretTint() => find.byWidgetPredicate(
   (widget) =>
       widget is Container &&
-      widget.color ==
-          ThemeService.instance.colors.selection.withValues(alpha: 0.14),
+      widget.color == ThemeService.instance.colors.selection,
   description: 'gutter caret tint',
 );
 
@@ -139,8 +138,8 @@ void main() {
     );
     await tester.pump();
 
-    // The caret's line is emphasised with the theme's strong text colour.
-    final strong = ThemeService.instance.colors.text;
+    // The caret's number sits on the selection colour, in its text colour.
+    final strong = ThemeService.instance.colors.editorSelectionText;
 
     // Nothing tapped yet: the caret sits on line 1.
     expect(tester.widget<Text>(find.text('1')).style!.color, strong);

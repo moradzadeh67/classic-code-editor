@@ -90,7 +90,12 @@ class LanguageRunnerService extends ChangeNotifier {
     }
   }
 
+  /// Awaited by every Run entry point (toolbar, menu, F5) before the code is
+  /// read, so the shell can save an edited Python file first.
+  Future<void> Function()? beforeRun;
+
   Future<void> runActiveFile(FileService fileService) async {
+    await beforeRun?.call();
     final tab = fileService.activeTab;
     final content = tab?.content ?? fileService.fileContent;
     if (content.isNotEmpty) {
@@ -220,7 +225,7 @@ class LanguageRunnerService extends ChangeNotifier {
       notifyListeners();
       _outputController.add(
         resolution.mismatchMessage(
-          fileName: filePath?.split('/').last ?? filePath,
+          fileName: filePath?.split(RegExp(r'[\\/]')).last ?? filePath,
         ),
       );
       return;
@@ -292,30 +297,52 @@ class LanguageRunnerService extends ChangeNotifier {
     await _listenToProcess(_process!);
   }
 
+  /// The Python 3 command: `python3` on macOS / Linux; on Windows the first of
+  /// `python` and `py -3` that really runs (the Microsoft Store stub named
+  /// `python` opens the Store and does not count). Null when none works.
+  Future<(String, List<String>)?> _pythonCommand() async {
+    final candidates = Platform.isWindows
+        ? <(String, List<String>)>[
+            ('python', <String>[]),
+            ('py', <String>['-3']),
+          ]
+        : <(String, List<String>)>[
+            (await _findExecutable('python3'), <String>[]),
+          ];
+    final environment = await _childEnvironment();
+    for (final (exe, prefix) in candidates) {
+      try {
+        final check = await Process.run(exe, <String>[
+          ...prefix,
+          '--version',
+        ], environment: environment);
+        final text = '${check.stdout}${check.stderr}';
+        if (check.exitCode == 0 && text.startsWith('Python')) {
+          return (exe, prefix);
+        }
+      } on ProcessException {
+        continue;
+      }
+    }
+    return null;
+  }
+
   Future<void> _runPython(
     Directory tempDir,
     String? filePath,
     String content,
   ) async {
-    final pythonExec = await _findExecutable('python3');
-
-    // Verify python3 exists
-    try {
-      final check = await Process.run(pythonExec, [
-        '--version',
-      ], environment: await _childEnvironment());
-      if (check.exitCode != 0) {
-        _outputController.add(
-          '\n[Error: python3 not found. Please ensure Python 3 is installed and in your PATH.]\n',
-        );
-        return;
-      }
-    } catch (e) {
+    final python = await _pythonCommand();
+    if (python == null) {
       _outputController.add(
-        '\n[Error: python3 command not found ($e). Please install Python 3.]\n',
+        Platform.isWindows
+            ? '\n[Error: Python not found. Install Python 3 from python.org and tick "Add Python to PATH".]\n'
+            : '\n[Error: python3 not found. Please ensure Python 3 is installed and in your PATH.]\n',
       );
       return;
     }
+    final pythonExec = python.$1;
+    final pythonPrefix = python.$2;
 
     String scriptPath;
     final String runWorkDir;
@@ -338,7 +365,7 @@ class LanguageRunnerService extends ChangeNotifier {
     // same guarantee from [kStdoutUnbufferSource].
     _process = await Process.start(
       pythonExec,
-      pythonRunArguments(scriptPath),
+      <String>[...pythonPrefix, ...pythonRunArguments(scriptPath)],
       workingDirectory: runWorkDir,
       environment: await _childEnvironment(),
     );

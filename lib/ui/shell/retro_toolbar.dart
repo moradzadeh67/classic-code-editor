@@ -10,8 +10,10 @@ import '../../services/debug_service.dart';
 import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
 import '../retro/retro_border.dart';
+import '../retro/retro_colors.dart';
 import '../retro/retro_toolbar_icons.dart';
 import '../debugger/live_values_controller.dart';
+import 'theme_menu.dart';
 
 class RetroToolbar extends StatelessWidget {
   final VoidCallback? onNew;
@@ -81,7 +83,8 @@ class RetroToolbar extends StatelessWidget {
         };
     final runCallback =
         onRun ??
-        () {
+        () async {
+          await dartRunnerService?.beforeRun?.call();
           final path = fileService?.currentFilePath;
           final content =
               fileService?.activeTab?.content ?? fileService?.fileContent ?? '';
@@ -120,10 +123,12 @@ class RetroToolbar extends StatelessWidget {
       builder: (context, _) {
         final isDebugging = debugger?.state != DebugState.inactive;
         final animating = animator?.isAnimating ?? false;
+        // A pencil theme spreads its buttons a little more.
+        final extra = ThemeService.instance.colors.frame.pencilFill ? 3.0 : 0.0;
         final animateButton =
             animator != null && debugger != null && debugger!.supportsAnimation
             ? <Widget>[
-                const SizedBox(width: 3),
+                SizedBox(width: 3 + extra),
                 _toolbarButton(
                   iconType: animating
                       ? RetroToolbarIconType.pauseAnimation
@@ -141,13 +146,16 @@ class RetroToolbar extends StatelessWidget {
             : const <Widget>[];
 
         return Container(
-          height: 35,
-          color: ThemeService.instance.uiColors['panel'],
+          // The chalk board's toolbar is roomier: 2px above, 4px below.
+          height: ThemeService.instance.colors.frame.chalk ? 41 : 35,
+          color: RetroColors.chrome,
           // Uneven on purpose: the panel layout below adds its own 2px top
           // padding, while the menu bar's dark bottom edge above eats one.
           // 4 above + 1 below leaves the buttons a visible 3px from both
           // lines (measured in the running app).
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 1),
+          padding: ThemeService.instance.colors.frame.chalk
+              ? const EdgeInsets.fromLTRB(4, 6, 4, 5)
+              : const EdgeInsets.fromLTRB(4, 4, 4, 1),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -156,75 +164,75 @@ class RetroToolbar extends StatelessWidget {
                 tooltip: 'New File',
                 onPressed: newCallback,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.open,
                 tooltip: 'Open File',
                 onPressed: openCallback,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.save,
                 tooltip: 'Save File',
                 onPressed: saveCallback,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.analyze,
                 tooltip: 'Analyze Code',
                 onPressed: analyzeCallback,
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _buildSeparator(),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.cut,
                 tooltip: 'Cut',
                 onPressed: onCut,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.copy,
                 tooltip: 'Copy',
                 onPressed: onCopy,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.paste,
                 tooltip: 'Paste',
                 onPressed: onPaste,
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _buildSeparator(),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.undo,
                 tooltip: 'Undo',
                 onPressed: onUndo,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.redo,
                 tooltip: 'Redo',
                 onPressed: onRedo,
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _buildSeparator(),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.run,
                 tooltip: 'Run Code',
                 onPressed: runCallback,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: 3 + extra),
               _toolbarButton(
                 iconType: RetroToolbarIconType.stop,
                 tooltip: 'Stop Execution',
                 onPressed: stopCallback,
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               _buildSeparator(),
-              const SizedBox(width: 5),
+              SizedBox(width: 5 + extra),
               // Debug buttons
               if (debugger != null) ...[
                 if (!isDebugging)
@@ -243,7 +251,7 @@ class RetroToolbar extends StatelessWidget {
                       debugger?.stopDebugging();
                     },
                   ),
-                  const SizedBox(width: 3),
+                  SizedBox(width: 3 + extra),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stepOver,
                     tooltip: 'Step Over',
@@ -252,7 +260,7 @@ class RetroToolbar extends StatelessWidget {
                       debugger?.stepOver();
                     },
                   ),
-                  const SizedBox(width: 3),
+                  SizedBox(width: 3 + extra),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stepInto,
                     tooltip: 'Step Into',
@@ -261,7 +269,7 @@ class RetroToolbar extends StatelessWidget {
                       debugger?.stepInto();
                     },
                   ),
-                  const SizedBox(width: 3),
+                  SizedBox(width: 3 + extra),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.stepOut,
                     tooltip: 'Step Out',
@@ -270,7 +278,7 @@ class RetroToolbar extends StatelessWidget {
                       debugger?.stepOut();
                     },
                   ),
-                  const SizedBox(width: 3),
+                  SizedBox(width: 3 + extra),
                   _toolbarButton(
                     iconType: RetroToolbarIconType.resume,
                     tooltip: 'Continue',
@@ -283,9 +291,9 @@ class RetroToolbar extends StatelessWidget {
                 ...animateButton,
               ],
               if (liveValues != null) ...[
-                const SizedBox(width: 5),
+                SizedBox(width: 5 + extra),
                 _buildSeparator(),
-                const SizedBox(width: 5),
+                SizedBox(width: 5 + extra),
                 _toolbarButton(
                   iconType: RetroToolbarIconType.liveValues,
                   tooltip: liveValues!.isOpen
@@ -294,23 +302,53 @@ class RetroToolbar extends StatelessWidget {
                   onPressed: liveValues!.toggle,
                 ),
               ],
-              const SizedBox(width: 8),
-              // Theme selector lives in the remaining space and SCROLLS
-              // horizontally when it does not fit, instead of overflowing.
-              const Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: RetroThemeDropdown(),
-                  ),
-                ),
-              ),
+              const Spacer(),
+              _themeButton(),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Opens the theme list right below itself, at the right end of the bar.
+  Widget _themeButton() {
+    return Builder(
+      builder: (context) => Tooltip(
+        message: 'Select Theme',
+        child: RetroToolbarButton(
+          key: const ValueKey<String>('toolbar-theme'),
+          onPressed: () {
+            final button = context.findRenderObject()! as RenderBox;
+            final overlay =
+                Overlay.of(context).context.findRenderObject()! as RenderBox;
+            final corner = button.localToGlobal(
+              Offset(0, button.size.height),
+              ancestor: overlay,
+            );
+            showThemeMenu(
+              context,
+              RelativeRect.fromLTRB(
+                corner.dx,
+                corner.dy,
+                overlay.size.width - corner.dx - button.size.width,
+                0,
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              'Theme ▾',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.0,
+                color: ThemeService.instance.colors.text,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -349,7 +387,7 @@ class RetroToolbar extends StatelessWidget {
     if (resolution.hasMismatch) {
       dartRunnerService?.clearConsole();
       dartRunnerService?.emitOutput(
-        resolution.mismatchMessage(fileName: path.split('/').last),
+        resolution.mismatchMessage(fileName: path.split(RegExp(r'[\\/]')).last),
       );
       return false;
     }
@@ -434,160 +472,15 @@ class _RetroToolbarButtonState extends State<RetroToolbarButton> {
         alignment: Alignment.center,
         padding: const EdgeInsets.all(4),
         decoration: _pressed
-            ? RetroBorder.sunken(backgroundColor: panel)
+            ? RetroBorder.pressed(backgroundColor: panel)
             : RetroBorder.raised(backgroundColor: panel),
         // The pressed icon moves 1px down-right, like a real 9x button.
         child: Transform.translate(
-          offset: _pressed ? const Offset(1, 1) : Offset.zero,
+          offset: RetroBorder.contentShift(
+            pressed: _pressed,
+            classicPressed: const Offset(1, 1),
+          ),
           child: widget.child,
-        ),
-      ),
-    );
-  }
-}
-
-/// Returns a representative background swatch for a [ThemeType].
-Color _themeSwatch(ThemeType type) => switch (type) {
-  ThemeType.vc6 => const Color(0xFF1C1C1C),
-  ThemeType.delphi => const Color(0xFF242834),
-  ThemeType.vb6 => const Color(0xFF000080),
-  ThemeType.turboPascal => const Color(0xFF0000A8),
-};
-
-/// Custom theme selector dropdown utilizing [PopupMenuButton] and root [Overlay].
-class RetroThemeDropdown extends StatelessWidget {
-  const RetroThemeDropdown({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: ThemeService.instance,
-      builder: (context, _) {
-        final currentTheme = ThemeService.instance.currentTheme;
-        final uiColors = ThemeService.instance.uiColors;
-
-        return Theme(
-          data: Theme.of(context).copyWith(
-            popupMenuTheme: PopupMenuThemeData(
-              color: uiColors['panel'],
-              elevation: 4,
-              shape: Border(
-                top: BorderSide(
-                  color: ThemeService.instance.colors.borderLight,
-                  width: 2,
-                ),
-                left: BorderSide(
-                  color: ThemeService.instance.colors.borderLight,
-                  width: 2,
-                ),
-                right: BorderSide(
-                  color: ThemeService.instance.colors.borderDark,
-                  width: 2,
-                ),
-                bottom: BorderSide(
-                  color: ThemeService.instance.colors.borderDark,
-                  width: 2,
-                ),
-              ),
-            ),
-          ),
-          child: PopupMenuButton<ThemeType>(
-            tooltip: 'Select Theme',
-            offset: const Offset(0, 26),
-            onSelected: (ThemeType type) {
-              ThemeService.instance.switchTheme(type);
-            },
-            itemBuilder: (context) {
-              return ThemeType.values.map((entry) {
-                final themeName = switch (entry) {
-                  ThemeType.vc6 => 'VC++ 6.0',
-                  ThemeType.delphi => 'Delphi',
-                  ThemeType.vb6 => 'VB6',
-                  ThemeType.turboPascal => 'Turbo Pascal',
-                };
-                final isSelected = entry == currentTheme;
-                return PopupMenuItem<ThemeType>(
-                  value: entry,
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 2,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _Swatch(color: _themeSwatch(entry), size: 10),
-                      const SizedBox(width: 6),
-                      Text(
-                        themeName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontFamily: 'Tahoma',
-                          color: isSelected
-                              ? ThemeService.instance.uiColors['selection']
-                              : ThemeService.instance.uiColors['text'],
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList();
-            },
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 30),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-              decoration: RetroBorder.raised(
-                backgroundColor: uiColors['panel'],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Theme',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'Tahoma',
-                      color: uiColors['text'],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_drop_down,
-                    size: 14,
-                    color: uiColors['text'],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Tiny colored square used as a theme preview swatch.
-class _Swatch extends StatelessWidget {
-  final Color color;
-  final double size;
-
-  const _Swatch({required this.color, this.size = 12});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: color,
-        border: Border.all(
-          color: ThemeService.instance.colors.borderDark,
-          width: 1,
         ),
       ),
     );

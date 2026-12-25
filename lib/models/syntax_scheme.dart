@@ -11,7 +11,10 @@ enum SyntaxScheme {
   colorful('colorful', 'Colorful'),
 
   /// Warm, saturated tones (crimson keywords, magenta types, brown calls).
-  earth('earth', 'Earth');
+  earth('earth', 'Earth'),
+
+  /// Calm, cool, muted tones (indigo, jade, teal, rose) on near-black text.
+  nordic('nordic', 'Nordic');
 
   const SyntaxScheme(this.id, this.label);
 

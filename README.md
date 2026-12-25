@@ -47,7 +47,7 @@ It is a real IDE, not a mock-up:
 - ✅ **MIT licensed** — read it, fork it, ship it
 - ✅ **Real language intelligence** — real language servers over LSP for Dart, C/C++ (`clangd`) and Python (`pyright`/`pylsp`), with diagnostics, hover and completion
 - ✅ **Real debuggers** — Dart VM Service, Python `sys.settrace`, C/C++ and ARM64 Assembly via `clang` + `lldb`, with breakpoints and variable inspection
-- ✅ **Four authentic retro themes** — VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal
+- ✅ **Nine themes** — VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal, Sketchbook, Hand Drawn, Neon Concrete, Chalkboard, Quest
 - ✅ **Everything stays on your machine** — code is run and debugged locally
 
 ## 💡 Why I Built This
@@ -146,9 +146,15 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 ### 🎨 Authentic Retro UI
 - **4 Classic Themes:** VC++ 6.0 (gray), Borland Delphi (beige), Visual Basic 6.0,
   Turbo Pascal 7.0 (DOS navy desktop with gray 3D dialogs)
+- **3 Paper Themes:** Sketchbook and Hand Drawn (hand-drawn frames) and Quest (a character
+  sheet with green title bands and gold trim)
+- **2 Bold Themes:** Neon Concrete (flat color blocks) and Chalkboard (dark, chalk lines)
+- Themes are picked from the **Theme ▾** button on the toolbar or `View > Theme...`
+- **Hand-made player controls:** in Sketchbook, Hand Drawn and Chalkboard the panels under the
+  visualizer are drawn with crooked pencil or chalk lines in the theme's colors
 - **3D Raised/Sunken Borders:** Authentic Windows 95/98 look — no rounded corners
 - **Toolbar:** New, Open, Save, Analyze | Cut, Copy, Paste | Undo, Redo | Run (green),
-  Stop (red) | Debug (cockroach icon) | theme selector. Buttons are always raised and
+  Stop (red) | Debug (cockroach icon), and **Theme ▾** at the right end. Buttons are always raised and
   sink only while pressed
 - **Theme Persistence:** Your theme choice is saved across restarts
 - **Retro Panels:** Console, Terminal, Diagnostics, Debugger, Variables, Breakpoints
@@ -193,7 +199,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   `#031CFC`, comments grey (`#8F8F8F`). The **Earth** scheme uses keywords
   `#FF0059`, literals `#0800FF`, operators `#FF00F2`, built-ins such as `print`
   `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The code
-  surface is `#fbfbf9` in every scheme and all four themes
+  surface is `#eeeeed` in every scheme and all four themes
 - **Program entry point:** `main`, its `( )` and the `{ }` of its body are bold
   `#00B6BD` in every scheme (Dart, C, C++); nested blocks inside keep the
   ordinary brace color
@@ -245,7 +251,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   (`Cmd + /`), Duplicate Line (`Cmd + Shift + D`), Open (`Cmd + O`), Close Tab (`Cmd + W`)
 - **Editor Zoom:** `Cmd +` / `Cmd -` / `Cmd 0` changes font size (8..32) with live gutter alignment;
   `View > Font Size...` picks a size directly (one-click 10, 12, 13, 14, 16, 18, 20, 24, 28, 32, or
-  type any whole size). The size is shared by all five fonts and is remembered
+  type any whole size). The size is shared by all six fonts and is remembered
 - **Editor Font:** `View > Font` picks **Fira Code** (default), **Menlo**, **Monaco**,
   **Recursive Mono Casual** or **Liga Comic Mono**; the choice is remembered and applies to the code
   *and* the gutter line numbers. Recursive Mono Casual, Liga Comic Mono and Fira Code render their
@@ -314,6 +320,16 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   choice is remembered
 - **Dart, C and C++ only:** hidden and silent for Python and ARM64 tabs; turn it
   off entirely with `View > Tux Status Monitor`
+
+### 🎵 Retro Music Player
+- **Plays your own MP3 files** from a mini player at the right end of the menu bar:
+  previous, play / pause, stop, next, volume, song position, the playing list and time
+- **Up to ten playlists:** add songs or folders, rename, delete, and see the next
+  three songs (also with shuffle on). Click the playlist name to open its list
+- **Visualizer** with three modes; keep it in the corner, drag it anywhere inside the
+  window or dock it in the Console area. Click the picture to change the mode
+- **Controls:** drawer panel, shuffle, repeat, mute, BASS and a 13-band equalizer
+  with presets. Playlists and settings are remembered
 
 ### 🖥️ Integrated Terminal & Console
 - **Terminal:** Full shell access with colored output
@@ -517,7 +533,7 @@ lib/
 │   ├── unsaved_buffer_workspace.dart → Temp workspace so untitled buffers are analyzed
 │   ├── python_debugger.dart         → Python debugger (sys.settrace tracer)
 │   ├── terminal_service.dart        → Shell commands
-│   └── theme_service.dart           → 4 themes + persistence
+│   └── theme_service.dart           → 9 themes + persistence
 │
 ├── ui/                              → Pure Flutter widgets
 │   ├── analyzer/                    → Diagnostics panel
@@ -546,13 +562,24 @@ lib/
 
 | Theme | Background | Panel | Editor BG |
 |-------|:---:|:---:|:---:|
-| **VC++ 6.0** | `#0055EA` (blue XP) | `#ECE9D8` | `#fbfbf9` |
-| **Borland Delphi** | `#D2BA7E` (warm beige) | `#DFCD9B` | `#fbfbf9` |
-| **Visual Basic 6.0** | `#2C4A8E` (dark blue) | `#C0C0C0` | `#fbfbf9` |
-| **Turbo Pascal 7.0** | `#0000A8` (DOS navy) | `#C0C0C0` | `#fbfbf9` |
+| **VC++ 6.0** | `#0055EA` (blue XP) | `#ECE9D8` | `#eeeeed` |
+| **Borland Delphi** | `#D2BA7E` (warm beige) | `#DFCD9B` | `#eeeeed` |
+| **Visual Basic 6.0** | `#2C4A8E` (dark blue) | `#C0C0C0` | `#eeeeed` |
+| **Turbo Pascal 7.0** | `#0000A8` (DOS navy) | `#8FB8B8` | `#eeeeed` |
+| **Sketchbook** | `#E9EEF4` (blue-gray squared paper) | `#E9EEF4` | `#FFFFFF` |
+| **Hand Drawn** | `#FFFFFF` (white paper) | `#FFFFFF` | `#FFFFFF` |
+| **Neon Concrete** | `#F5F5F5` (concrete) | `#F5F5F5` | `#FFFFFF` |
+| **Chalkboard** | `#141414` (blackboard) | `#141414` | `#0D0D0D` |
+| **Quest** | `#E9DBB5` (old paper) | `#F1E6C6` | `#F7EFD6` |
 
-> The editor surface is `#fbfbf9` in **every** theme on purpose: the syntax palette is
-> shared by all four themes, so a light editor keeps the code readable regardless of
+Two of the paper themes draw their frames by hand: **Sketchbook** (blue-gray squared paper, black pen lines)
+and **Hand Drawn** (white paper, colored-pencil hatching, its own penguin and language
+logos, Liga Comic Mono in the chrome). **Quest** looks like a role-playing
+character sheet: cream paper, dark green title bands and a gold line inside each frame. **Neon Concrete** uses straight black frames
+with indigo, yellow, cyan and pink blocks; **Chalkboard** is a dark theme with neon code colors.
+
+> The editor surface is `#eeeeed` in all four classic themes on purpose: the syntax palette is
+> shared by them, so a light editor keeps the code readable regardless of
 > the chrome around it. The console's output area paints the very same constant
 > (`kEditorBackgroundColor`), so both panes are one near-white surface.
 
@@ -721,8 +748,8 @@ Visual Basic 6.0 and Turbo Pascal 7.0. See [Retro Design System](#-retro-design-
 <details>
 <summary><b>5. How do I change the theme?</b></summary>
 
-Use the **Theme ▾** button in the toolbar (or the View menu). The choice is saved to a small
-`.retro_theme_config.json` next to where you launched the app.
+Use the **Theme ▾** button at the right end of the toolbar, or **View > Theme...**. The choice is saved to
+`theme_settings.json` in the app's Application Support folder.
 </details>
 
 <details>
@@ -817,7 +844,7 @@ Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔤 Fonts and licensing
 
-The editor offers five faces (`View > Font`). All are monospace, so the gutter
+The editor offers six faces (`View > Font`). All but Special Elite (a typewriter face) are monospace, so the gutter
 measures one character advance and stays aligned with the code. Recursive, Liga
 Comic Mono and Fira Code render their programming ligatures (`=>`, `!=`, `->`,
 `>=` ...); Menlo and Monaco keep every character separate.

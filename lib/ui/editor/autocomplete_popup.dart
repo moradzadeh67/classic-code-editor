@@ -115,7 +115,7 @@ class AutocompletePopup extends StatelessWidget {
               key: listKey,
               width: placement.listWidth,
               constraints: BoxConstraints(maxHeight: placement.listHeight),
-              decoration: RetroBorder.raised(
+              decoration: RetroBorder.popup(
                 backgroundColor: uiColors['editorBackground'],
               ),
               child: Material(

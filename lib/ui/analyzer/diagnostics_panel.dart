@@ -35,7 +35,7 @@ class DiagnosticsPanel extends StatelessWidget {
         final uiColors = ThemeService.instance.uiColors;
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.panel(backgroundColor: uiColors['panel']),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -149,7 +149,7 @@ class DiagnosticsPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${diagnostic.file.split('/').last} • Line ${diagnostic.line}, Col ${diagnostic.column}'
+                  '${diagnostic.file.split(RegExp(r'[\\/]')).last} • Line ${diagnostic.line}, Col ${diagnostic.column}'
                   '${diagnostic.code.isEmpty ? '' : ' [${diagnostic.code}]'}',
                   style: TextStyle(
                     fontSize: 10,

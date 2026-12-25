@@ -99,6 +99,7 @@ void main() {
     for (final (family, path) in <(String, String)>[
       ('LigaComicMono', 'assets/fonts/LigaComicMono.ttf'),
       ('FiraCode', 'assets/fonts/FiraCode-Regular.ttf'),
+      ('SpecialElite', 'assets/fonts/SpecialElite-Regular.ttf'),
     ]) {
       if (await _loadFont(family, path)) loaded.add(family);
     }

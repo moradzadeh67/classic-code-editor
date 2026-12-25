@@ -56,7 +56,7 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
       child: SizedBox(
         width: 280,
         child: Container(
-          decoration: RetroBorder.raised(backgroundColor: colors.panel),
+          decoration: RetroBorder.popup(backgroundColor: colors.panel),
           padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,

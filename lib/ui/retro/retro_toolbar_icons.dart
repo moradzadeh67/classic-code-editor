@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/theme_service.dart';
+
 /// The toolbar's 16x16 pixel-art icons, in the style of a Windows 9x IDE.
 ///
 /// Original artwork drawn for this app (no bitmaps are copied from any other
@@ -413,6 +415,18 @@ bool isRetroIconPaletteSymbol(String symbol) =>
 /// 18x18 Live Values icon is drawn at `size * 18 / 16`), always centered in
 /// its box.
 ///
+/// The palette symbols that are drawn differently on a dark theme.
+const Map<String, Color> _chalkPalette = <String, Color>{
+  'k': Color(0xFFF4F1EA),
+  'w': Color(0xFF141414),
+  'n': Color(0xFF7FB2FF),
+  'G': Color(0xFFCCFF00),
+  'r': Color(0xFFFF5A3C),
+};
+
+Color? _iconColor(String symbol, bool dark) =>
+    (dark ? _chalkPalette[symbol] : null) ?? _palette[symbol];
+
 class RetroToolbarIcon extends StatelessWidget {
   const RetroToolbarIcon(this.type, {super.key, this.size = 16});
 
@@ -422,11 +436,15 @@ class RetroToolbarIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = retroToolbarIconRows(type);
+    final dark = ThemeService.instance.colors.dark;
     final CustomPainter painter = rows != null
-        ? _PixelIconPainter(rows)
+        ? _PixelIconPainter(rows, dark: dark)
         : type == RetroToolbarIconType.debug
-        ? const _BugPainter()
-        : _UTurnArrowPainter(mirrored: type == RetroToolbarIconType.redo);
+        ? _BugPainter(dark: dark)
+        : _UTurnArrowPainter(
+            mirrored: type == RetroToolbarIconType.redo,
+            dark: dark,
+          );
     final side = rows == null ? size : size * rows.length / 16;
     return SizedBox(
       width: side,
@@ -437,7 +455,10 @@ class RetroToolbarIcon extends StatelessWidget {
 }
 
 class _PixelIconPainter extends CustomPainter {
-  _PixelIconPainter(this.rows) : shift = centeringShift(rows);
+  _PixelIconPainter(this.rows, {required this.dark})
+    : shift = centeringShift(rows);
+
+  final bool dark;
 
   final List<String> rows;
   final ({int dx, int dy}) shift;
@@ -449,7 +470,7 @@ class _PixelIconPainter extends CustomPainter {
     for (var y = 0; y < rows.length; y++) {
       final row = rows[y];
       for (var x = 0; x < row.length; x++) {
-        final color = _palette[row[x]];
+        final color = _iconColor(row[x], dark);
         if (color == null) continue;
         paint.color = color;
         canvas.drawRect(
@@ -466,7 +487,8 @@ class _PixelIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PixelIconPainter oldDelegate) => oldDelegate.rows != rows;
+  bool shouldRepaint(_PixelIconPainter oldDelegate) =>
+      oldDelegate.rows != rows || oldDelegate.dark != dark;
 }
 
 /// The Undo arrow: a U-turn whose head points left; Redo is its mirror.
@@ -474,7 +496,9 @@ class _PixelIconPainter extends CustomPainter {
 /// A smooth navy stroke with round ends, drawn on the same 16x16 grid as the
 /// pixel icons and centered in it.
 class _UTurnArrowPainter extends CustomPainter {
-  const _UTurnArrowPainter({required this.mirrored});
+  const _UTurnArrowPainter({required this.mirrored, required this.dark});
+
+  final bool dark;
 
   final bool mirrored;
 
@@ -489,7 +513,7 @@ class _UTurnArrowPainter extends CustomPainter {
     canvas.scale(unit);
 
     final stroke = Paint()
-      ..color = _palette['n']!
+      ..color = _iconColor('n', dark)!
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
@@ -518,7 +542,7 @@ class _UTurnArrowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_UTurnArrowPainter oldDelegate) =>
-      oldDelegate.mirrored != mirrored;
+      oldDelegate.mirrored != mirrored || oldDelegate.dark != dark;
 }
 
 /// The Debug icon: a brown cockroach, drawn from the project owner's own SVG
@@ -528,7 +552,9 @@ class _UTurnArrowPainter extends CustomPainter {
 /// 16x16 cell, so it may use the button's padding above and below by a
 /// pixel; that keeps the body readable at toolbar size.
 class _BugPainter extends CustomPainter {
-  const _BugPainter();
+  const _BugPainter({required this.dark});
+
+  final bool dark;
 
   static const double _viewWidth = 25;
   static const double _viewHeight = 35;
@@ -571,7 +597,7 @@ class _BugPainter extends CustomPainter {
         ..cubicTo(9.5, 4.5, 6.5, 2.5, 3.5, 2)
         ..moveTo(14, 8)
         ..cubicTo(15.5, 4.5, 18.5, 2.5, 21.5, 2),
-      _stroke(_leg, 1),
+      _stroke(dark ? const Color(0xFFF4F1EA) : _leg, 1),
     );
 
     // Front, middle and back legs.
@@ -595,7 +621,7 @@ class _BugPainter extends CustomPainter {
         ..moveTo(16, 22.5)
         ..lineTo(20, 25.5)
         ..lineTo(21, 30.5),
-      _stroke(_leg, 1.2),
+      _stroke(dark ? const Color(0xFFF4F1EA) : _leg, 1.2),
     );
 
     // Cerci (the two tail points).
@@ -605,11 +631,15 @@ class _BugPainter extends CustomPainter {
         ..lineTo(9.5, 32)
         ..moveTo(14.5, 29.5)
         ..lineTo(15.5, 32),
-      _stroke(_leg, 1),
+      _stroke(dark ? const Color(0xFFF4F1EA) : _leg, 1),
     );
 
     // Head.
-    canvas.drawCircle(const Offset(12.5, 8.5), 2, _fill(_head));
+    canvas.drawCircle(
+      const Offset(12.5, 8.5),
+      2,
+      _fill(dark ? const Color(0xFFF4F1EA) : _head),
+    );
 
     // Pronotum (the shield behind the head) with its two dark spots.
     final shield = Path()
@@ -619,8 +649,11 @@ class _BugPainter extends CustomPainter {
       ..cubicTo(16.5, 13.5, 15, 14, 12.5, 14)
       ..cubicTo(10, 14, 8.5, 13.5, 8.5, 12.5)
       ..close();
-    canvas.drawPath(shield, _fill(_shield));
-    canvas.drawPath(shield, _stroke(_outline, 0.8));
+    canvas.drawPath(shield, _fill(dark ? const Color(0xFFFFAB00) : _shield));
+    canvas.drawPath(
+      shield,
+      _stroke(dark ? const Color(0xFFF4F1EA) : _outline, 0.8),
+    );
     final spot = _fill(_outline, opacity: 0.7);
     canvas.drawOval(
       Rect.fromCenter(center: const Offset(11.2, 11.5), width: 2, height: 2.6),
@@ -647,7 +680,7 @@ class _BugPainter extends CustomPainter {
       Path()
         ..moveTo(12.5, 13.6)
         ..lineTo(12.5, 29.8),
-      _stroke(_outline, 0.8),
+      _stroke(dark ? const Color(0xFFF4F1EA) : _outline, 0.8),
     );
     canvas.drawPath(
       Path()
@@ -660,5 +693,5 @@ class _BugPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BugPainter oldDelegate) => false;
+  bool shouldRepaint(_BugPainter oldDelegate) => oldDelegate.dark != dark;
 }
