@@ -6,6 +6,8 @@ All notable changes to Classic Code Editor are documented here. The format follo
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-25
+
 ### Added
 - **Bracket pair highlighting.** With the caret next to a bracket, it and its partner get a background: yellow for `( )`, green for `{ }`, pink for `[ ]`. With no bracket beside the caret, the bracket the current line leaves open is shown. Brackets inside strings and comments are ignored (Dart `${...}` interpolations count). `lib/utils/bracket_match.dart`.
 - **Line editing shortcuts.** `J` + `H` pressed together goes to the first character of the line. `J` + `L` goes to the code on the next line: a blank line gets the block's indentation, and on the last line a new line is opened. `Option` + `Up` / `Down` moves the current or selected lines. `Cmd` + `Shift` + `K` deletes them.

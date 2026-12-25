@@ -2239,3 +2239,11 @@ documented as `#e9e9e8`, the value in the code.
 `flutter build macos --debug` succeeded. The app was not checked by hand.
 
 **Open.** Check the app by hand. The `kids-edition` folder still has its changes uncommitted.
+
+---
+
+### TASK-111: Version 1.7.0+14 (documentation, local install)
+**Status:** ✅ DONE
+
+Version raised to `1.7.0+14`; CHANGELOG, RELEASE.md and theme counts updated. Release build installed
+in `/Applications` on the development Mac. No tag and no GitHub release.

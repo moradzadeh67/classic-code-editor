@@ -553,10 +553,10 @@ Paused Line: #DCDCA8
 > The console's output area paints the very same constant, so the code pane and
 > the console pane are the same surface; neither is per-theme.
 > This is why Turbo Pascal keeps a light editor surface even though its desktop
-> is DOS blue: the syntax palette is shared by all four themes and must stay
+> is DOS blue: the syntax palette is shared by all themes and must stay
 > readable.
 
-### Editor syntax palette (applies to all four themes)
+### Editor syntax palette (applies to all themes)
 The editor surface does not read the per-theme `SyntaxColors` tables above; it
 loads `MultiLanguageHighlighter.getThemeStyles(scheme)`
 (`lib/utils/multi_language_highlighter.dart`) through `CodeThemeData`.

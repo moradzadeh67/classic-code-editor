@@ -175,7 +175,7 @@
   now the `preprocessor` category: `#include`, assembler directives) and
   `interpolation` (`subst`). `doctag` is only the `TODO:` marker inside a
   comment, never a doc comment (`new_syntax_categories_test.dart`). A new language or token class is added to the map only —
-  never with its own colors, and never per theme (all four themes share it)
+  never with its own colors, and never per theme (all themes share it)
 - Backslash escapes in Dart / C / C++ / Python strings are the `escape` class
   (`_patchEscapeModes`, its own color in every scheme, never bold); raw
   strings keep the plain string color (`escape_syntax_colors_test.dart`)

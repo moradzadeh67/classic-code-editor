@@ -13,6 +13,7 @@ web/mobile distribution (see Platform Support in the README).
 | Windows / Linux | Not released (planned) | — |
 
 Latest: **v1.6.2** (`Classic.Code.Editor-1.6.2+13.dmg`, universal build).
+Next: **v1.7.0+14** (music player and five new themes) — built locally, not yet published on GitHub.
 Previous: v1.6.1+12, v1.6.0+11, v1.5.0+10, v1.4.3+9, v1.4.2+8, v1.4.1+7, v1.4.0+6, v1.3.0+5, v1.2.0+4, v1.1.0+3.
 
 **Naming:** the locally built artifact keeps its spaces (`Classic Code Editor-1.6.1+12.dmg` in

@@ -201,7 +201,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   `#8800FF`, numbers `#5C5239` and one `#3C00FF` for every bracket. The **Nordic**
   scheme is calm and cool: indigo keywords, jade strings, rose numbers, teal
   types and slate operators. The same words are bold in all six fonts. The code
-  surface is `#e9e9e8` in every scheme and all four themes
+  surface is `#e9e9e8` in every scheme and all four classic themes
 - **Program entry point:** `main`, its `( )` and the `{ }` of its body are bold
   `#00B6BD` in every scheme (Dart, C, C++); nested blocks inside keep the
   ordinary brace color
@@ -261,7 +261,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   programming ligatures (`calt`, `liga`, `dlig`: `=>`, `!=`, `->`, `>=`, `++`, `//` …); Menlo and
   Monaco keep them off
 - **Syntax Colors:** `View > Syntax Colors` switches the code palette between **Standard**
-  (the classic colors, default), **Colorful**, **Earth** and **Nordic** (calm, cool tones) live in all four themes and for
+  (the classic colors, default), **Colorful**, **Earth** and **Nordic** (calm, cool tones) live in every theme and for
   every language; the choice is remembered
 
 ### 🐛 Real Multi-Language Debuggers
@@ -752,7 +752,7 @@ reason it is not). Get the latest build from [Releases](https://github.com/morad
 <summary><b>4. Why does everything look like Windows 95/98?</b></summary>
 
 That is the point. The retro design system uses **2px raised/sunken borders, zero rounded corners, no
-gradients and no transparency**, and the four themes are colour-matched to Visual C++ 6.0, Borland Delphi,
+gradients and no transparency**, and the four classic themes are colour-matched to Visual C++ 6.0, Borland Delphi,
 Visual Basic 6.0 and Turbo Pascal 7.0. See [Retro Design System](#-retro-design-system).
 </details>
 
