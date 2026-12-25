@@ -58,6 +58,34 @@ class FileExplorerService extends ChangeNotifier {
 
   static Future<void> _trashWithSystemCommand(String path) async {
     final name = _nameOf(path);
+    if (Platform.isWindows) {
+      // Recycle Bin through the .NET FileSystem helper (Windows PowerShell).
+      final quoted = path.replaceAll("'", "''");
+      final isDir = FileSystemEntity.isDirectorySync(path);
+      final call = isDir ? 'DeleteDirectory' : 'DeleteFile';
+      final script =
+          'Add-Type -AssemblyName Microsoft.VisualBasic; '
+          '[Microsoft.VisualBasic.FileIO.FileSystem]::$call('
+          "'$quoted','OnlyErrorDialogs','SendToRecycleBin')";
+      final ProcessResult result;
+      try {
+        result = await Process.run('powershell', <String>[
+          '-NoProfile',
+          '-Command',
+          script,
+        ]);
+      } on ProcessException catch (error) {
+        throw FileOperationException(
+          'Could not move "$name" to the Recycle Bin: ${error.message}',
+        );
+      }
+      if (result.exitCode != 0) {
+        throw FileOperationException(
+          'Could not move "$name" to the Recycle Bin: ${result.stderr}'.trim(),
+        );
+      }
+      return;
+    }
     if (!File(trashCommand).existsSync()) {
       throw const FileOperationException(
         'Move to Trash is not available: $trashCommand was not found.',
@@ -553,6 +581,17 @@ class FileExplorerService extends ChangeNotifier {
 
   /// Shows [path] selected in a Finder window.
   Future<void> revealInFinder(String path) async {
+    if (Platform.isWindows) {
+      // explorer.exe returns exit code 1 even when it worked.
+      try {
+        await Process.run('explorer', <String>['/select,$path']);
+      } on ProcessException catch (error) {
+        throw FileOperationException(
+          'Could not open Explorer: ${error.message}',
+        );
+      }
+      return;
+    }
     final ProcessResult result;
     try {
       result = await Process.run('open', <String>['-R', path]);

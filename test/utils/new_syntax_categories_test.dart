@@ -62,6 +62,13 @@ const _expected = <SyntaxScheme, Map<String, Color>>{
     'interpolation': Color(0xFF0277BD),
     'comment': Color(0xFF8A7056),
   },
+  SyntaxScheme.nordic: {
+    'doc': Color(0xFF5F8AA8),
+    'annotation': Color(0xFF9A7B2F),
+    'preprocessor': Color(0xFF8A6BB8),
+    'interpolation': Color(0xFFD1495B),
+    'comment': Color(0xFF7C8B99),
+  },
 };
 
 void main() {

@@ -46,7 +46,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
       builder: (context, _) {
         final uiColors = ThemeService.instance.uiColors;
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.panel(backgroundColor: uiColors['panel']),
           padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -54,8 +54,13 @@ class _TerminalPanelState extends State<TerminalPanel> {
               // Output area
               Expanded(
                 child: Container(
+                  // Pure black is hatched by pencil themes; a shade off it
+                  // stays flat, so the text has nothing to compete with.
                   decoration: RetroBorder.sunken(
-                    backgroundColor: const Color(0xFF000000),
+                    backgroundColor:
+                        ThemeService.instance.colors.frame.pencilFill
+                        ? const Color(0xFF141414)
+                        : const Color(0xFF000000),
                   ),
                   padding: const EdgeInsets.all(8),
                   child: ListView.builder(
@@ -74,7 +79,11 @@ class _TerminalPanelState extends State<TerminalPanel> {
                         textColor = Colors.red;
                       } else {
                         // Normal output
-                        textColor = const Color(0xFF1F7D00);
+                        // Green is unreadable on a black-pencil hatch.
+                        textColor =
+                            ThemeService.instance.colors.frame.pencilFill
+                            ? Colors.white
+                            : const Color(0xFF1F7D00);
                       }
 
                       return Text(
@@ -94,12 +103,13 @@ class _TerminalPanelState extends State<TerminalPanel> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: RetroBorder.sunken(
-                  backgroundColor: const Color(0xFFFFFFFF),
+                  backgroundColor:
+                      ThemeService.instance.colors.editorBackground,
                 ),
                 child: Row(
                   children: [
                     Text(
-                      '${widget.terminalService.currentDirectory.split('/').last}> ',
+                      '${widget.terminalService.currentDirectory.split(RegExp(r'[\\/]')).last}> ',
                       style: const TextStyle(
                         fontSize: 14,
                         fontFamily: 'Courier New',
@@ -131,10 +141,10 @@ class _TerminalPanelState extends State<TerminalPanel> {
                         },
                         child: TextField(
                           controller: _inputController,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontFamily: 'Courier New',
-                            color: Color(0xFF000000),
+                            color: ThemeService.instance.colors.editorText,
                           ),
                           decoration: const InputDecoration(
                             border: InputBorder.none,

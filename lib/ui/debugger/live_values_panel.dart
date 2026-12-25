@@ -109,7 +109,7 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
         );
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: ui['panel']),
+          decoration: RetroBorder.panel(backgroundColor: ui['panel']),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -128,7 +128,9 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           fontFamily: 'Arial',
-                          color: ThemeService.liveValuesTitle,
+                          color: ThemeService.instance.colors.dark
+                              ? ThemeService.instance.colors.selection
+                              : ThemeService.liveValuesTitle,
                         ),
                       ),
                     ),
@@ -148,7 +150,9 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Arial',
-                                color: ThemeService.liveValuesTitle,
+                                color: ThemeService.instance.colors.dark
+                                    ? ThemeService.instance.colors.selection
+                                    : ThemeService.liveValuesTitle,
                               ),
                             ),
                           ),

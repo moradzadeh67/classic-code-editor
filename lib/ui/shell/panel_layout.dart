@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 
@@ -22,10 +24,16 @@ import '../debugger/debugger_sidebar.dart';
 import '../debugger/live_values_controller.dart';
 import '../debugger/live_values_panel.dart';
 import '../explorer/file_explorer_panel.dart';
+import '../player/player_strip.dart';
+import '../player/player_view.dart';
+import '../player/visualizer_box.dart';
+import '../../services/music_service.dart';
 import '../../services/terminal_service.dart';
 import '../../services/git_controller.dart';
 import '../git/source_control_panel.dart';
 import '../retro/retro_border.dart';
+import '../retro/retro_colors.dart';
+import '../retro/retro_theme.dart';
 import '../retro/retro_watch_window.dart';
 import '../retro/language_logo.dart';
 import '../tux/tux_status_monitor.dart';
@@ -151,6 +159,22 @@ class PanelLayoutState extends State<PanelLayout> {
     if (mounted) setState(() {});
   }
 
+  final PlayerViewController _player = PlayerViewController.instance;
+
+  void _onPlayerViewChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Height the bottom area may not go under while the visualizer sits in it.
+  double get _playerExtent {
+    if (_player.place != VisualizerPlace.console) return 0;
+    final box = VisualizerBox.heightFor(
+      VisualizerBox.widthFor(small: _player.small),
+    );
+    // The small box has its control panel under it.
+    return _player.small ? box + 2 + PlayerStrip.minHeight : box;
+  }
+
   /// Last tab whose dropdown value this panel painted, so a tab switch (or a
   /// dropdown change) rebuilds it without rebuilding on every keystroke.
   int _lastTabIndex = -1;
@@ -161,6 +185,7 @@ class PanelLayoutState extends State<PanelLayout> {
     super.initState();
     widget.debugger?.addListener(_onDebuggerChanged);
     _live.addListener(_onLiveValuesChanged);
+    _player.addListener(_onPlayerViewChanged);
     _syncLanguageFromTab();
     widget.fileService.addListener(_onFileChanged);
   }
@@ -191,6 +216,7 @@ class PanelLayoutState extends State<PanelLayout> {
     widget.fileService.removeListener(_onFileChanged);
     widget.debugger?.removeListener(_onDebuggerChanged);
     _live.removeListener(_onLiveValuesChanged);
+    _player.removeListener(_onPlayerViewChanged);
     _ownLiveValues.dispose();
     super.dispose();
   }
@@ -235,7 +261,12 @@ class PanelLayoutState extends State<PanelLayout> {
       // the stdin input bar; below that the output ListView collapses to a
       // few pixels and the console looks empty. The Tux strip, when shown,
       // is added on top of this height (see [_tuxStripExtent]).
-      _consoleHeight = (_consoleHeight - delta).clamp(150, 550);
+      final lowest = math.max(150.0, _playerExtent - _tuxStripExtent);
+      // From the height on screen, which the visualizer may have raised.
+      _consoleHeight = (math.max(_consoleHeight, lowest) - delta).clamp(
+        lowest,
+        550,
+      );
     });
   }
 
@@ -273,7 +304,10 @@ class PanelLayoutState extends State<PanelLayout> {
     // the debugger sidebar, so the bottom area must be there to hold them.
     final animated = _animatedSessionActive;
     final showBottom =
-        widget.showConsole || widget.showDiagnostics || _live.isOpen;
+        widget.showConsole ||
+        widget.showDiagnostics ||
+        _live.isOpen ||
+        _player.place == VisualizerPlace.console;
     // Only an actual debug session earns the sidebar. Breakpoints alone are a
     // gutter concept - clicking one while merely editing used to pop the whole
     // debugger panel open, which read as "why did the debugger open?".
@@ -285,7 +319,7 @@ class PanelLayoutState extends State<PanelLayout> {
             debuggerState == DebugState.paused);
 
     return Container(
-      color: ThemeService.instance.uiColors['panel'],
+      color: RetroColors.chrome,
       padding: const EdgeInsets.fromLTRB(2, 2, 4, 2),
       child: Column(
         children: [
@@ -321,8 +355,9 @@ class PanelLayoutState extends State<PanelLayout> {
                   // Same sunken frame as the File Explorer, so the editor starts
                   // at the very top and spans the full height like that panel.
                   child: Container(
-                    decoration: RetroBorder.sunken(
+                    decoration: RetroBorder.panel(
                       backgroundColor: ThemeService.instance.uiColors['panel'],
+                      flat: ThemeService.instance.colors.frame.chalk,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,7 +394,10 @@ class PanelLayoutState extends State<PanelLayout> {
                 TuxStatusService.instance,
               ]),
               builder: (context, _) => SizedBox(
-                height: _consoleHeight + _tuxStripExtent,
+                height: math.max(
+                  _consoleHeight + _tuxStripExtent,
+                  _playerExtent,
+                ),
                 child: ListenableBuilder(
                   listenable: Listenable.merge([
                     widget.analyzerService,
@@ -368,13 +406,38 @@ class PanelLayoutState extends State<PanelLayout> {
                     if (widget.gitController != null) widget.gitController!,
                     ThemeService.instance,
                   ]),
-                  builder: (context, _) => _buildBottomPanel(),
+                  builder: (context, _) => _withPlayer(_buildBottomPanel()),
                 ),
               ),
             ),
           ],
         ],
       ),
+    );
+  }
+
+  /// Puts the visualizer at the right end of the bottom area.
+  Widget _withPlayer(Widget panel) {
+    if (_player.place != VisualizerPlace.console) return panel;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: panel),
+        const SizedBox(width: 2),
+        SizedBox(
+          width: VisualizerBox.widthFor(small: _player.small),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              VisualizerBox(service: MusicService.instance),
+              if (_player.small) ...[
+                const SizedBox(height: 2),
+                Expanded(child: PlayerStrip(service: MusicService.instance)),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -385,7 +448,7 @@ class PanelLayoutState extends State<PanelLayout> {
       children: [
         Container(
           height: 44,
-          color: ThemeService.instance.uiColors['panel'],
+          color: RetroColors.chrome,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -428,8 +491,12 @@ class PanelLayoutState extends State<PanelLayout> {
               ),
               const SizedBox(width: 6),
               _buildLanguageDropdown(),
-              const SizedBox(width: 6),
-              _buildLanguageIcon(),
+              // The visualizer narrows this row when it sits down here, and
+              // the logo gives up its place to it.
+              if (_player.place != VisualizerPlace.console) ...[
+                const SizedBox(width: 6),
+                _buildLanguageIcon(),
+              ],
             ],
           ),
         ),
@@ -514,7 +581,12 @@ class PanelLayoutState extends State<PanelLayout> {
     final hasExtension =
         LanguageConfig.fromExtensionOrNull(tab?.filePath ?? tab?.fileName) !=
         null;
-    if (!hasExtension && (tab?.content ?? '').trim().isEmpty) return '';
+    // An empty tab has a logo only once a language was chosen for it.
+    if (!hasExtension &&
+        widget.fileService.activeLanguageOverride == 'Auto' &&
+        (tab?.content ?? '').trim().isEmpty) {
+      return '';
+    }
 
     switch (LanguageConfig.resolveTab(tab).language.highlightLanguage) {
       case 'dart':
@@ -602,9 +674,20 @@ class PanelLayoutState extends State<PanelLayout> {
     return Container(
       width: 40,
       height: 40,
-      decoration: RetroBorder.raised(backgroundColor: Colors.white),
+      decoration: RetroBorder.raised(
+        backgroundColor: Colors.white,
+        shadow: true,
+      ),
       padding: const EdgeInsets.all(3),
-      child: Center(child: LanguageLogo(language: ext, size: 34)),
+      child: Center(
+        child: Transform.translate(
+          offset: RetroBorder.contentShift(shadow: true),
+          child: LanguageLogo(
+            language: ext,
+            size: ThemeService.instance.colors.frame.isBrutalist ? 30 : 34,
+          ),
+        ),
+      ),
     );
   }
 
@@ -612,25 +695,32 @@ class PanelLayoutState extends State<PanelLayout> {
     return InkWell(
       onTap: onPressed,
       child: Container(
-        margin: const EdgeInsets.only(top: 2, bottom: 2),
+        margin: EdgeInsets.only(
+          top: 2,
+          bottom: 2,
+          right: ThemeService.instance.colors.frame.shadowsOnRequest ? 3 : 0,
+        ),
         constraints: const BoxConstraints(minHeight: 38),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-        decoration: isActive
-            ? RetroBorder.sunken(
-                backgroundColor: ThemeService.instance.uiColors['panel'],
-              )
-            : RetroBorder.raised(
-                backgroundColor: ThemeService.instance.uiColors['panel'],
+        decoration: RetroBorder.tab(active: isActive, shadow: true),
+        child: Transform.translate(
+          offset: RetroBorder.contentShift(shadow: true),
+          child: Text(
+            label,
+            style: RetroTheme.heading(
+              TextStyle(
+                fontSize: 14,
+                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                color:
+                    (isActive
+                        ? ThemeService.instance.colors.activeTabText
+                        : null) ??
+                    ThemeService.instance.uiColors['text'],
               ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-            color: ThemeService.instance.uiColors['text'],
+            ),
+            overflow: TextOverflow.visible,
           ),
-          overflow: TextOverflow.visible,
         ),
       ),
     );

@@ -29,7 +29,10 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
 
         return Container(
           width: 240,
-          decoration: RetroBorder.raised(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.panel(
+            backgroundColor: uiColors['panel'],
+            raised: true,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

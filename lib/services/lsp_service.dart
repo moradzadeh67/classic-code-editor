@@ -479,7 +479,7 @@ class LspService extends ChangeNotifier {
         'added': <Map<String, dynamic>>[
           <String, dynamic>{
             'uri': directoryUri,
-            'name': directory.split('/').last,
+            'name': directory.split(RegExp(r'[\\/]')).last,
           },
         ],
         'removed': <Map<String, dynamic>>[],

@@ -113,6 +113,13 @@ class MultiLanguageHighlighter {
   /// before this setting existed.
   static const Set<String> _unstyledInStandard = {'doctag'};
 
+  static const Set<_SyntaxCategory> _bracketCategories = {
+    _SyntaxCategory.punctuation,
+    _SyntaxCategory.curlyBrace,
+    _SyntaxCategory.squareBracket,
+    _SyntaxCategory.entryPoint,
+  };
+
   /// Colors of the classic (Standard) palette, per category.
   ///
   /// These values are what `View > Syntax Colors > Standard` renders; change
@@ -345,6 +352,105 @@ class MultiLanguageHighlighter {
     ),
   };
 
+  // The same four schemes in neon chalk, for a dark editor. Only the colors
+  // differ; weights and italics stay those of the light palettes.
+
+  static const Map<_SyntaxCategory, Color> _standardChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFFFF5CE1),
+    _SyntaxCategory.literal: Color(0xFFFF7D4D),
+    _SyntaxCategory.string: Color(0xFFFFF06A),
+    _SyntaxCategory.number: Color(0xFFFF9F1C),
+    _SyntaxCategory.type: Color(0xFF00F5C4),
+    _SyntaxCategory.builtIn: Color(0xFF00F5C4),
+    _SyntaxCategory.className: Color(0xFF8FD8FF),
+    _SyntaxCategory.function: Color(0xFF45AAFF),
+    _SyntaxCategory.functionTitle: Color(0xFF45AAFF),
+    _SyntaxCategory.params: Color(0xFFA9C0FF),
+    _SyntaxCategory.operator: Color(0xFF39FF14),
+    _SyntaxCategory.punctuation: Color(0xFFB78CFF),
+    _SyntaxCategory.curlyBrace: Color(0xFFB78CFF),
+    _SyntaxCategory.squareBracket: Color(0xFFB78CFF),
+    _SyntaxCategory.comment: Color(0xFF77776F),
+    _SyntaxCategory.docComment: Color(0xFF6F86D6),
+    _SyntaxCategory.annotation: Color(0xFFFFC98A),
+    _SyntaxCategory.preprocessor: Color(0xFFFF7070),
+    _SyntaxCategory.variable: Color(0xFFDCE6FF),
+  };
+
+  static const Map<_SyntaxCategory, Color> _colorfulChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFFCB7DFF),
+    _SyntaxCategory.literal: Color(0xFFFFCF99),
+    _SyntaxCategory.string: Color(0xFF3DFFA2),
+    _SyntaxCategory.number: Color(0xFFFF8552),
+    _SyntaxCategory.type: Color(0xFF2EE6D6),
+    _SyntaxCategory.builtIn: Color(0xFFFF5AA5),
+    _SyntaxCategory.className: Color(0xFF2EE6D6),
+    _SyntaxCategory.function: Color(0xFF8CB4FF),
+    _SyntaxCategory.functionTitle: Color(0xFF8CB4FF),
+    _SyntaxCategory.params: Color(0xFFF4F1EA),
+    _SyntaxCategory.operator: Color(0xFFFFE600),
+    _SyntaxCategory.punctuation: Color(0xFF00BFFF),
+    _SyntaxCategory.curlyBrace: Color(0xFF8CF5FF),
+    _SyntaxCategory.squareBracket: Color(0xFF8CF5FF),
+    _SyntaxCategory.comment: Color(0xFF77776F),
+    _SyntaxCategory.docComment: Color(0xFF6F86D6),
+    _SyntaxCategory.annotation: Color(0xFFFFC247),
+    _SyntaxCategory.preprocessor: Color(0xFFA79BFF),
+    _SyntaxCategory.variable: Color(0xFFF4F1EA),
+  };
+
+  static const Map<_SyntaxCategory, Color> _earthChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFFFF5F85),
+    _SyntaxCategory.literal: Color(0xFF6FC3FF),
+    _SyntaxCategory.string: Color(0xFFC6FF3D),
+    _SyntaxCategory.number: Color(0xFFEADCA6),
+    _SyntaxCategory.type: Color(0xFFFFB5F2),
+    _SyntaxCategory.builtIn: Color(0xFFC795FF),
+    _SyntaxCategory.className: Color(0xFFFFB5F2),
+    _SyntaxCategory.function: Color(0xFFFFA35C),
+    _SyntaxCategory.functionTitle: Color(0xFFFFA35C),
+    _SyntaxCategory.params: Color(0xFFF4F1EA),
+    _SyntaxCategory.operator: Color(0xFFFF55E9),
+    _SyntaxCategory.punctuation: Color(0xFF98A1FF),
+    _SyntaxCategory.curlyBrace: Color(0xFF98A1FF),
+    _SyntaxCategory.squareBracket: Color(0xFF98A1FF),
+    _SyntaxCategory.comment: Color(0xFF8A7056),
+    _SyntaxCategory.docComment: Color(0xFF9079BE),
+    _SyntaxCategory.annotation: Color(0xFF3DF5C6),
+    _SyntaxCategory.preprocessor: Color(0xFFFFD23F),
+    _SyntaxCategory.variable: Color(0xFFF4F1EA),
+  };
+
+  static const Map<_SyntaxCategory, Color> _nordicChalkColors = {
+    _SyntaxCategory.keyword: Color(0xFF78A6FF),
+    _SyntaxCategory.literal: Color(0xFFD592FF),
+    _SyntaxCategory.string: Color(0xFF4DFFC3),
+    _SyntaxCategory.number: Color(0xFFFF86B4),
+    _SyntaxCategory.type: Color(0xFF38D9FF),
+    _SyntaxCategory.builtIn: Color(0xFFAFA2FF),
+    _SyntaxCategory.className: Color(0xFF38D9FF),
+    _SyntaxCategory.function: Color(0xFFA3D2FF),
+    _SyntaxCategory.functionTitle: Color(0xFFA3D2FF),
+    _SyntaxCategory.params: Color(0xFFF4F1EA),
+    _SyntaxCategory.operator: Color(0xFF7FE8D0),
+    _SyntaxCategory.punctuation: Color(0xFFE3E9FF),
+    _SyntaxCategory.curlyBrace: Color(0xFFA9BCE8),
+    _SyntaxCategory.squareBracket: Color(0xFFA9BCE8),
+    _SyntaxCategory.comment: Color(0xFF6E7F8E),
+    _SyntaxCategory.docComment: Color(0xFF5C8AAA),
+    _SyntaxCategory.annotation: Color(0xFFFFD87A),
+    _SyntaxCategory.preprocessor: Color(0xFFCFAEFF),
+    _SyntaxCategory.variable: Color(0xFFF4F1EA),
+  };
+
+  static Color? _chalk(SyntaxScheme scheme, _SyntaxCategory category) =>
+      switch (scheme) {
+        SyntaxScheme.standard => _standardChalkColors,
+        SyntaxScheme.colorful => _colorfulChalkColors,
+        SyntaxScheme.earth => _earthChalkColors,
+        SyntaxScheme.nordic => _nordicChalkColors,
+      }[category];
+
   static Map<_SyntaxCategory, TextStyle> _stylesFor(SyntaxScheme scheme) =>
       switch (scheme) {
         SyntaxScheme.standard => _standardStyleByCategory,
@@ -360,9 +466,15 @@ class MultiLanguageHighlighter {
   /// [boldKeywords] false the keyword category keeps its color but is painted
   /// at normal weight; the editor passes false for Menlo and Recursive Mono
   /// Casual (their bold faces read too heavy) and true only for Monaco.
+  /// [bracketStroke] thickens `( )`, `{ }`, `[ ]` and `main(){ }` by that many
+  /// pixels to the right. The editor uses it with Special Elite, whose brackets
+  /// are very thin: the font has one weight, and Flutter does not synthesize a
+  /// bold one for it. Unblurred shadows change no metric of the text.
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
     bool boldKeywords = true,
+    double bracketStroke = 0,
+    bool dark = false,
   ]) {
     final standard = scheme == SyntaxScheme.standard;
     final byCategory = _stylesFor(scheme);
@@ -372,8 +484,19 @@ class MultiLanguageHighlighter {
       if (standard && _unstyledInStandard.contains(className)) return;
       var style = byCategory[category];
       if (style == null) return;
+      if (dark) {
+        style = style.copyWith(color: _chalk(scheme, category) ?? style.color);
+      }
       if (!boldKeywords && category == _SyntaxCategory.keyword) {
         style = style.copyWith(fontWeight: FontWeight.normal);
+      }
+      if (bracketStroke > 0 && _bracketCategories.contains(category)) {
+        final offset = Offset(bracketStroke, bracketStroke * 0.4);
+        // To the right only: a copy to the left ran `(` into a wide letter
+        // before it, as in `printf(`.
+        style = style.copyWith(
+          shadows: [Shadow(color: style.color!, offset: offset)],
+        );
       }
       styles[className] = style;
     });

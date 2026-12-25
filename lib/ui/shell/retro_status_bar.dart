@@ -6,6 +6,7 @@ import '../../services/git_controller.dart';
 import '../../services/lsp_service.dart';
 import '../../services/theme_service.dart';
 import '../retro/retro_border.dart';
+import '../retro/retro_colors.dart';
 
 /// Key of the Git segment (absent when no repository is shown).
 const Key kGitSegmentKey = ValueKey<String>('git-segment');
@@ -91,12 +92,12 @@ class RetroStatusBar extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: 'Errors: $errors',
-                    style: countStyle(errors, ThemeService.statusError),
+                    style: countStyle(errors, ThemeService.errorCountColor),
                   ),
                   const TextSpan(text: ', '),
                   TextSpan(
                     text: 'Warnings: $warnings',
-                    style: countStyle(warnings, ThemeService.statusWarning),
+                    style: countStyle(warnings, ThemeService.warningCountColor),
                   ),
                 ],
               );
@@ -112,7 +113,7 @@ class RetroStatusBar extends StatelessWidget {
 
         return Container(
           height: kStatusBarHeight,
-          decoration: RetroBorder.raised(
+          decoration: RetroBorder.bar(
             backgroundColor: ThemeService.instance.uiColors['panel'],
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
@@ -122,14 +123,17 @@ class RetroStatusBar extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _segment(
-                  child: Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: kStatusBarFontSize,
-                      fontWeight: FontWeight.w400,
-                      fontFamily: 'Arial',
-                      height: 1.0,
-                      color: textColor,
+                  cell: 0,
+                  child: _lowered(
+                    Text(
+                      statusText,
+                      style: TextStyle(
+                        fontSize: kStatusBarFontSize,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: 'Arial',
+                        height: 1.0,
+                        color: textColor,
+                      ),
                     ),
                   ),
                 ),
@@ -138,16 +142,19 @@ class RetroStatusBar extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _segment(
-                  child: Text.rich(
-                    analysisText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: kStatusBarFontSize,
-                      fontWeight: FontWeight.w400,
-                      fontFamily: 'Arial',
-                      height: 1.0,
-                      color: textColor,
+                  cell: 1,
+                  child: _lowered(
+                    Text.rich(
+                      analysisText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kStatusBarFontSize,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: 'Arial',
+                        height: 1.0,
+                        color: textColor,
+                      ),
                     ),
                   ),
                 ),
@@ -162,22 +169,25 @@ class RetroStatusBar extends StatelessWidget {
                     onTap: onGitSegmentTap,
                     behavior: HitTestBehavior.opaque,
                     child: _segment(
+                      cell: 2,
                       key: kGitSegmentKey,
                       width: kGitSegmentWidth,
                       child: Tooltip(
                         message: gitTooltip,
-                        child: Text(
-                          gitLabel,
-                          key: kGitSegmentTextKey,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: kStatusBarFontSize,
-                            fontWeight: FontWeight.w400,
-                            fontFamily: 'Arial',
-                            height: 1.0,
-                            color: textColor,
+                        child: _lowered(
+                          Text(
+                            gitLabel,
+                            key: kGitSegmentTextKey,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: kStatusBarFontSize,
+                              fontWeight: FontWeight.w400,
+                              fontFamily: 'Arial',
+                              height: 1.0,
+                              color: textColor,
+                            ),
                           ),
                         ),
                       ),
@@ -187,6 +197,7 @@ class RetroStatusBar extends StatelessWidget {
                 const SizedBox(width: 4),
               ],
               _segment(
+                cell: 3,
                 width: 130,
                 child: Tooltip(
                   message: lsp?.statusDetail ?? '',
@@ -215,14 +226,16 @@ class RetroStatusBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Expanded(
-                        child: Text(
-                          lspText,
-                          style: TextStyle(
-                            fontSize: kStatusBarFontSize - 1,
-                            fontWeight: FontWeight.w400,
-                            fontFamily: 'Arial',
-                            height: 1.0,
-                            color: textColor,
+                        child: _lowered(
+                          Text(
+                            lspText,
+                            style: TextStyle(
+                              fontSize: kStatusBarFontSize - 1,
+                              fontWeight: FontWeight.w400,
+                              fontFamily: 'Arial',
+                              height: 1.0,
+                              color: textColor,
+                            ),
                           ),
                         ),
                       ),
@@ -232,17 +245,20 @@ class RetroStatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               _segment(
+                cell: 4,
                 width: 115,
                 alignment: Alignment.centerRight,
-                child: Text(
-                  positionText,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontSize: kStatusBarFontSize,
-                    fontWeight: FontWeight.w400,
-                    fontFamily: 'Arial',
-                    height: 1.0,
-                    color: textColor,
+                child: _lowered(
+                  Text(
+                    positionText,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: kStatusBarFontSize,
+                      fontWeight: FontWeight.w400,
+                      fontFamily: 'Arial',
+                      height: 1.0,
+                      color: textColor,
+                    ),
                   ),
                 ),
               ),
@@ -253,10 +269,20 @@ class RetroStatusBar extends StatelessWidget {
     );
   }
 
+  /// Puts a segment's text 1 px lower, where Arial sits centered. Hand Drawn
+  /// is left as it is.
+  Widget _lowered(Widget text) => Transform.translate(
+    offset: ThemeService.instance.currentTheme == ThemeType.handDrawn
+        ? Offset.zero
+        : const Offset(0, 1),
+    child: text,
+  );
+
   Widget _segment({
     Key? key,
     required Widget child,
     double? width,
+    int cell = 0,
     Alignment alignment = Alignment.centerLeft,
   }) {
     return Container(
@@ -264,7 +290,11 @@ class RetroStatusBar extends StatelessWidget {
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       alignment: alignment,
-      decoration: RetroBorder.sunken(),
+      decoration: RetroBorder.sunken(
+        backgroundColor:
+            ThemeService.instance.colors.statusCells?[cell] ??
+            RetroColors.button,
+      ),
       child: child,
     );
   }

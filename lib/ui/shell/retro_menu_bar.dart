@@ -22,10 +22,15 @@ import '../retro/retro_about_dialog.dart';
 import '../retro/retro_input_dialog.dart';
 import '../debugger/live_values_controller.dart';
 import '../editor/editor_metrics.dart';
+import '../player/mini_player_bar.dart';
 import 'retro_menu_item.dart';
+import 'theme_menu.dart';
 import 'retro_toolbar.dart';
 
 class RetroMenuBar extends StatelessWidget {
+  /// The names on the bar are larger than the rows of their menus.
+  static const double _headerFontSize = 14;
+
   final VoidCallback? onToggleFileExplorer;
   final VoidCallback? onToggleConsole;
   final VoidCallback? onToggleDiagnostics;
@@ -114,7 +119,7 @@ class RetroMenuBar extends StatelessWidget {
       listenable: SessionService.instance,
       builder: (context, _) => Container(
         height: 32,
-        decoration: RetroBorder.raised(backgroundColor: RetroColors.panel),
+        decoration: RetroBorder.bar(backgroundColor: RetroColors.panel),
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           children: [
@@ -245,6 +250,16 @@ class RetroMenuBar extends StatelessWidget {
               context: context,
               label: 'View',
               items: () => <PopupMenuEntry<String>>[
+                // First, because this menu is taller than a small window. The
+                // themes are one row that opens their own list; the label names
+                // the live theme, so this row is intentionally not const.
+                RetroMenuItem<String>(
+                  value: 'theme_menu',
+                  label:
+                      'Theme... '
+                      '(${ThemeService.instance.currentTheme.shortName})',
+                ),
+                const RetroMenuSeparator<String>(),
                 const RetroMenuItem<String>(
                   value: 'toggle_explorer',
                   label: 'Toggle File Explorer',
@@ -336,32 +351,6 @@ class RetroMenuBar extends StatelessWidget {
                     checked:
                         EditorSettingsService.instance.syntaxScheme == scheme,
                   ),
-                const RetroMenuSeparator<String>(),
-                // Rule 8: the check mark depends on the live theme, so these rows
-                // are intentionally not const.
-                RetroMenuItem<String>(
-                  value: 'theme_vc6',
-                  label: 'Theme: VC++ 6.0',
-                  checked: ThemeService.instance.currentTheme == ThemeType.vc6,
-                ),
-                RetroMenuItem<String>(
-                  value: 'theme_delphi',
-                  label: 'Theme: Borland Delphi',
-                  checked:
-                      ThemeService.instance.currentTheme == ThemeType.delphi,
-                ),
-                RetroMenuItem<String>(
-                  value: 'theme_vb6',
-                  label: 'Theme: Visual Basic 6.0',
-                  checked: ThemeService.instance.currentTheme == ThemeType.vb6,
-                ),
-                RetroMenuItem<String>(
-                  value: 'theme_tp',
-                  label: 'Theme: Turbo Pascal',
-                  checked:
-                      ThemeService.instance.currentTheme ==
-                      ThemeType.turboPascal,
-                ),
               ],
               onSelected: (value) {
                 if (value == 'toggle_explorer') {
@@ -402,14 +391,11 @@ class RetroMenuBar extends StatelessWidget {
                   EditorSettingsService.instance.setSyntaxScheme(
                     SyntaxScheme.fromId(value.substring('syntax_'.length)),
                   );
-                } else if (value == 'theme_vc6') {
-                  ThemeService.instance.switchTheme(ThemeType.vc6);
-                } else if (value == 'theme_delphi') {
-                  ThemeService.instance.switchTheme(ThemeType.delphi);
-                } else if (value == 'theme_vb6') {
-                  ThemeService.instance.switchTheme(ThemeType.vb6);
-                } else if (value == 'theme_tp') {
-                  ThemeService.instance.switchTheme(ThemeType.turboPascal);
+                } else if (value == 'theme_menu') {
+                  showThemeMenu(
+                    context,
+                    const RelativeRect.fromLTRB(96, 24, 96, 0),
+                  );
                 }
               },
             ),
@@ -518,6 +504,14 @@ class RetroMenuBar extends StatelessWidget {
                 }
               },
             ),
+            // The mini music player sits at the right end and shrinks rather
+            // than overflow a narrow window.
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(fit: BoxFit.scaleDown, child: MiniPlayerBar()),
+              ),
+            ),
           ],
         ),
       ),
@@ -574,7 +568,7 @@ class RetroMenuBar extends StatelessWidget {
         for (var i = 0; i < recents.length; i++)
           RetroMenuItem<String>(
             value: 'recent_$i',
-            label: '${i + 1}  ${recents[i].split('/').last}',
+            label: '${i + 1}  ${recents[i].split(RegExp(r'[\\/]')).last}',
           ),
         const RetroMenuItem<String>(
           value: 'clear_recent',
@@ -754,6 +748,31 @@ class RetroMenuBar extends StatelessWidget {
     );
   }
 
+  /// Gives every row of one dropdown the same measured widths, so labels and
+  /// the shortcut column line up and no row can ever overflow.
+  List<PopupMenuEntry<T>> _sizedRows<T>(List<PopupMenuEntry<T>> built) {
+    final rows = built.whereType<RetroMenuItem<T>>().toList(growable: false);
+    final shortcutColumn = RetroMenuMetrics.shortcutColumnWidth(
+      rows.map((row) => row.shortcut).whereType<String>(),
+    );
+    // One measured width for the whole dropdown, so labels and the
+    // shortcut column line up and no row can ever overflow.
+    final rowWidth = RetroMenuMetrics.menuWidth(
+      rows.map((row) => row.label),
+      rows.any((row) => row.shortcut != null) ? shortcutColumn : 0,
+    );
+    return built
+        .map(
+          (item) => item is RetroMenuItem<T>
+              ? item.withMetrics(
+                  rowWidth: rowWidth,
+                  shortcutColumnWidth: shortcutColumn,
+                )
+              : item,
+        )
+        .toList(growable: false);
+  }
+
   /// Builds one dropdown with the shared retro look.
   ///
   /// [items] is a **builder**, not a list: the rows are constructed when the
@@ -772,29 +791,7 @@ class RetroMenuBar extends StatelessWidget {
     return PopupMenuButton<String>(
       onSelected: onSelected,
       itemBuilder: (context) {
-        final built = items();
-        final rows = built.whereType<RetroMenuItem<String>>().toList(
-          growable: false,
-        );
-        final shortcutColumn = RetroMenuMetrics.shortcutColumnWidth(
-          rows.map((row) => row.shortcut).whereType<String>(),
-        );
-        // One measured width for the whole dropdown, so labels and the
-        // shortcut column line up and no row can ever overflow.
-        final rowWidth = RetroMenuMetrics.menuWidth(
-          rows.map((row) => row.label),
-          rows.any((row) => row.shortcut != null) ? shortcutColumn : 0,
-        );
-        return built
-            .map(
-              (item) => item is RetroMenuItem<String>
-                  ? item.withMetrics(
-                      rowWidth: rowWidth,
-                      shortcutColumnWidth: shortcutColumn,
-                    )
-                  : item,
-            )
-            .toList(growable: false);
+        return _sizedRows(items());
       },
       offset: const Offset(0, 22),
       color: RetroColors.panel,
@@ -806,10 +803,17 @@ class RetroMenuBar extends StatelessWidget {
         maxWidth: RetroMenuMetrics.maxMenuWidth,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        // A pencil theme keeps its titles 3px further apart.
+        padding: EdgeInsets.symmetric(
+          horizontal: ThemeService.instance.colors.frame.pencilFill ? 9.5 : 8,
+          vertical: 2,
+        ),
         child: Text(
           label,
-          style: RetroMenuMetrics.textStyle.copyWith(color: RetroColors.text),
+          style: RetroMenuMetrics.textStyle.copyWith(
+            fontSize: _headerFontSize,
+            color: RetroColors.text,
+          ),
         ),
       ),
     );

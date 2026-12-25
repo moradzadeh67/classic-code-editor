@@ -19,6 +19,12 @@ class RetroButton extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double? height;
 
+  /// Casts a shadow in themes where shadows are on request.
+  final bool shadow;
+
+  /// Replaces the theme's shadow color, for a button on a colored band.
+  final Color? shadowColor;
+
   const RetroButton({
     super.key,
     required this.onPressed,
@@ -26,6 +32,8 @@ class RetroButton extends StatefulWidget {
     this.isPressed = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
     this.height,
+    this.shadow = false,
+    this.shadowColor,
   });
 
   @override
@@ -53,7 +61,15 @@ class _RetroButtonState extends State<RetroButton> {
       child: Container(
         constraints: BoxConstraints.tightFor(height: buttonHeight),
         padding: widget.padding,
-        decoration: pressed ? RetroBorder.sunken() : RetroBorder.raised(),
+        decoration: pressed
+            ? RetroBorder.pressed(
+                shadow: widget.shadow,
+                shadowColor: widget.shadowColor,
+              )
+            : RetroBorder.raised(
+                shadow: widget.shadow,
+                shadowColor: widget.shadowColor,
+              ),
         child: DefaultTextStyle(
           style: TextStyle(
             fontSize: 12.0,
@@ -62,7 +78,16 @@ class _RetroButtonState extends State<RetroButton> {
             height: 1.2,
             color: enabled ? RetroColors.text : RetroColors.shadow,
           ),
-          child: Center(widthFactor: 1.0, child: widget.child),
+          child: Center(
+            widthFactor: 1.0,
+            child: Transform.translate(
+              offset: RetroBorder.contentShift(
+                pressed: pressed,
+                shadow: widget.shadow,
+              ),
+              child: widget.child,
+            ),
+          ),
         ),
       ),
     );

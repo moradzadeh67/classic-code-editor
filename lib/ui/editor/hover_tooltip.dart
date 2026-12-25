@@ -33,7 +33,7 @@ class HoverTooltip extends StatelessWidget {
           return Container(
             constraints: BoxConstraints(maxWidth: maxWidth),
             padding: const EdgeInsets.all(8),
-            decoration: RetroBorder.raised(
+            decoration: RetroBorder.popup(
               backgroundColor: uiColors['editorBackground'],
             ),
             child: Text(

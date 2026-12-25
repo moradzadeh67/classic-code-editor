@@ -198,6 +198,21 @@ class LanguageConfig {
     }
   }
 
+  /// The file name the Save As dialog suggests for [tab].
+  ///
+  /// A tab that already has a file keeps its name. An unsaved tab gets the
+  /// extension of its explicit language selection, else of the language its
+  /// content looks like, else `.c`. An empty one is simply `Untitled`.
+  static String suggestedSaveName(TabFile tab, String content) {
+    if (tab.filePath != null) return tab.fileName;
+    final preferred = tab.languageOverride;
+    final language = preferred != 'Auto'
+        ? _explicitLanguage(null, preferred)
+        : _sniffContent(content) ?? fromExtension('test.c');
+    final name = content.trim().isEmpty ? 'Untitled' : tab.fileName;
+    return '$name${language.extension}';
+  }
+
   /// The language whose signal is unmistakable in [content], or null.
   ///
   /// Deliberately narrow: one clear signal only, and never for content that is

@@ -35,6 +35,9 @@ import '../../services/tux_sound_service.dart';
 import '../../services/tux_status_service.dart';
 import '../editor/code_editor_panel.dart';
 import '../editor/go_to_line_dialog.dart';
+import '../player/player_dock.dart';
+import '../retro/canvas_pattern.dart';
+import '../retro/retro_colors.dart';
 import 'close_guard.dart';
 import 'retro_menu_bar.dart';
 import 'retro_toolbar.dart';
@@ -384,7 +387,7 @@ class _IDEShellState extends State<IDEShell> {
       effective: LanguageConfig.resolveTab(tab).language,
       realPath: path,
       content: content,
-      bufferName: tab?.fileName ?? path?.split('/').last,
+      bufferName: tab?.fileName ?? path?.split(RegExp(r'[\\/]')).last,
     );
   }
 
@@ -846,86 +849,94 @@ class _IDEShellState extends State<IDEShell> {
           return Scaffold(
             backgroundColor: ThemeService.instance.colors.background,
             body: SafeArea(
-              child: Column(
-                children: [
-                  RetroMenuBar(
-                    onToggleFileExplorer: _toggleFileExplorer,
-                    onToggleConsole: _toggleConsole,
-                    onToggleDiagnostics: _toggleDiagnostics,
-                    fileService: _fileService,
-                    analyzerService: _analyzerService,
-                    dartRunnerService: _dartRunnerService,
-                    codeEditorController: _codeController,
-                    onCloseTab: () => unawaited(_handleCloseTab()),
-                    onGoToLine: () => unawaited(_handleGoToLine()),
-                    onOpenRecent: (path) => unawaited(_openRecent(path)),
-                    onOpenFolder: () => unawaited(_handleOpenFolder()),
-                    onCloseFolder: _handleCloseFolder,
-                    onTriggerCompletion: () =>
-                        _editorKey.currentState?.triggerCompletionFromCommand(),
-                    onUndo: () => _runEditorCommand(EditorCommand.undo),
-                    onRedo: () => _runEditorCommand(EditorCommand.redo),
-                    debugger: _debuggerManager.activeDebugger,
-                    animator: _debugAnimator,
-                    liveValues: _liveValues,
+              child: PlayerDock(
+                // Always there, for the same reason as the editor's pattern.
+                child: CustomPaint(
+                  painter: ThemeService.instance.colors.paper
+                      ? PaperPainter(ThemeService.instance.colors.background)
+                      : null,
+                  child: Column(
+                    children: [
+                      RetroMenuBar(
+                        onToggleFileExplorer: _toggleFileExplorer,
+                        onToggleConsole: _toggleConsole,
+                        onToggleDiagnostics: _toggleDiagnostics,
+                        fileService: _fileService,
+                        analyzerService: _analyzerService,
+                        dartRunnerService: _dartRunnerService,
+                        codeEditorController: _codeController,
+                        onCloseTab: () => unawaited(_handleCloseTab()),
+                        onGoToLine: () => unawaited(_handleGoToLine()),
+                        onOpenRecent: (path) => unawaited(_openRecent(path)),
+                        onOpenFolder: () => unawaited(_handleOpenFolder()),
+                        onCloseFolder: _handleCloseFolder,
+                        onTriggerCompletion: () => _editorKey.currentState
+                            ?.triggerCompletionFromCommand(),
+                        onUndo: () => _runEditorCommand(EditorCommand.undo),
+                        onRedo: () => _runEditorCommand(EditorCommand.redo),
+                        debugger: _debuggerManager.activeDebugger,
+                        animator: _debugAnimator,
+                        liveValues: _liveValues,
+                      ),
+                      // NOTE: deliberately NOT `const` so their build() re-runs when
+                      // the theme changes.
+                      RetroToolbar(
+                        onUndo: () => _runEditorCommand(EditorCommand.undo),
+                        onRedo: () => _runEditorCommand(EditorCommand.redo),
+                        onCut: () => _runEditorCommand(EditorCommand.cut),
+                        onCopy: () => _runEditorCommand(EditorCommand.copy),
+                        onPaste: () => _runEditorCommand(EditorCommand.paste),
+                        fileService: _fileService,
+                        analyzerService: _analyzerService,
+                        dartRunnerService: _dartRunnerService,
+                        debugger: _debuggerManager.activeDebugger,
+                        animator: _debugAnimator,
+                        liveValues: _liveValues,
+                      ),
+                      Expanded(
+                        child: PanelLayout(
+                          key: _panelLayoutKey,
+                          showFileExplorer: _showFileExplorer,
+                          showConsole: _showConsole,
+                          showDiagnostics: _showDiagnostics,
+                          dartRunnerService: _dartRunnerService,
+                          analyzerService: _analyzerService,
+                          lspService: _lspService,
+                          fileService: _fileService,
+                          explorerService: _explorerService,
+                          terminalService: _terminalService,
+                          gitController: _gitController,
+                          activeFilePath: _fileService.currentFilePath,
+                          onOpenFile: (path) =>
+                              unawaited(_openFileFromExplorer(path)),
+                          onOpenFolder: () => unawaited(_handleOpenFolder()),
+                          onOpenFolderPath: (path) =>
+                              unawaited(_handleOpenFolderPath(path)),
+                          onExplorerPathMoved: _handleExplorerPathMoved,
+                          onExplorerBeforeDelete: _handleExplorerBeforeDelete,
+                          debugger: _debuggerManager.activeDebugger,
+                          codeEditorController: _codeController,
+                          editorKey: _editorKey,
+                          onCaretChanged: _onCaretChanged,
+                          liveValues: _liveValues,
+                        ),
+                      ),
+                      // The margin keeps the bar a full rectangle inside the
+                      // window's rounded bottom corners.
+                      Container(
+                        color: RetroColors.chrome,
+                        padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                        child: RetroStatusBar(
+                          positionText: 'Ln $_caretLine, Col $_caretColumn',
+                          analyzerService: _analyzerService,
+                          lspService: _lspService,
+                          gitController: _gitController,
+                          onGitSegmentTap: _handleOpenSourceControlTab,
+                        ),
+                      ),
+                    ],
                   ),
-                  // NOTE: deliberately NOT `const` so their build() re-runs when
-                  // the theme changes.
-                  RetroToolbar(
-                    onUndo: () => _runEditorCommand(EditorCommand.undo),
-                    onRedo: () => _runEditorCommand(EditorCommand.redo),
-                    onCut: () => _runEditorCommand(EditorCommand.cut),
-                    onCopy: () => _runEditorCommand(EditorCommand.copy),
-                    onPaste: () => _runEditorCommand(EditorCommand.paste),
-                    fileService: _fileService,
-                    analyzerService: _analyzerService,
-                    dartRunnerService: _dartRunnerService,
-                    debugger: _debuggerManager.activeDebugger,
-                    animator: _debugAnimator,
-                    liveValues: _liveValues,
-                  ),
-                  Expanded(
-                    child: PanelLayout(
-                      key: _panelLayoutKey,
-                      showFileExplorer: _showFileExplorer,
-                      showConsole: _showConsole,
-                      showDiagnostics: _showDiagnostics,
-                      dartRunnerService: _dartRunnerService,
-                      analyzerService: _analyzerService,
-                      lspService: _lspService,
-                      fileService: _fileService,
-                      explorerService: _explorerService,
-                      terminalService: _terminalService,
-                      gitController: _gitController,
-                      activeFilePath: _fileService.currentFilePath,
-                      onOpenFile: (path) =>
-                          unawaited(_openFileFromExplorer(path)),
-                      onOpenFolder: () => unawaited(_handleOpenFolder()),
-                      onOpenFolderPath: (path) =>
-                          unawaited(_handleOpenFolderPath(path)),
-                      onExplorerPathMoved: _handleExplorerPathMoved,
-                      onExplorerBeforeDelete: _handleExplorerBeforeDelete,
-                      debugger: _debuggerManager.activeDebugger,
-                      codeEditorController: _codeController,
-                      editorKey: _editorKey,
-                      onCaretChanged: _onCaretChanged,
-                      liveValues: _liveValues,
-                    ),
-                  ),
-                  // The margin keeps the bar a full rectangle inside the
-                  // window's rounded bottom corners.
-                  Container(
-                    color: ThemeService.instance.uiColors['panel'],
-                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-                    child: RetroStatusBar(
-                      positionText: 'Ln $_caretLine, Col $_caretColumn',
-                      analyzerService: _analyzerService,
-                      lspService: _lspService,
-                      gitController: _gitController,
-                      onGitSegmentTap: _handleOpenSourceControlTab,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           );

@@ -52,6 +52,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// View > "Theme...": the list of themes.
+  Future<void> openThemes(WidgetTester tester) async {
+    await openView(tester);
+    await tester.tap(find.textContaining('Theme... ('));
+    await tester.pumpAndSettle();
+  }
+
+  List<String> checkedThemes(WidgetTester tester) => tester
+      .widgetList<RetroMenuItem<ThemeType>>(
+        find.byType(RetroMenuItem<ThemeType>),
+      )
+      .where((row) => row.checked == true)
+      .map((row) => row.label)
+      .toList(growable: false);
+
   /// Checked rows of the currently open popup, by label prefix.
   List<String> checkedRows(WidgetTester tester, String prefix) => tester
       .widgetList<RetroMenuItem<String>>(find.byType(RetroMenuItem<String>))
@@ -120,7 +135,9 @@ void main() {
     await openView(tester);
 
     expect(checkedFonts(tester), <String>['Font: Recursive Mono Casual']);
-    expect(checkedRows(tester, 'Theme: '), <String>['Theme: Borland Delphi']);
+    await closeMenu(tester);
+    await openThemes(tester);
+    expect(checkedThemes(tester), <String>['Theme: Borland Delphi']);
     await closeMenu(tester);
   });
 
@@ -135,15 +152,17 @@ void main() {
       (ThemeType.vc6, 'VC++ 6.0'),
     ]) {
       final (theme, label) = entry;
-      await openView(tester);
+      await openThemes(tester);
       await tester.tap(find.text('Theme: $label'));
       await tester.pumpAndSettle();
       expect(ThemeService.instance.currentTheme, theme);
 
       // The shell re-keys the bar on a theme change, so rebuild for that one.
       await tester.pumpWidget(bar());
+      await openThemes(tester);
+      expect(checkedThemes(tester), <String>['Theme: $label']);
+      await closeMenu(tester);
       await openView(tester);
-      expect(checkedRows(tester, 'Theme: '), <String>['Theme: $label']);
       expect(checkedFonts(tester), <String>['Font: Menlo']);
       await closeMenu(tester);
     }

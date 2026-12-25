@@ -21,7 +21,7 @@ class _RetroWatchWindowState extends State<RetroWatchWindow> {
         final variables = DebugService.instance.variables;
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: colors.panel),
+          decoration: RetroBorder.panel(backgroundColor: colors.panel),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -31,13 +31,13 @@ class _RetroWatchWindowState extends State<RetroWatchWindow> {
                 color: colors.selection,
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: const Text(
+                child: Text(
                   'Watch Window',
                   style: TextStyle(
                     fontSize: 11,
                     fontFamily: 'Tahoma',
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: colors.menuActiveText,
                   ),
                 ),
               ),

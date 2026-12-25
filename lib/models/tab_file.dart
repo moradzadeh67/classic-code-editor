@@ -29,7 +29,7 @@ class TabFile {
   /// Unsaved edits stay unsaved: [originalContent] is carried over.
   TabFile movedTo(String path) => TabFile(
     filePath: path,
-    fileName: path.split('/').last,
+    fileName: path.split(RegExp(r'[\\/]')).last,
     content: content,
     languageOverride: languageOverride,
     originalContent: originalContent,

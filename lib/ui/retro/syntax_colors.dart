@@ -37,6 +37,8 @@ class SyntaxColors {
   factory SyntaxColors.forTheme(ThemeType type) {
     switch (type) {
       case ThemeType.vc6:
+      case ThemeType.sketchbook:
+      case ThemeType.neonConcrete:
         return const SyntaxColors(
           keywords: Color(0xFF0000FF),
           types: Color(0xFF2B91AF),
@@ -46,6 +48,17 @@ class SyntaxColors {
           functions: Color(0xFF000000),
           preprocessor: Color(0xFF800080),
           operators: Color(0xFF000000),
+        );
+      case ThemeType.chalkboard:
+        return const SyntaxColors(
+          keywords: Color(0xFFFF5CE1),
+          types: Color(0xFF00F5C4),
+          strings: Color(0xFFFFF06A),
+          comments: Color(0xFF77776F),
+          numbers: Color(0xFFFF9F1C),
+          functions: Color(0xFF45AAFF),
+          preprocessor: Color(0xFFFF7070),
+          operators: Color(0xFF39FF14),
         );
       case ThemeType.delphi:
         return const SyntaxColors(
@@ -70,6 +83,8 @@ class SyntaxColors {
           operators: Color(0xFF000000),
         );
       case ThemeType.turboPascal:
+      case ThemeType.handDrawn:
+      case ThemeType.quest:
         // عمداً همان پالت سه تم دیگر: رنگ‌های سینتکس در کل برنامه یکدست
         // هستند و تم عوض کردن نباید رنگ کد را تغییر دهد.
         return const SyntaxColors(

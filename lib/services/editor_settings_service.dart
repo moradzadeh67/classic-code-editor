@@ -34,7 +34,13 @@ enum EditorFontFamily {
   monaco('monaco', 'Monaco', 'Monaco', ligatures: false),
   recursive('recursive', 'Recursive Mono Casual', 'RecursiveMonoCasual'),
   ligaComicMono('ligacomicmono', 'Liga Comic Mono', 'LigaComicMono'),
-  firaCode('firacode', 'Fira Code', 'FiraCode');
+  firaCode('firacode', 'Fira Code', 'FiraCode'),
+  specialElite(
+    'specialelite',
+    'Special Elite',
+    'SpecialElite',
+    ligatures: false,
+  );
 
   const EditorFontFamily(
     this.id,

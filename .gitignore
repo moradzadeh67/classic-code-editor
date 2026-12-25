@@ -97,3 +97,6 @@ compile_flags.txt
 samples/Untitled*
 lib/Untitled*
 .backup-*/
+
+# Local backups made before theme steps
+.theme_backup/

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/theme_service.dart';
+
 /// A language logo widget that tries to load a raster asset image
 /// from [assets/icons/{language}.png] first, and gracefully falls back
 /// to precision vector [CustomPainter] if the asset file is not found.
@@ -31,11 +33,17 @@ class LanguageLogo extends StatelessWidget {
 
     if (langKey.isEmpty) return const SizedBox.shrink();
 
+    // A pencil theme has its own drawing of every logo.
+    final pencil = ThemeService.instance.colors.frame.pencilFill;
+
     return SizedBox(
       width: size,
       height: size,
       child: Image.asset(
-        'assets/icons/$langKey.png',
+        pencil
+            ? 'assets/icons_pencil/$langKey.png'
+            : 'assets/icons/$langKey.png',
+        filterQuality: FilterQuality.medium,
         width: size,
         height: size,
         fit: BoxFit.contain,
