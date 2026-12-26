@@ -10,14 +10,14 @@ class RetroTheme {
     return font == null ? style : style.copyWith(fontFamily: font);
   }
 
-  /// Without this the caret takes the selection color, which is invisible when
-  /// a theme selects in yellow on white. Null keeps the classic behavior.
-  static TextSelectionThemeData? get _textSelection {
+  /// Every theme names the color behind selected text. A brutalist theme also
+  /// names its caret, which would otherwise take a color that is invisible on
+  /// its canvas; a null cursor color keeps the classic behavior.
+  static TextSelectionThemeData get _textSelection {
     final colors = ThemeService.instance.colors;
-    if (!colors.frame.isBrutalist) return null;
     return TextSelectionThemeData(
-      cursorColor: colors.editorCursor,
-      selectionColor: colors.editorSelection.withValues(alpha: 0.55),
+      cursorColor: colors.frame.isBrutalist ? colors.editorCursor : null,
+      selectionColor: colors.textSelection,
     );
   }
 

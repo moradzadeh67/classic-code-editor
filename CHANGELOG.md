@@ -6,6 +6,9 @@ All notable changes to Classic Code Editor are documented here. The format follo
 
 ## [Unreleased]
 
+### Changed
+- **Graphics improvements.**
+
 ## [2.0.0] - 2026-12-25
 
 ### Added

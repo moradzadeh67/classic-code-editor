@@ -4,10 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'notebook_paper.dart';
 import 'pattern_tiles.dart';
 
 /// What a theme prints on the paper behind text.
-enum CanvasPattern { none, grid, dots, slants, dashes }
+///
+/// [CanvasPattern.ruled] is a school notebook: one hand-drawn line under every
+/// row and a ballpoint margin line.
+enum CanvasPattern { none, grid, dots, slants, dashes, ruled }
 
 /// Distance between two dots of [CanvasPattern.dots].
 const double kDotSpacing = 14;
@@ -29,6 +33,8 @@ class CanvasPatternPainter extends CustomPainter {
     required this.cell,
     this.origin = Offset.zero,
     this.scroll,
+    this.marginX,
+    this.marginColor,
   }) : super(repaint: scroll);
 
   final CanvasPattern pattern;
@@ -41,6 +47,10 @@ class CanvasPatternPainter extends CustomPainter {
   final Offset origin;
   final ScrollController? scroll;
 
+  /// Where the margin line of [CanvasPattern.ruled] stands, if it has one.
+  final double? marginX;
+  final Color? marginColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (pattern == CanvasPattern.none || cell < 2 || size.isEmpty) return;
@@ -48,6 +58,10 @@ class CanvasPatternPainter extends CustomPainter {
     final scrolled = controller != null && controller.hasClients
         ? controller.offset
         : 0.0;
+    if (pattern == CanvasPattern.ruled) {
+      _paintRuled(canvas, size, scrolled);
+      return;
+    }
     if (pattern == CanvasPattern.slants || pattern == CanvasPattern.dashes) {
       _paintTiles(
         canvas,
@@ -81,6 +95,51 @@ class CanvasPatternPainter extends CustomPainter {
         paint
           ..strokeWidth = 2.2
           ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  /// A line along the bottom of every row of height [cell], counted from
+  /// [origin], so row `n` keeps its own line while the text scrolls.
+  void _paintRuled(Canvas canvas, Size size, double scrolled) {
+    final top = origin.dy - scrolled;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (var row = math.max(1, (-top / cell).floor()); ; row++) {
+      final y = top + row * cell - 0.5;
+      if (y > size.height) break;
+      paintPenLine(
+        canvas,
+        Offset(0, y),
+        Offset(size.width, y),
+        color,
+        1.1,
+        seed: row,
+        jitter: 0.6,
+      );
+    }
+    final x = marginX;
+    final ink = marginColor;
+    if (x != null && ink != null) {
+      paintPenLine(
+        canvas,
+        Offset(x, 0),
+        Offset(x, size.height),
+        ink,
+        2.2,
+        seed: 41,
+        jitter: 0.7,
+      );
+      // The thin second pass of a ballpoint.
+      paintPenLine(
+        canvas,
+        Offset(x + 0.7, 0),
+        Offset(x + 0.5, size.height),
+        Color.lerp(ink, const Color(0xFF000000), 0.3)!.withValues(alpha: 0.5),
+        0.8,
+        seed: 77,
+        jitter: 0.5,
       );
     }
     canvas.restore();
@@ -121,7 +180,9 @@ class CanvasPatternPainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.cell != cell ||
       oldDelegate.origin != origin ||
-      oldDelegate.scroll != scroll;
+      oldDelegate.scroll != scroll ||
+      oldDelegate.marginX != marginX ||
+      oldDelegate.marginColor != marginColor;
 }
 
 /// A sheet of paper in [color] with a faint grain. Every dark speck has a light

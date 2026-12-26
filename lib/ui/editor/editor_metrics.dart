@@ -79,7 +79,10 @@ class EditorMetrics {
     EditorFontFamily family = EditorFontFamily.defaultFamily,
   }) {
     final lineHeight = (fontSize * 19 / 13).roundToDouble();
-    final lineHeightFactor = lineHeight / fontSize;
+    // A small-lettered face is drawn larger (strut included, so digits and
+    // code share a baseline); the row height stays that of the chosen size.
+    final glyphSize = fontSize * family.glyphScale;
+    final lineHeightFactor = lineHeight / glyphSize;
     // The gutter grew from 52 to 58 px (at 13) when the digits went from 11/13
     // of the code size to the full size: four digits are 4 x 1.2 px wider at
     // 13, so the markers keep the room they had.
@@ -93,13 +96,13 @@ class EditorMetrics {
     // next to large code). Their row height and baseline still come from the
     // code's forced strut (`CodeEditorPanel` passes [strutStyle]), so the size
     // of the glyph can never move a number off its line.
-    final lineNumberFont = fontSize;
+    final lineNumberFont = glyphSize;
 
     final text = TextStyle(
       fontFamily: family.fontFamily,
       // Menlo is the last resort if a bundled face ever misses a glyph.
       fontFamilyFallback: const <String>[fallbackFamily],
-      fontSize: fontSize,
+      fontSize: glyphSize,
       height: lineHeightFactor,
       letterSpacing: 0.5,
       fontFeatures: fontFeaturesFor(family),
@@ -109,7 +112,7 @@ class EditorMetrics {
     final strut = StrutStyle(
       fontFamily: family.fontFamily,
       fontFamilyFallback: const <String>[fallbackFamily],
-      fontSize: fontSize,
+      fontSize: glyphSize,
       height: lineHeightFactor,
       // `even` is required for Monaco under the app's real ThemeData: with the
       // default (proportional) split the strut's ascent and descent are

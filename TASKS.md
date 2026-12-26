@@ -2270,3 +2270,45 @@ axis, `=` and `-` wider. `flutter analyze` clean, `flutter test` 1024 pass /
 17 skipped. Release build installed in `/Applications`.
 
 **Open.** Hand check of the three changes.
+
+---
+
+### Editor fonts and colors group (2026-12-26)
+
+- **Done:** Special Elite replaced by CMU Typewriter Text (four faces, OFL 1.1) in
+  `View > Font` and the music player lettering. A saved `specialelite` setting
+  maps to the new face. The bracket-thickening shadow made for Special Elite was
+  removed. `flutter analyze` clean, `flutter test` passed; player and equalizer
+  checked from a test render, not in the running app.
+- **Done:** deleting a quote no longer removes the colors of the whole file
+  (`_keepErrorsOnTheirLine`: no `illegal` rules; one-line strings and Python
+  `def` / `class` headers end at the line end). An unclosed block comment or
+  triple-quoted / raw multi-line string still colors what follows, as it should.
+- **Done:** Liga Comic Mono `= - + < > * ~` moved onto the ligatures' axis, `=`
+  and `-` wider (edited with `fontTools` in a temporary venv; noted in the
+  license file and `THIRD_PARTY_NOTICES.md`).
+
+### CMU Typewriter size + notebook paper (2026-12-26)
+- **Done:** CMU Typewriter glyphs are drawn 1.2x the chosen size
+  (`EditorFontFamily.glyphScale`); the row height is unchanged. Editor and
+  service tests pass (637). Committed to `main`.
+- **Done (2026-12-26):** notebook paper for the Hand Drawn editor
+  (`CanvasPattern.ruled`, `lib/ui/retro/notebook_paper.dart`): theme white with
+  grain and faint mottling, one hand-drawn blue line per row (scrolls with the
+  text), red ballpoint margin line; the gutter fill and edge are dropped.
+- **Done (2026-12-26):** readable selection in all 9 themes through a new
+  `ThemeColorsData.textSelection`.
+- **Verified:** analyze clean, `flutter test` 1034 passed, 17 skipped. Editor
+  screenshots came from the test renderer, not the installed app. Committed to `main`.
+
+### Sketchbook Paper: decorated dividers (done 2026-12-26)
+- **Done:** in Sketchbook Paper only, the splitters are one band colored with
+  the theme's pencil yellow, unbroken at the junction and centered both ways in
+  the visible gap. Its outline matches the other frames (theme line width and
+  0.25 jitter), after the user found the first, shakier line too crooked
+  (`lib/ui/shell/drawn_dividers.dart`, `ThemeColorsData.drawnDividers`). The
+  drag code is unchanged.
+- **Verified:** analyze clean, `test/ui` passed; full `flutter test` passed
+  (1034, 17 skipped) before the last outline change. Gaps measured in a test
+  render (equal on both sides), not in the running app. Committed to `main`.
+- **Next:** hand check of the installed app.

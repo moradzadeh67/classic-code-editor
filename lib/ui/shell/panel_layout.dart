@@ -40,6 +40,7 @@ import '../tux/tux_status_monitor.dart';
 import 'retro_menu_item.dart';
 import 'vertical_splitter.dart';
 import 'horizontal_splitter.dart';
+import 'drawn_dividers.dart';
 
 /// Keys of the compact language selector, for widget tests and tooling.
 const Key kLanguageDropdownKey = ValueKey<String>('language-dropdown');
@@ -136,6 +137,12 @@ class PanelLayout extends StatefulWidget {
 class PanelLayoutState extends State<PanelLayout> {
   double _explorerWidth = 200;
   double _consoleHeight = 240;
+
+  /// Where the splitters are, for [DrawnDividerPainter].
+  final GlobalKey _dividerHostKey = GlobalKey();
+  final GlobalKey _explorerSplitterKey = GlobalKey();
+  final GlobalKey _debuggerSplitterKey = GlobalKey();
+  final GlobalKey _consoleSplitterKey = GlobalKey();
   int _activeBottomTab =
       0; // 0: Console, 1: Diagnostics, 2: Terminal, 3: Watch, 4: Source Control
 
@@ -318,7 +325,7 @@ class PanelLayoutState extends State<PanelLayout> {
         (debuggerState == DebugState.running ||
             debuggerState == DebugState.paused);
 
-    return Container(
+    final layout = Container(
       color: RetroColors.chrome,
       padding: const EdgeInsets.fromLTRB(2, 2, 4, 2),
       child: Column(
@@ -341,13 +348,19 @@ class PanelLayoutState extends State<PanelLayout> {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  VerticalSplitter(onDragUpdate: _onExplorerResize),
+                  VerticalSplitter(
+                    key: _explorerSplitterKey,
+                    onDragUpdate: _onExplorerResize,
+                  ),
                   const SizedBox(width: 2),
                 ],
                 if (showDebugger) ...[
                   DebuggerSidebar(debugger: widget.debugger!),
                   const SizedBox(width: 2),
-                  VerticalSplitter(onDragUpdate: (delta) {}),
+                  VerticalSplitter(
+                    key: _debuggerSplitterKey,
+                    onDragUpdate: (delta) {},
+                  ),
                   const SizedBox(width: 2),
                 ],
                 // Editor area with TabBar above CodeEditorPanel
@@ -384,7 +397,10 @@ class PanelLayoutState extends State<PanelLayout> {
           ),
           if (showBottom) ...[
             const SizedBox(height: 2),
-            HorizontalSplitter(onDragUpdate: _onConsoleResize),
+            HorizontalSplitter(
+              key: _consoleSplitterKey,
+              onDragUpdate: _onConsoleResize,
+            ),
             const SizedBox(height: 2),
             // Rebuilds when View > Tux Status Monitor is toggled or the active
             // tab's language decides whether Tux is shown.
@@ -413,6 +429,23 @@ class PanelLayoutState extends State<PanelLayout> {
           ],
         ],
       ),
+    );
+    final colors = ThemeService.instance.colors;
+    // Always in the tree, so a theme change keeps the panels' state.
+    return CustomPaint(
+      key: _dividerHostKey,
+      foregroundPainter: colors.drawnDividers
+          ? DrawnDividerPainter(
+              host: _dividerHostKey,
+              columns: [_explorerSplitterKey, _debuggerSplitterKey],
+              row: _consoleSplitterKey,
+              fill: colors.selection,
+              ink: colors.frame.ink,
+              inkWidth: colors.frame.borderWidth,
+              jitter: colors.frame.jitter,
+            )
+          : null,
+      child: layout,
     );
   }
 
