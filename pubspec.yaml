@@ -75,11 +75,11 @@ flutter:
     # Colored-pencil fills of the Hand Drawn theme (generated, no third-party art).
     - assets/textures/
     # License notices of the bundled Recursive Mono Casual (SIL OFL 1.1),
-    # Liga Comic Mono (MIT + Fira Code ligature glyphs) and Fira Code
-    # (SIL OFL 1.1) fonts, shipped inside the app.
+    # Liga Comic Mono (MIT + Fira Code ligature glyphs), CMU Typewriter Text
+    # and Fira Code (SIL OFL 1.1) fonts, shipped inside the app.
     - assets/fonts/OFL.txt
     - assets/fonts/LICENSE_LIGA_COMIC_MONO.txt
-    - assets/fonts/LICENSE_SPECIAL_ELITE.txt
+    - assets/fonts/LICENSE_CMU_TYPEWRITER.txt
     - assets/fonts/LICENSE_FIRA_CODE.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -113,13 +113,20 @@ flutter:
         - asset: assets/fonts/LigaComicMono.ttf
         - asset: assets/fonts/LigaComicMono-Bold.ttf
           weight: 700
+    # Editor font and the music player lettering (typewriter face). SIL OFL 1.1,
+    # assets/fonts/LICENSE_CMU_TYPEWRITER.txt.
+    - family: CMUTypewriter
+      fonts:
+        - asset: assets/fonts/cmuntt.ttf
+        - asset: assets/fonts/cmunit.ttf
+          style: italic
+        - asset: assets/fonts/cmuntb.ttf
+          weight: 700
+        - asset: assets/fonts/cmuntx.ttf
+          style: italic
+          weight: 700
     # Editor font. SIL OFL 1.1, assets/fonts/LICENSE_FIRA_CODE.txt.
     # Regular + Bold only (Fira Code has no italic): comments are synthesized.
-    # Editor font (typewriter face). Apache 2.0,
-    # assets/fonts/LICENSE_SPECIAL_ELITE.txt. Regular only.
-    - family: SpecialElite
-      fonts:
-        - asset: assets/fonts/SpecialElite-Regular.ttf
     - family: FiraCode
       fonts:
         - asset: assets/fonts/FiraCode-Regular.ttf

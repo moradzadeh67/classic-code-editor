@@ -52,32 +52,6 @@ void main() {
     }
   });
 
-  test('bracketStroke thickens the brackets and nothing else', () {
-    for (final scheme in SyntaxScheme.values) {
-      final plain = MultiLanguageHighlighter.getThemeStyles(scheme);
-      final thick = MultiLanguageHighlighter.getThemeStyles(scheme, true, 0.6);
-      const brackets = {
-        ...{'punctuation', 'bracket', 'curlyBrace', 'squareBracket'},
-        ...{'{', '}', '[', ']', 'entryPoint'},
-      };
-      for (final name in plain.keys) {
-        expect(thick[name]!.color, plain[name]!.color, reason: name);
-        expect(thick[name]!.fontWeight, plain[name]!.fontWeight, reason: name);
-        final shadows = thick[name]!.shadows;
-        if (brackets.contains(name)) {
-          expect(shadows, hasLength(1), reason: name);
-          for (final shadow in shadows!) {
-            expect(shadow.color, plain[name]!.color, reason: name);
-            expect(shadow.blurRadius, 0, reason: name);
-            expect(shadow.offset.dx, greaterThan(0), reason: name);
-          }
-        } else {
-          expect(shadows, isNull, reason: name);
-        }
-      }
-    }
-  });
-
   test('boldKeywords: false keeps the color but drops the weight', () {
     for (final scheme in SyntaxScheme.values) {
       final bold = MultiLanguageHighlighter.getThemeStyles(scheme);

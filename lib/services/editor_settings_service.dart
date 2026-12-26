@@ -35,10 +35,10 @@ enum EditorFontFamily {
   recursive('recursive', 'Recursive Mono Casual', 'RecursiveMonoCasual'),
   ligaComicMono('ligacomicmono', 'Liga Comic Mono', 'LigaComicMono'),
   firaCode('firacode', 'Fira Code', 'FiraCode'),
-  specialElite(
-    'specialelite',
-    'Special Elite',
-    'SpecialElite',
+  cmuTypewriter(
+    'cmutypewriter',
+    'CMU Typewriter Text',
+    'CMUTypewriter',
     ligatures: false,
   );
 
@@ -70,6 +70,8 @@ enum EditorFontFamily {
   /// Anything unknown - a corrupt file, a font removed in a later version, an
   /// old file with no key at all - falls back to [defaultFamily], Fira Code.
   static EditorFontFamily fromId(Object? id) {
+    // Special Elite was replaced by CMU Typewriter Text.
+    if (id == 'specialelite') return cmuTypewriter;
     for (final family in values) {
       if (family.id == id) return family;
     }

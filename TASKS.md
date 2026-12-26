@@ -2257,3 +2257,16 @@ The music player and new themes call for a major version. `1.7.0+14` was never t
 Release build `2.0.0+15` installed on the development Mac.
 
 **Open.** Hand check of the app, then tag `v2.0.0` and a GitHub release with the DMG.
+
+---
+
+### TASK-113: Editor fonts and colors
+**Status:** ✅ DONE
+
+CMU Typewriter Text replaces Special Elite (editor and music player); a saved
+`specialelite` setting maps to it. A deleted quote no longer removes the colors
+of the whole file. Liga Comic Mono `= - + < > * ~` moved onto the ligatures'
+axis, `=` and `-` wider. `flutter analyze` clean, `flutter test` 1024 pass /
+17 skipped. Release build installed in `/Applications`.
+
+**Open.** Hand check of the three changes.

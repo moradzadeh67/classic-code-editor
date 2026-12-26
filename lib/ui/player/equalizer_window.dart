@@ -187,7 +187,7 @@ class _BandsPainter extends CustomPainter {
       text: TextSpan(
         text: text,
         style: TextStyle(
-          fontFamily: 'SpecialElite',
+          fontFamily: 'CMUTypewriter',
           fontSize: 12,
           color: color,
         ),

@@ -855,7 +855,7 @@ Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔤 Fonts and licensing
 
-The editor offers six faces (`View > Font`). All but Special Elite (a typewriter face) are monospace, so the gutter
+The editor offers six faces (`View > Font`). All, including CMU Typewriter Text (a typewriter face), are monospace, so the gutter
 measures one character advance and stays aligned with the code. Recursive, Liga
 Comic Mono and Fira Code render their programming ligatures (`=>`, `!=`, `->`,
 `>=` ...); Menlo and Monaco keep every character separate.
@@ -867,6 +867,7 @@ Comic Mono and Fira Code render their programming ligatures (`=>`, `!=`, `->`,
 | **Recursive Mono Casual** | Bundled in `assets/fonts/` (static faces) | SIL Open Font License 1.1 |
 | **Liga Comic Mono** (also the Tux messages) | Bundled in `assets/fonts/LigaComicMono{,-Bold}.ttf`, from [wayou/comic-mono-font](https://github.com/wayou/comic-mono-font) | MIT, ligature glyphs from Fira Code (`assets/fonts/LICENSE_LIGA_COMIC_MONO.txt`) |
 | **Fira Code** (default) | Bundled in `assets/fonts/FiraCode-{Regular,Bold}.ttf`, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode) | SIL Open Font License 1.1 (`assets/fonts/LICENSE_FIRA_CODE.txt`) |
+| **CMU Typewriter Text** (also the music player lettering) | Bundled in `assets/fonts/cmunt{t,b,x}.ttf` and `cmunit.ttf`, Computer Modern Unicode 0.7.0 | SIL Open Font License 1.1 (`assets/fonts/LICENSE_CMU_TYPEWRITER.txt`) |
 
 Liga Comic Mono and Fira Code ship Regular and Bold only, to keep the app small;
 comments are drawn with a synthesized italic.

@@ -363,7 +363,7 @@ assets/
     ├── LigaComicMono{,-Bold}.ttf    (editor font + Tux messages)
     ├── LICENSE_LIGA_COMIC_MONO.txt  (MIT + Fira Code ligature note, bundled as an asset)
     ├── FiraCode-{Regular,Bold}.ttf  (editor font)
-    ├── SpecialElite-Regular.ttf     (editor font, + LICENSE_SPECIAL_ELITE.txt)
+    ├── cmunt{t,b,x}.ttf, cmunit.ttf (editor + player, + LICENSE_CMU_TYPEWRITER.txt)
     └── LICENSE_FIRA_CODE.txt        (SIL OFL 1.1, bundled as an asset)
 ```
 
@@ -377,8 +377,8 @@ the host never shadows the bundled one. Fira Code is the default
 (`EditorFontFamily.defaultFamily`, id `firacode`). Menlo is a macOS system font
 and is **not** bundled (it stays the last-resort glyph fallback), and neither is
 Monaco. `EditorFontFamily` offers exactly six faces (`menlo`, `monaco`,
-`recursive`, `ligacomicmono`, `firacode`, `specialelite`; Special Elite is a
-typewriter face, Regular only, not strictly monospaced); its
+`recursive`, `ligacomicmono`, `firacode`, `cmutypewriter`; CMU Typewriter Text
+is a typewriter face, four static faces); its
 `ligatures` flag turns `EditorMetrics.codeLigatures` on (`calt` + `liga` +
 `dlig`: Fira Code and Liga Comic Mono ligate under `calt`, Recursive under
 `dlig`) and is off only for Menlo and Monaco. View > Font builds one row per

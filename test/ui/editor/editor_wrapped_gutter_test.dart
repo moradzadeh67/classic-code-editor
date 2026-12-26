@@ -67,7 +67,7 @@ void main() {
     );
     await register('LigaComicMono', 'assets/fonts/LigaComicMono.ttf');
     await register('FiraCode', 'assets/fonts/FiraCode-Regular.ttf');
-    await register('SpecialElite', 'assets/fonts/SpecialElite-Regular.ttf');
+    await register('CMUTypewriter', 'assets/fonts/cmuntt.ttf');
   });
 
   tearDown(() {
@@ -83,7 +83,7 @@ void main() {
     for (var i = 1; i <= 60; i++)
       i % 7 == 0
           // Long enough even where a missing glyph is drawn very narrow, as
-          // Persian is with Special Elite in the test environment.
+          // Persian is with CMU Typewriter in the test environment.
           ? '// ${'متن آزمایشی فارسی برای شکستن خط ' * 5}$i'
           : 'std::cout << "$i";',
   ].join('\n');
