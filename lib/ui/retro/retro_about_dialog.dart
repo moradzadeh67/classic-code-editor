@@ -21,8 +21,8 @@ const String kFontsCredit =
     'Fonts: Recursive Mono Casual (OFL 1.1), Fira Code (OFL 1.1, '
     'github.com/tonsky/FiraCode), Liga Comic Mono (MIT, '
     'github.com/wayou/comic-mono-font; based on Comic Mono by dtinth and '
-    'Comic Shanns by Shannon Miwa, ligatures from Fira Code), Special Elite '
-    '(Apache 2.0, Astigmatic).';
+    'Comic Shanns by Shannon Miwa, ligatures from Fira Code), CMU '
+    'Typewriter Text (OFL 1.1, Computer Modern Unicode).';
 
 /// Shows a retro 90s-styled "About Classic Code Editor" dialog.
 void showRetroAboutDialog(BuildContext context, {int initialTab = 0}) {

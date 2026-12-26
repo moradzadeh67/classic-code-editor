@@ -5,6 +5,10 @@ The following is section 1 of that repository's LICENSE file, which applies to
 the two bundled files. The Nerd Font variants of that repository are NOT
 bundled with this app.
 
+Modified for Classic Code Editor (2026-12-26): in both faces the single glyphs
+= - + < > * ~ were moved onto the vertical axis of the font's own ligatures,
+and = and - were made wider. Ligature glyphs are unchanged.
+
 1. LigaComicMono.ttf, LigaComicMono-Bold.ttf
 ===============================================================================
 

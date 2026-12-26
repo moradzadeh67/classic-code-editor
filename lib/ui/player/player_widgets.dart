@@ -27,7 +27,7 @@ class PlayerWords extends StatelessWidget {
         text,
         maxLines: 1,
         style: TextStyle(
-          fontFamily: 'SpecialElite',
+          fontFamily: 'CMUTypewriter',
           fontSize: size,
           height: 1,
           leadingDistribution: TextLeadingDistribution.even,

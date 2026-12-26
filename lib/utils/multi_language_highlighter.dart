@@ -113,13 +113,6 @@ class MultiLanguageHighlighter {
   /// before this setting existed.
   static const Set<String> _unstyledInStandard = {'doctag'};
 
-  static const Set<_SyntaxCategory> _bracketCategories = {
-    _SyntaxCategory.punctuation,
-    _SyntaxCategory.curlyBrace,
-    _SyntaxCategory.squareBracket,
-    _SyntaxCategory.entryPoint,
-  };
-
   /// Colors of the classic (Standard) palette, per category.
   ///
   /// These values are what `View > Syntax Colors > Standard` renders; change
@@ -466,14 +459,9 @@ class MultiLanguageHighlighter {
   /// [boldKeywords] false the keyword category keeps its color but is painted
   /// at normal weight; the editor passes false for Menlo and Recursive Mono
   /// Casual (their bold faces read too heavy) and true only for Monaco.
-  /// [bracketStroke] thickens `( )`, `{ }`, `[ ]` and `main(){ }` by that many
-  /// pixels to the right. The editor uses it with Special Elite, whose brackets
-  /// are very thin: the font has one weight, and Flutter does not synthesize a
-  /// bold one for it. Unblurred shadows change no metric of the text.
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
     bool boldKeywords = true,
-    double bracketStroke = 0,
     bool dark = false,
   ]) {
     final standard = scheme == SyntaxScheme.standard;
@@ -489,14 +477,6 @@ class MultiLanguageHighlighter {
       }
       if (!boldKeywords && category == _SyntaxCategory.keyword) {
         style = style.copyWith(fontWeight: FontWeight.normal);
-      }
-      if (bracketStroke > 0 && _bracketCategories.contains(category)) {
-        final offset = Offset(bracketStroke, bracketStroke * 0.4);
-        // To the right only: a copy to the left ran `(` into a wide letter
-        // before it, as in `printf(`.
-        style = style.copyWith(
-          shadows: [Shadow(color: style.color!, offset: offset)],
-        );
       }
       styles[className] = style;
     });
@@ -993,8 +973,49 @@ class MultiLanguageHighlighter {
 
     _patchEscapeModes();
 
-    dart.compiled = false;
-    cpp.compiled = false; // recompile everything touched above
+    for (final grammar in [dart, cpp, python, arm64Asm]) {
+      _keepErrorsOnTheirLine(grammar);
+    }
+  }
+
+  /// Keeps a typing mistake from recoloring the rest of the file.
+  ///
+  /// highlight 0.7 answers any `illegal` lexeme (a newline inside `'...'`
+  /// after its closing quote was deleted) by returning the **whole** source as
+  /// plain text, so every `illegal` rule is dropped. A mode that must not
+  /// outlive its line - a one-line string, a Python `def` / `class` header -
+  /// ends at the line end instead. Block comments, triple-quoted and raw
+  /// multi-line strings are left alone: unclosed, they really do run on.
+  static void _keepErrorsOnTheirLine(Mode grammar) {
+    final seen = <Mode>{};
+    void visit(Mode? mode, String? inherited) {
+      if (mode == null) return;
+      if (mode.ref != null) return visit(grammar.refs![mode.ref!], inherited);
+      if (!seen.add(mode)) return;
+      final className = mode.className ?? inherited;
+      final isString = className == 'string' || className == 'meta-string';
+      final end = mode.end;
+      if ((isString && (end == "'" || end == '"')) ||
+          (end == ':' && (mode.illegal?.contains(r'\n') ?? false))) {
+        mode.end = '$end|\$';
+      }
+      mode.illegal = null;
+      mode.illegalRe = null;
+      mode.cached_variants = null;
+      mode.compiled = false;
+      for (final child in mode.contains ?? const <Mode?>[]) {
+        visit(child, null);
+      }
+      for (final variant in mode.variants ?? const <Mode?>[]) {
+        visit(variant, className);
+      }
+      visit(mode.starts, null);
+    }
+
+    visit(grammar, null);
+    for (final shared in grammar.refs?.values ?? const <Mode>[]) {
+      visit(shared, null);
+    }
   }
 
   /// Gives backslash escapes inside strings their own `escape` class.

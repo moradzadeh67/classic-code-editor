@@ -2878,10 +2878,6 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
           // Keywords are drawn at normal weight in every font, exactly as in
           // Recursive Mono Casual; the same other words are bold in all five.
           false,
-          EditorSettingsService.instance.fontFamily ==
-                  EditorFontFamily.specialElite
-              ? EditorSettingsService.instance.fontSize * 0.035
-              : 0,
           ThemeService.instance.colors.dark,
         ),
       ),

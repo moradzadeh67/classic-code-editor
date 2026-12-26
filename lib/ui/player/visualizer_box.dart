@@ -506,7 +506,7 @@ class _VisualizerPainter extends CustomPainter {
     double size,
     Color color, {
     TextAlign align = TextAlign.center,
-    String family = 'SpecialElite',
+    String family = 'CMUTypewriter',
     double maxWidth = 300,
   }) {
     final painter = TextPainter(
@@ -514,7 +514,7 @@ class _VisualizerPainter extends CustomPainter {
         text: text,
         style: TextStyle(
           fontFamily: family,
-          fontFamilyFallback: const ['SpecialElite'],
+          fontFamilyFallback: const ['CMUTypewriter'],
           fontSize: size,
           color: color,
         ),

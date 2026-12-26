@@ -71,6 +71,10 @@ The license text ships next to the fonts as
 (section 1 of the upstream LICENSE, verbatim) and is also bundled inside the
 app as an asset; that file is the authoritative copy.
 
+Modified for Classic Code Editor (2026-12-26): in both faces the single glyphs
+`= - + < > * ~` were moved onto the vertical axis of the font's own ligatures,
+and `=` and `-` were made wider. Ligature glyphs are unchanged.
+
 ---
 
 ## Fira Code (editor font, default)
@@ -148,12 +152,12 @@ Flutter, `flutter_code_editor`, `highlight`, the Dart Language Server, the Dart
 VM Service and LLDB are used under their respective licenses; see
 [README > Credits & Attribution](README.md#-credits--attribution).
 
-## Special Elite (editor font)
+## CMU Typewriter Text (editor font and music player lettering)
 
-`assets/fonts/SpecialElite-Regular.ttf`, by Astigmatic, from
-<https://github.com/google/fonts/tree/main/apache/specialelite>. Licensed under
-the Apache License 2.0: `assets/fonts/LICENSE_SPECIAL_ELITE.txt`, shipped inside
-the app.
+`assets/fonts/cmunt{t,b,x}.ttf` and `cmunit.ttf`, from Computer Modern Unicode
+0.7.0, converted by Andrey V. Panov from TeX fonts. Licensed under the SIL Open
+Font License 1.1: `assets/fonts/LICENSE_CMU_TYPEWRITER.txt`, shipped inside the
+app.
 
 ## Colored-pencil artwork (Hand Drawn theme)
 

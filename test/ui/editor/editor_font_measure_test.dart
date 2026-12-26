@@ -92,8 +92,7 @@ void main() {
           'assets/fonts/RecursiveMonoCslSt-Regular.ttf',
         EditorFontFamily.ligaComicMono => 'assets/fonts/LigaComicMono.ttf',
         EditorFontFamily.firaCode => 'assets/fonts/FiraCode-Regular.ttf',
-        EditorFontFamily.specialElite =>
-          'assets/fonts/SpecialElite-Regular.ttf',
+        EditorFontFamily.cmuTypewriter => 'assets/fonts/cmuntt.ttf',
       };
       if (await register(family.fontFamily, path)) {
         available.add(family);

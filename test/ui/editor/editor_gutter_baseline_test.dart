@@ -45,7 +45,7 @@ void main() {
     );
     await register('LigaComicMono', 'assets/fonts/LigaComicMono.ttf');
     await register('FiraCode', 'assets/fonts/FiraCode-Regular.ttf');
-    await register('SpecialElite', 'assets/fonts/SpecialElite-Regular.ttf');
+    await register('CMUTypewriter', 'assets/fonts/cmuntt.ttf');
   });
 
   tearDown(() {

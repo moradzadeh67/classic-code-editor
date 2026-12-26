@@ -19,7 +19,9 @@ All notable changes to Classic Code Editor are documented here. The format follo
 - **Save As suggests the file name with the right extension.** For an unsaved tab the extension follows the chosen language, else the content, else `.c`; an empty buffer is offered as `Untitled.c` and can be saved empty.
 - **Retro music player for MP3 files.** A mini player at the right end of the menu bar (playlists, previous, play / pause, stop, next, volume, song position, playing list and time), an upright drawer panel, and a visualizer with three modes (columns, columns with falling caps, columns mirrored from the middle). The visualizer sits in the top corner, floats anywhere inside the window (drag its picture or title) or docks in the Console area. Shuffle, repeat, mute, BASS and a 13-band equalizer with presets.
 - **Up to ten playlists.** Add single songs or whole folders, rename, delete, remove a song (the file stays), and see the next three songs, also with shuffle on. A click on the playlist name, in the menu bar or on the visualizer, opens the list. Playlists and player settings are saved.
-- **Special Elite** joins `View > Font` (six faces).
+- **CMU Typewriter Text** joins `View > Font` (six faces) and letters the music player.
+- **A deleted quote no longer removes the colors of the whole file.** Only its own line changes.
+- **Liga Comic Mono operators:** `=` sits lower and is wider, `-` is longer, and `+ < > * ~` share the ligatures' axis.
 - **Neon Concrete, Chalkboard and Quest themes** (nine in total). Themes are now picked from `View > Theme...`.
 - **Theme ▾ button** at the right end of the toolbar.
 - **Hand-made player controls** in Sketchbook, Hand Drawn and Chalkboard: crooked pencil or chalk lines on the panels under the visualizer, in the theme's colors.
