@@ -40,6 +40,7 @@ enum EditorFontFamily {
     'CMU Typewriter Text',
     'CMUTypewriter',
     ligatures: false,
+    glyphScale: 1.2,
   );
 
   const EditorFontFamily(
@@ -47,6 +48,7 @@ enum EditorFontFamily {
     this.label,
     this.fontFamily, {
     this.ligatures = true,
+    this.glyphScale = 1,
   });
 
   /// Stable id persisted in `editor_settings.json`.
@@ -61,6 +63,11 @@ enum EditorFontFamily {
   /// Whether the code is rendered with this face's programming ligatures
   /// (`=>`, `!=`, `->`, ...). Off for the macOS system faces Menlo and Monaco.
   final bool ligatures;
+
+  /// How much larger than the chosen size the glyphs are drawn, so that a face
+  /// with small letters (CMU Typewriter: x-height 0.43 against Fira Code's
+  /// 0.54) reads as large as the others. The row height does not change.
+  final double glyphScale;
 
   /// The default editor face: Fira Code, bundled with the app.
   static const EditorFontFamily defaultFamily = firaCode;

@@ -254,6 +254,7 @@ lib/
 │   │   ├── retro_colors.dart        (delegates to ThemeService)
 │   │   ├── retro_border.dart        (raised/sunken/flat, BorderRadius.zero)
 │   │   ├── retro_button.dart        (fixed 22px, Arial 12/w500)
+│   │   ├── notebook_paper.dart      (ruled-paper editor background)
 │   │   ├── retro_panel.dart
 │   │   ├── retro_theme.dart         (ThemeData + global TextTheme)
 │   │   ├── syntax_colors.dart       (per-theme syntax palette)
@@ -269,6 +270,7 @@ lib/
 │   │   ├── retro_status_bar.dart    (30px)
 │   │   ├── panel_layout.dart        (explorer + editor + bottom panel)
 │   │   ├── vertical_splitter.dart
+│   │   ├── drawn_dividers.dart      (Sketchbook: splitters as one pencil-colored band)
 │   │   └── horizontal_splitter.dart
 │   │
 │   ├── editor/ ← Editor surface

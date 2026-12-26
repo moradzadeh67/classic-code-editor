@@ -23,7 +23,10 @@ class _HorizontalSplitterState extends State<HorizontalSplitter> {
         },
         child: Container(
           height: 6,
-          decoration: ThemeService.instance.colors.frame.plainSplitters
+          decoration: ThemeService.instance.colors.drawnDividers
+              // Painted over the whole layout; the box still takes the drag.
+              ? const BoxDecoration()
+              : ThemeService.instance.colors.frame.plainSplitters
               // On a paper theme the grain behind shows through the gap.
               ? BoxDecoration(
                   color: ThemeService.instance.colors.paper

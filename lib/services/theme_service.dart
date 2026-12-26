@@ -101,6 +101,11 @@ class ThemeColorsData {
   final Color editorBackground;
   final Color editorText;
   final Color editorSelection;
+
+  /// What lies behind selected text. The text keeps its syntax colors, so this
+  /// is pale on a light canvas and deep on a dark one, unlike
+  /// [editorSelection], which fills menus and rows under its own text color.
+  final Color textSelection;
   final Color editorSelectionText;
   final Color editorLineNumberBg;
   final Color editorLineNumberText;
@@ -147,6 +152,10 @@ class ThemeColorsData {
   /// What is printed behind the code and behind the console output.
   final CanvasPattern editorPattern;
   final CanvasPattern consolePattern;
+
+  /// The lines and the margin line of a [CanvasPattern.ruled] editor.
+  final Color? ruleColor;
+  final Color? marginColor;
   final Color gridColor;
   final Color dotColor;
 
@@ -163,6 +172,10 @@ class ThemeColorsData {
   /// The strip between the upper and lower panels, and between side panels.
   final Color? rowSplitter;
   final Color? columnSplitter;
+
+  /// Splitters are one framed band colored with a pencil (see
+  /// `DrawnDividerPainter`).
+  final bool drawnDividers;
 
   /// The band behind the Console title and its buttons.
   final Color? consoleHeader;
@@ -200,6 +213,7 @@ class ThemeColorsData {
     required this.editorBackground,
     required this.editorText,
     required this.editorSelection,
+    required this.textSelection,
     required this.editorSelectionText,
     required this.editorLineNumberBg,
     required this.editorLineNumberText,
@@ -219,6 +233,8 @@ class ThemeColorsData {
     this.uiFont,
     this.editorPattern = CanvasPattern.none,
     this.consolePattern = CanvasPattern.none,
+    this.ruleColor,
+    this.marginColor,
     this.gridColor = const Color(0x00000000),
     this.dotColor = const Color(0x00000000),
     this.paper = false,
@@ -227,6 +243,7 @@ class ThemeColorsData {
     this.explorerText,
     this.rowSplitter,
     this.columnSplitter,
+    this.drawnDividers = false,
     this.consoleHeader,
     this.consoleHeaderText,
     this.consoleHeaderShadow,
@@ -348,6 +365,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: kEditorBackgroundColor,
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
+          textSelection: Color(0xFFBFD9FF),
           editorSelectionText: Color(0xFFFFFFFF),
           editorLineNumberBg: Color(0xFFECE9D8),
           editorLineNumberText: Color(0xFF000000),
@@ -374,6 +392,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: kEditorBackgroundColor,
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
+          textSelection: Color(0xFFE8D89C),
           editorSelectionText: Color(0xFFFFFFFF),
           editorLineNumberBg: Color(0xFFDFCD9B),
           editorLineNumberText: Color(0xFF000000),
@@ -400,6 +419,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: kEditorBackgroundColor,
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
+          textSelection: Color(0xFFC3D2F0),
           editorSelectionText: Color(0xFFFFFFFF),
           editorLineNumberBg: Color(0xFFC0C0C0),
           editorLineNumberText: Color(0xFF000000),
@@ -433,6 +453,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: kEditorBackgroundColor,
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
+          textSelection: Color(0xFFCFCBFA),
           editorSelectionText: Color(0xFFFFFFFF),
           editorLineNumberBg: Color(0xFF8FB8B8),
           editorLineNumberText: Color(0xFF000000),
@@ -460,6 +481,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: Color(0xFFFFFFFF),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFFFFDE00),
+          textSelection: Color(0xFFFFF08A),
           editorSelectionText: Color(0xFF111111),
           editorLineNumberBg: Color(0xFFE9EEF4),
           editorLineNumberText: Color(0xFF111111),
@@ -476,6 +498,7 @@ class ThemeService extends ChangeNotifier {
             crayon: true,
           ),
           tabGap: 6,
+          drawnDividers: true,
           buttonFace: Color(0xFFFFFFFF),
           activeTab: Color(0xFFFFDE00),
           banner: Color(0xFFFFDE00),
@@ -507,6 +530,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: Color(0xFFFFFFFF),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
+          textSelection: Color(0xFFBFDDFF),
           editorSelectionText: Color(0xFFFFFFFF),
           editorLineNumberBg: Color(0xFFF1F1EE),
           editorLineNumberText: Color(0xFF000000),
@@ -532,7 +556,9 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x73000000),
           headingFont: 'LigaComicMono',
           uiFont: 'LigaComicMono',
-          editorPattern: CanvasPattern.dashes,
+          editorPattern: CanvasPattern.ruled,
+          ruleColor: Color(0x99668BBE),
+          marginColor: Color(0xFFC4122F),
           consolePattern: CanvasPattern.slants,
           gridColor: Color(0x18000000),
           dotColor: Color(0x0F000000),
@@ -556,6 +582,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: Color(0xFFFFFFFF),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFFFFE500),
+          textSelection: Color(0xFFFFF27A),
           editorSelectionText: Color(0xFF000000),
           editorLineNumberBg: Color(0xFFF5F5F5),
           editorLineNumberText: Color(0xFF000000),
@@ -614,6 +641,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: Color(0xFF0D0D0D),
           editorText: Color(0xFFF4F1EA),
           editorSelection: Color(0xFF5A6BB0),
+          textSelection: Color(0xFF23385A),
           editorSelectionText: Color(0xFF0D0D0D),
           editorLineNumberBg: Color(0xFF141414),
           editorLineNumberText: Color(0xFFF4F1EA),
@@ -661,6 +689,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: Color(0xFFF7EFD6),
           editorText: Color(0xFF2B2416),
           editorSelection: Color(0xFFCBD9A0),
+          textSelection: Color(0xFFBBDCF0),
           editorSelectionText: Color(0xFF2B2416),
           editorLineNumberBg: Color(0xFFEADDB8),
           editorLineNumberText: Color(0xFF1F4D32),

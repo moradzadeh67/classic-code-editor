@@ -109,7 +109,7 @@ void main() {
             reason: '${family.id} at $size: must stay on the 19/13 rule',
           );
           expect(
-            (m.fontSize * m.lineHeightFactor - m.lineHeight).abs(),
+            (m.textStyle.fontSize! * m.lineHeightFactor - m.lineHeight).abs(),
             lessThan(1e-9),
             reason: '${family.id} at $size: the factor must be the exact ratio',
           );
@@ -123,11 +123,17 @@ void main() {
         for (final family in EditorFontFamily.values) {
           final other = EditorMetrics.forFontSize(size, family: family);
           expect(other.lineHeight, menlo.lineHeight);
-          expect(other.lineHeightFactor, menlo.lineHeightFactor);
+          expect(
+            other.lineHeightFactor,
+            closeTo(menlo.lineHeightFactor / family.glyphScale, 1e-9),
+          );
           expect(other.gutterWidth, menlo.gutterWidth);
           expect(other.markerSlotWidth, menlo.markerSlotWidth);
           expect(other.markerFontSize, menlo.markerFontSize);
-          expect(other.lineNumberFontSize, menlo.lineNumberFontSize);
+          expect(
+            other.lineNumberFontSize,
+            menlo.lineNumberFontSize * family.glyphScale,
+          );
           expect(other.letterSpacing, menlo.letterSpacing);
         }
       }
