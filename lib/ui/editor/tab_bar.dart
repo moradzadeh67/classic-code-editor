@@ -85,6 +85,7 @@ class TabBarWidget extends StatelessWidget {
                         painter: _PlusPainter(
                           DefaultTextStyle.of(context).style.color ??
                               ThemeService.instance.colors.text,
+                          byHand: ThemeService.instance.colors.notebookDetails,
                         ),
                       ),
                     ),
@@ -113,7 +114,7 @@ class TabBarWidget extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         margin: const EdgeInsets.only(right: 2, top: 2),
         decoration: ThemeService.instance.colors.frame.isBrutalist
-            ? RetroBorder.tab(active: isActive)
+            ? RetroBorder.tab(active: isActive, shadow: true)
             : BoxDecoration(
                 color: isActive
                     ? ThemeService.instance.uiColors['editorBackground']
@@ -145,7 +146,7 @@ class TabBarWidget extends StatelessWidget {
                 borderRadius: BorderRadius.zero,
               ),
         child: Transform.translate(
-          offset: RetroBorder.contentShift(),
+          offset: RetroBorder.contentShift(shadow: true),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -210,22 +211,44 @@ class TabBarWidget extends StatelessWidget {
   }
 }
 
-/// The "+" of the new-tab button: long arms, thin line.
+/// The "+" of the new-tab button: long arms, thin line. [byHand] draws it
+/// crooked, and short of the button's edges.
 class _PlusPainter extends CustomPainter {
-  _PlusPainter(this.color);
+  _PlusPainter(this.color, {this.byHand = false});
 
   final Color color;
+  final bool byHand;
 
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
       ..color = color
       ..strokeWidth = 2.6;
+    if (byHand) {
+      pen
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.3;
+      canvas.drawPath(
+        Path()
+          ..moveTo(2.4, 10.1)
+          ..cubicTo(6, 7.6, 10.5, 10.3, 15.8, 8.1),
+        pen,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(10.2, 2.3)
+          ..cubicTo(7.7, 6.5, 10.4, 11, 8.4, 15.7),
+        pen,
+      );
+      return;
+    }
     final centre = size.center(Offset.zero);
     canvas.drawLine(Offset(0, centre.dy), Offset(size.width, centre.dy), pen);
     canvas.drawLine(Offset(centre.dx, 0), Offset(centre.dx, size.height), pen);
   }
 
   @override
-  bool shouldRepaint(_PlusPainter old) => old.color != color;
+  bool shouldRepaint(_PlusPainter old) =>
+      old.color != color || old.byHand != byHand;
 }

@@ -9,9 +9,13 @@ import 'pattern_tiles.dart';
 
 /// What a theme prints on the paper behind text.
 ///
-/// [CanvasPattern.ruled] is a school notebook: one hand-drawn line under every
-/// row and a ballpoint margin line.
+/// [CanvasPattern.ruled] is a school notebook: a header closed by a red line,
+/// one line under every row and a double ballpoint margin line.
 enum CanvasPattern { none, grid, dots, slants, dashes, ruled }
+
+/// Height of the narrow header above the first row of a [CanvasPattern.ruled]
+/// editor, between the tabs and the header line. The header does not scroll.
+const double kRuledHeaderHeight = 7;
 
 /// Distance between two dots of [CanvasPattern.dots].
 const double kDotSpacing = 14;
@@ -35,6 +39,9 @@ class CanvasPatternPainter extends CustomPainter {
     this.scroll,
     this.marginX,
     this.marginColor,
+    this.headerColor,
+    this.headerHaloColor,
+    this.paperColor,
   }) : super(repaint: scroll);
 
   final CanvasPattern pattern;
@@ -47,9 +54,17 @@ class CanvasPatternPainter extends CustomPainter {
   final Offset origin;
   final ScrollController? scroll;
 
-  /// Where the margin line of [CanvasPattern.ruled] stands, if it has one.
+  /// Where the left of the two margin lines of [CanvasPattern.ruled] stands.
   final double? marginX;
   final Color? marginColor;
+
+  /// The line under the header of [CanvasPattern.ruled], which stands just
+  /// above [origin], and the tint along its upper edge.
+  final Color? headerColor;
+  final Color? headerHaloColor;
+
+  /// The sheet's own color; given, the printed lines look worn.
+  final Color? paperColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -101,48 +116,98 @@ class CanvasPatternPainter extends CustomPainter {
   }
 
   /// A line along the bottom of every row of height [cell], counted from
-  /// [origin], so row `n` keeps its own line while the text scrolls.
+  /// [origin], so row `n` keeps its own line while the text scrolls. The header
+  /// above [origin] and its line stay where they are.
   void _paintRuled(Canvas canvas, Size size, double scrolled) {
     final top = origin.dy - scrolled;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, origin.dy + 1, size.width, size.height));
     for (var row = math.max(1, (-top / cell).floor()); ; row++) {
       final y = top + row * cell - 0.5;
       if (y > size.height) break;
-      paintPenLine(
-        canvas,
-        Offset(0, y),
-        Offset(size.width, y),
-        color,
-        1.1,
-        seed: row,
-        jitter: 0.6,
-      );
+      _paintLine(canvas, Offset(0, y), Offset(size.width, y), color, 1, row);
     }
+    canvas.restore();
+
+    final header = headerColor;
+    if (header != null) {
+      final y = origin.dy - 1;
+      final halo = headerHaloColor;
+      // The same seed, so the tint follows the line exactly.
+      if (halo != null) {
+        _paintLine(
+          canvas,
+          Offset(0, y - 1.5),
+          Offset(size.width, y - 1.5),
+          halo,
+          1,
+          0,
+        );
+      }
+      _paintLine(canvas, Offset(0, y), Offset(size.width, y), header, 2.34, 0);
+    }
+
     final x = marginX;
     final ink = marginColor;
     if (x != null && ink != null) {
-      paintPenLine(
-        canvas,
-        Offset(x, 0),
-        Offset(x, size.height),
-        ink,
-        2.2,
-        seed: 41,
-        jitter: 0.7,
-      );
-      // The thin second pass of a ballpoint.
-      paintPenLine(
-        canvas,
-        Offset(x + 0.7, 0),
-        Offset(x + 0.5, size.height),
-        Color.lerp(ink, const Color(0xFF000000), 0.3)!.withValues(alpha: 0.5),
-        0.8,
-        seed: 77,
-        jitter: 0.5,
-      );
+      for (final (dx, seed) in const [(0.0, 41), (3.5, 77)]) {
+        _paintLine(
+          canvas,
+          Offset(x + dx, 0),
+          Offset(x + dx, size.height),
+          ink,
+          1.2,
+          seed,
+        );
+      }
     }
+
+    final paper = paperColor;
+    if (paper != null) paintPaperWear(canvas, size, paper);
     canvas.restore();
+  }
+
+  /// One unbroken stroke of even strength that strays from straight by less
+  /// than half a pixel, in slow waves. The same [seed] gives the same waves.
+  void _paintLine(
+    Canvas canvas,
+    Offset from,
+    Offset to,
+    Color color,
+    double width,
+    int seed,
+  ) {
+    final run = to - from;
+    final length = run.distance;
+    if (length <= 0) return;
+    final along = run / length;
+    final across = Offset(-along.dy, along.dx);
+    final phase = math.Random(seed).nextDouble() * math.pi * 2;
+    final path = Path();
+    for (var t = 0.0; ; t += 8) {
+      final at = math.min(t, length);
+      final sway =
+          math.sin(at / 97 + phase) * 0.25 +
+          math.sin(at / 31 + phase * 2) * 0.1;
+      final point = from + along * at + across * sway;
+      if (t == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+      if (at == length) break;
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round
+        ..color = color,
+    );
   }
 
   /// Repeats [segments] over [size]. One tile beyond every edge is drawn too,
@@ -182,7 +247,10 @@ class CanvasPatternPainter extends CustomPainter {
       oldDelegate.origin != origin ||
       oldDelegate.scroll != scroll ||
       oldDelegate.marginX != marginX ||
-      oldDelegate.marginColor != marginColor;
+      oldDelegate.marginColor != marginColor ||
+      oldDelegate.headerColor != headerColor ||
+      oldDelegate.headerHaloColor != headerHaloColor ||
+      oldDelegate.paperColor != paperColor;
 }
 
 /// A sheet of paper in [color] with a faint grain. Every dark speck has a light
@@ -206,10 +274,10 @@ class PaperPainter extends CustomPainter {
     final canvas = Canvas(recorder);
     // Many pale specks, and fewer and fewer dark ones.
     for (final (count, alpha) in const [
-      (3600, 0.03),
-      (3600, 0.05),
-      (3000, 0.08),
-      (700, 0.2),
+      (3600, 0.04),
+      (3600, 0.065),
+      (3200, 0.1),
+      (950, 0.25),
     ]) {
       final points = <double>[
         for (var i = 0; i < count; i++) ...[
@@ -234,6 +302,20 @@ class PaperPainter extends CustomPainter {
         Paint()
           ..color = const Color(0xFF2B2418).withValues(alpha: alpha)
           ..strokeWidth = 1,
+      );
+    }
+    // A few flecks large enough to be seen one by one, as in recycled paper.
+    for (var i = 0; i < 55; i++) {
+      canvas.drawCircle(
+        Offset(
+          2 + random.nextDouble() * (_side - 4),
+          2 + random.nextDouble() * (_side - 4),
+        ),
+        0.5 + random.nextDouble() * 0.6,
+        Paint()
+          ..color =
+              (i.isEven ? const Color(0xFF2B2418) : const Color(0xFF1F4D32))
+                  .withValues(alpha: 0.4),
       );
     }
     final picture = recorder.endRecording();

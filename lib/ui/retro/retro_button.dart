@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/theme_service.dart';
 import 'retro_colors.dart';
 import 'retro_border.dart';
 
@@ -19,7 +20,7 @@ class RetroButton extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double? height;
 
-  /// Casts a shadow in themes where shadows are on request.
+  /// Asks for a shadow where panels stand flat. Every button has one anyway.
   final bool shadow;
 
   /// Replaces the theme's shadow color, for a button on a colored band.
@@ -48,6 +49,10 @@ class _RetroButtonState extends State<RetroButton> {
     final bool pressed = widget.isPressed || _isDown;
     final enabled = widget.onPressed != null;
     final buttonHeight = widget.height ?? kRetroHeaderButtonHeight;
+    // Buttons cast a shadow in every brutalist theme, also where panels only
+    // do on request.
+    final shadow =
+        widget.shadow || ThemeService.instance.colors.frame.shadowsOnRequest;
 
     return GestureDetector(
       onTapDown: enabled ? (_) => setState(() => _isDown = true) : null,
@@ -63,11 +68,11 @@ class _RetroButtonState extends State<RetroButton> {
         padding: widget.padding,
         decoration: pressed
             ? RetroBorder.pressed(
-                shadow: widget.shadow,
+                shadow: shadow,
                 shadowColor: widget.shadowColor,
               )
             : RetroBorder.raised(
-                shadow: widget.shadow,
+                shadow: shadow,
                 shadowColor: widget.shadowColor,
               ),
         child: DefaultTextStyle(
@@ -83,7 +88,7 @@ class _RetroButtonState extends State<RetroButton> {
             child: Transform.translate(
               offset: RetroBorder.contentShift(
                 pressed: pressed,
-                shadow: widget.shadow,
+                shadow: shadow,
               ),
               child: widget.child,
             ),

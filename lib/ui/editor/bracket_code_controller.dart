@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 import 'package:highlight/languages/cpp.dart';
 import 'package:highlight/languages/python.dart';
@@ -6,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/theme_service.dart';
 import '../../utils/bracket_match.dart';
 import '../../utils/multi_language_highlighter.dart';
+import '../../utils/wrap_indent.dart';
 
-/// A [CodeController] that lights up the bracket pair at the caret.
+/// A [CodeController] that lights up the bracket pair at the caret and paints
+/// wrapped lines with a hanging indent (see `wrap_indent.dart`).
 ///
-/// Only the two characters get a background, so no metric of the editor moves.
+/// The bracket pair only gets a background, so no metric of the editor moves.
 class BracketCodeController extends CodeController {
   BracketCodeController({super.text, super.language});
 
@@ -17,6 +20,29 @@ class BracketCodeController extends CodeController {
   int? _matchedCaret;
   String? _matchedLanguage;
   BracketPair? _match;
+
+  /// Width the field wraps the code at, set by the panel before the field is
+  /// built. Null leaves wrapping to the renderer, without a hanging indent.
+  double? wrapWidth;
+
+  List<WrapBreak> _breaks = const <WrapBreak>[];
+  Object? _breaksKey;
+
+  @override
+  set value(TextEditingValue newValue) {
+    if (_breaks.isEmpty) {
+      super.value = newValue;
+      return;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    super.value = mendWordAtBreaks(
+      value,
+      newValue,
+      _breaks,
+      altPressed: keyboard.isAltPressed,
+      keyPressed: keyboard.logicalKeysPressed.isNotEmpty,
+    );
+  }
 
   @override
   TextSpan buildTextSpan({
@@ -29,10 +55,44 @@ class BracketCodeController extends CodeController {
       style: style,
       withComposing: withComposing,
     );
+    // Offsets are only meaningful when the spans spell out the buffer.
+    if (span.toPlainText() != text) {
+      _breaks = const <WrapBreak>[];
+      _breaksKey = null;
+      return span;
+    }
     final pair = _pairAtCaret();
-    // The offsets are only meaningful when the spans spell out the buffer.
-    if (pair == null || span.toPlainText() != text) return span;
-    return _paint(span, pair, 0).$1;
+    final painted = pair == null ? span : _paint(span, pair, 0).$1;
+    return applyWrapBreaks(painted, _wrapBreaks(context, style));
+  }
+
+  List<WrapBreak> _wrapBreaks(BuildContext context, TextStyle? style) {
+    final width = wrapWidth;
+    if (width == null || style == null) {
+      _breaksKey = null;
+      return _breaks = const <WrapBreak>[];
+    }
+    final scaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    // The color has no say in where a row ends.
+    final key = (
+      text,
+      width,
+      style.fontFamily,
+      style.fontSize,
+      style.letterSpacing,
+      scaler,
+    );
+    if (key != _breaksKey) {
+      _breaksKey = key;
+      _breaks = computeWrapBreaks(
+        text: text,
+        maxWidth: width,
+        style: style,
+        textScaler: scaler,
+      );
+    }
+    return _breaks;
   }
 
   BracketPair? _pairAtCaret() {

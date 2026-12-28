@@ -136,3 +136,105 @@ class DrawnDividerPainter extends CustomPainter {
   @override
   bool shouldRepaint(DrawnDividerPainter oldDelegate) => true;
 }
+
+/// Draws the splitters as the stitched spine of a leather notebook: a narrow
+/// strip with a dashed thread down its middle and a brass rivet at each end.
+class StitchedDividerPainter extends CustomPainter {
+  StitchedDividerPainter({
+    required this.host,
+    required this.columns,
+    required this.row,
+    required this.leather,
+    required this.thread,
+    required this.brass,
+  });
+
+  /// The [CustomPaint] that uses this painter.
+  final GlobalKey host;
+
+  /// The vertical splitters, and the horizontal one they run down into.
+  final List<GlobalKey> columns;
+  final GlobalKey row;
+  final Color leather;
+  final Color thread;
+  final Color brass;
+
+  /// Breadth of a strip, a little more than the splitter that takes the drag.
+  static const double _breadth = 8;
+  static const double _stitch = 7;
+  static const double _gap = 5;
+  static const double _rivet = 3.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final root = host.currentContext?.findRenderObject();
+    if (root == null) return;
+    Rect? rectOf(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return null;
+      return box.localToGlobal(Offset.zero, ancestor: root) & box.size;
+    }
+
+    // Centered in the space seen: the panels cast their shadow into the gap.
+    final across = rectOf(row)?.shift(const Offset(0, 1));
+    final junctions = <Offset>[];
+    for (final key in columns) {
+      final strip = rectOf(key);
+      if (strip == null) continue;
+      final x = strip.center.dx + 1;
+      // Down to the middle of the row's strip, which is painted over it.
+      final bottom = across?.center.dy ?? strip.bottom;
+      _spine(canvas, Offset(x, strip.top), Offset(x, bottom));
+      if (across != null) junctions.add(Offset(x, bottom));
+    }
+    if (across != null) {
+      _spine(canvas, across.centerLeft, across.centerRight);
+    }
+    // Last, so each sits whole on top of both strips.
+    for (final junction in junctions) {
+      _drawRivet(canvas, junction);
+    }
+  }
+
+  void _spine(Canvas canvas, Offset from, Offset to) {
+    final length = (to - from).distance;
+    if (length <= 4 * _rivet) return;
+    final along = (to - from) / length;
+    final side = Offset(-along.dy, along.dx) * (_breadth / 2);
+    final band = Rect.fromPoints(from + side, to - side);
+    canvas.drawRect(band, Paint()..color = leather);
+    canvas.drawRect(
+      band,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = brass,
+    );
+
+    final stitch = Paint()
+      ..color = thread
+      ..strokeWidth = 2;
+    const margin = 2 * _rivet + _gap;
+    for (var at = margin; at < length - margin; at += _stitch + _gap) {
+      canvas.drawLine(
+        from + along * at,
+        from + along * math.min(at + _stitch, length - margin),
+        stitch,
+      );
+    }
+
+    _drawRivet(canvas, from + along * _rivet);
+    // A strip that runs into the row gets its rivet at the junction instead.
+    if (from.dy == to.dy || row.currentContext == null) {
+      _drawRivet(canvas, to - along * _rivet);
+    }
+  }
+
+  void _drawRivet(Canvas canvas, Offset centre) {
+    canvas.drawCircle(centre, _rivet, Paint()..color = brass);
+    canvas.drawCircle(centre, 1.2, Paint()..color = leather);
+  }
+
+  // The strips move with a drag, so every build repaints.
+  @override
+  bool shouldRepaint(StitchedDividerPainter oldDelegate) => true;
+}

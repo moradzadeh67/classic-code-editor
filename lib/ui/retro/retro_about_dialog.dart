@@ -184,8 +184,8 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: isActive
-            ? RetroBorder.tab(active: true)
-            : RetroBorder.tab(active: false),
+            ? RetroBorder.tab(active: true, shadow: true)
+            : RetroBorder.tab(active: false, shadow: true),
         child: Transform.translate(
           offset: RetroBorder.contentShift(),
           child: Text(

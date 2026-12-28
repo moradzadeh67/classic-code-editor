@@ -147,7 +147,12 @@ class RetroToolbar extends StatelessWidget {
 
         return Container(
           // The chalk board's toolbar is roomier: 2px above, 4px below.
-          height: ThemeService.instance.colors.frame.chalk ? 41 : 35,
+          height: ThemeService.instance.colors.frame.chalk
+              ? 41
+              // Room for the buttons' shadows without shrinking their faces.
+              : ThemeService.instance.colors.frame.shadowsOnRequest
+              ? 38
+              : 35,
           color: RetroColors.chrome,
           // Uneven on purpose: the panel layout below adds its own 2px top
           // padding, while the menu bar's dark bottom edge above eats one.
@@ -461,6 +466,7 @@ class _RetroToolbarButtonState extends State<RetroToolbarButton> {
   Widget build(BuildContext context) {
     // Rule 8: theme colors are read here, never captured in a const widget.
     final panel = ThemeService.instance.uiColors['panel'];
+    final shadow = ThemeService.instance.colors.frame.shadowsOnRequest;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _setPressed(true),
@@ -472,13 +478,14 @@ class _RetroToolbarButtonState extends State<RetroToolbarButton> {
         alignment: Alignment.center,
         padding: const EdgeInsets.all(4),
         decoration: _pressed
-            ? RetroBorder.pressed(backgroundColor: panel)
-            : RetroBorder.raised(backgroundColor: panel),
+            ? RetroBorder.pressed(backgroundColor: panel, shadow: shadow)
+            : RetroBorder.raised(backgroundColor: panel, shadow: shadow),
         // The pressed icon moves 1px down-right, like a real 9x button.
         child: Transform.translate(
           offset: RetroBorder.contentShift(
             pressed: _pressed,
             classicPressed: const Offset(1, 1),
+            shadow: shadow,
           ),
           child: widget.child,
         ),

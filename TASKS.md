@@ -2312,3 +2312,99 @@ axis, `=` and `-` wider. `flutter analyze` clean, `flutter test` 1024 pass /
   (1034, 17 skipped) before the last outline change. Gaps measured in a test
   render (equal on both sides), not in the running app. Committed to `main`.
 - **Next:** hand check of the installed app.
+
+### Hand Drawn paper: header and new lines (done 2026-12-27)
+- **Done:** design chosen by the user from previews. A fixed 38 px header closed
+  by a red line with an orange upper edge; blue rules and header line from edge
+  to edge (the user rejected inset lines); a double red margin line; even gray-white paper with fine grain only
+  (no mottling); lines are unbroken strokes worn by paper-colored specks.
+  Gutter unchanged. Other themes unchanged. Row height and strut untouched: one
+  top padding shifts gutter and code together.
+- **Verified:** analyze clean, `flutter test` passed (1024, 17 skipped). A
+  temporary test render (`docs/previews/handdrawn_header.png`) showed aligned
+  rows before and after scrolling, and a click on row 4 put the caret there.
+- **Open:** not committed; not checked in the running or installed app.
+- **Next:** hand check in the app (click, scroll, font sizes).
+- **Done (2026-12-27):** text selection in Neon Concrete and Sketchbook Paper is
+  now pale cyan / pale blue instead of yellow, so a selected word stands out on
+  the yellow current line. Analyze clean, `flutter test` 1024 passed, 17
+  skipped; checked in test renders, not in the running app.
+- **Installed (2026-12-27):** release build of the above is in `/Applications`.
+  Not committed on purpose: one commit after all open issues are fixed.
+- **Changed (2026-12-27):** header height 38 -> 7 px at the user's request, so
+  the header line sits right under the tabs.
+
+### Spacing and shadows round (done 2026-12-27)
+- **Done:** all themes: line numbers 6 px from the gutter edge, code 9 px
+  (`gutterGap`); gutter width unchanged (depends on font size only). Chalkboard:
+  `tabGap` 6, so tab shadows stand clear. Hand Drawn: header line 1.3 -> 2.34;
+  every button and editor tab casts a shadow (not the Tux picture or its mute
+  button); toolbar 38 px.
+- **Verified:** analyze clean, `flutter test` 1024 passed, 17 skipped; window
+  test renders of Hand Drawn and Chalkboard. Installed in `/Applications`, not
+  committed.
+- **Open:** wrapped lines should hang-indent like formatted code. Flutter's text
+  field has no hanging indent; needs its own session (it touches Rules 9 and 10).
+
+### Hanging indent for wrapped lines (done 2026-12-27)
+- **Done:** a wrapped code line continues at its own indentation plus four
+  columns (at most half the editor width). Flutter has no hanging indent, so it
+  is painted (`lib/utils/wrap_indent.dart`, used by `BracketCodeController`):
+  the space where a row ends is drawn as a line break and the next character
+  inside a padded `WidgetSpan`. Offsets, the file, copy and save are unchanged.
+  Gutter rows still come from the renderer (Rule 10); the strut is untouched.
+- **Decision:** chosen over turning wrap off (horizontal scroll) and over a
+  custom editor. Double click and Option+←/→/⌫ are repaired so the first word of
+  a continuation row still counts as one word.
+- **Limits:** no indent where the next word is too long for an indented row or
+  starts with a Persian letter. With the caret just before the first word of a
+  continuation row it shows in column 1. A ligature starting that row (`&&`,
+  `!=`) is drawn as two plain glyphs.
+- **Verified:** analyze clean, `flutter test` 1032 passed, 17 skipped, macOS
+  debug build. A temporary probe in the real app checked every break for six
+  fonts at sizes 10, 13, 16 and 24, with screenshots at 13 and 24.
+- **Open:** hand check (typing with an input method, ↑/↓, Home/End, resizing);
+  not installed in `/Applications`, not committed.
+
+### Quest paper a little rougher (done 2026-12-27)
+- **Decision:** painting the window with a picture of recycled paper was tried
+  and rejected by the user. The generated grain stays, slightly stronger, with a
+  few larger dark and green flecks (`PaperPainter`).
+- **Verified:** analyze clean, `flutter test` 1032 passed, 17 skipped; a test
+  render of the paper. Release build (with the hanging indent) installed in
+  `/Applications`.
+- **Open:** hand check; not committed. A new divider design between explorer,
+  editor and console is waiting for the user's choice.
+
+### Quest stitched dividers (done 2026-12-27)
+- **Decision:** the user chose "leather notebook stitching" over a double gold
+  rule and a green ribbon.
+- **Done:** in Quest the splitters are drawn as a narrow leather strip with a
+  dashed green thread and brass rivets (`StitchedDividerPainter`,
+  `ThemeColorsData.stitchedLeather`). Dragging is unchanged; other themes are
+  unchanged.
+- **Verified:** analyze and `flutter test` clean; a test render of the window.
+  Release build installed in `/Applications`.
+- **Open:** hand check (dragging the splitters); not committed.
+
+### Hand Drawn File Explorer paper: previews (2026-12-28)
+- **Done:** three designs drawn in the theme's colors, beside the current look:
+  `docs/previews/explorer_backgrounds.png` (scroll, side spiral, top spiral).
+  Mock-up only, no code under `lib/` changed. The user's reference pictures
+  (some watermarked stock) are not used in the app.
+- **Verified:** analyze clean, `flutter test` 1032 passed, 17 skipped.
+- **Open:** the user's choice of design; the user's hand-check findings, then
+  one commit of all open changes.
+
+### Hand-check fixes and spiral File Explorer (done 2026-12-28)
+- **Done:** Neon Concrete: editor and console background `#EDF3FA`, dot pattern
+  removed. Hand Drawn: the File Explorer is a side-bound notebook (yellow wire
+  rings, red margin, short dashed rules that scroll with the tree,
+  `spiral_notebook.dart`; it replaces the pencil shading); hand-written "+" on
+  the new-tab button; six corners of the bottom tabs overrun a little
+  (`sketch_corners.dart`); the window's left edge moved 3 px in. All Hand Drawn
+  extras hang on `ThemeColorsData.notebookDetails`. Header buttons unchanged.
+- **Verified:** analyze clean, `flutter test` 1032 passed, 17 skipped; window
+  test renders of Hand Drawn and Neon Concrete.
+- **Open:** the user has not seen these in the running app; not installed in
+  `/Applications`. `windows/` and `CHANGES_FOR_GIT.txt` left out of the commit.

@@ -153,10 +153,17 @@ class ThemeColorsData {
   final CanvasPattern editorPattern;
   final CanvasPattern consolePattern;
 
-  /// The lines and the margin line of a [CanvasPattern.ruled] editor.
+  /// The lines, the margin lines and the header line (with the tint along its
+  /// upper edge) of a [CanvasPattern.ruled] editor.
   final Color? ruleColor;
   final Color? marginColor;
+  final Color? headerRuleColor;
+  final Color? headerHaloColor;
   final Color gridColor;
+
+  /// The hand-made extras of the Hand Drawn notebook: the spiral-bound File
+  /// Explorer, the crooked "+", overrunning tab corners and a wider left edge.
+  final bool notebookDetails;
   final Color dotColor;
 
   /// Whether the window is a sheet of paper with a faint grain.
@@ -176,6 +183,10 @@ class ThemeColorsData {
   /// Splitters are one framed band colored with a pencil (see
   /// `DrawnDividerPainter`).
   final bool drawnDividers;
+
+  /// Leather of the splitters when they are drawn as a stitched spine (see
+  /// `StitchedDividerPainter`).
+  final Color? stitchedLeather;
 
   /// The band behind the Console title and its buttons.
   final Color? consoleHeader;
@@ -235,7 +246,10 @@ class ThemeColorsData {
     this.consolePattern = CanvasPattern.none,
     this.ruleColor,
     this.marginColor,
+    this.headerRuleColor,
+    this.headerHaloColor,
     this.gridColor = const Color(0x00000000),
+    this.notebookDetails = false,
     this.dotColor = const Color(0x00000000),
     this.paper = false,
     this.dark = false,
@@ -244,6 +258,7 @@ class ThemeColorsData {
     this.rowSplitter,
     this.columnSplitter,
     this.drawnDividers = false,
+    this.stitchedLeather,
     this.consoleHeader,
     this.consoleHeaderText,
     this.consoleHeaderShadow,
@@ -481,7 +496,7 @@ class ThemeService extends ChangeNotifier {
           editorBackground: Color(0xFFFFFFFF),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFFFFDE00),
-          textSelection: Color(0xFFFFF08A),
+          textSelection: Color(0xFFB5D8FF),
           editorSelectionText: Color(0xFF111111),
           editorLineNumberBg: Color(0xFFE9EEF4),
           editorLineNumberText: Color(0xFF111111),
@@ -527,7 +542,7 @@ class ThemeService extends ChangeNotifier {
           error: Color(0xFFCC0000),
           menuActive: Color(0xFF7FDBF5),
           menuActiveText: Color(0xFF000000),
-          editorBackground: Color(0xFFFFFFFF),
+          editorBackground: Color(0xFFF3F3F1),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFF000080),
           textSelection: Color(0xFFBFDDFF),
@@ -557,8 +572,11 @@ class ThemeService extends ChangeNotifier {
           headingFont: 'LigaComicMono',
           uiFont: 'LigaComicMono',
           editorPattern: CanvasPattern.ruled,
-          ruleColor: Color(0x99668BBE),
-          marginColor: Color(0xFFC4122F),
+          ruleColor: Color(0x7E2222D6),
+          marginColor: Color(0xD9BE1E2D),
+          headerRuleColor: Color(0xFFD92B33),
+          headerHaloColor: Color(0x80FF871E),
+          notebookDetails: true,
           consolePattern: CanvasPattern.slants,
           gridColor: Color(0x18000000),
           dotColor: Color(0x0F000000),
@@ -579,10 +597,10 @@ class ThemeService extends ChangeNotifier {
           error: Color(0xFFEF4444),
           menuActive: Color(0xFFFFE500),
           menuActiveText: Color(0xFF000000),
-          editorBackground: Color(0xFFFFFFFF),
+          editorBackground: Color(0xFFEDF3FA),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFFFFE500),
-          textSelection: Color(0xFFFFF27A),
+          textSelection: Color(0xFF99E6FF),
           editorSelectionText: Color(0xFF000000),
           editorLineNumberBg: Color(0xFFF5F5F5),
           editorLineNumberText: Color(0xFF000000),
@@ -601,10 +619,6 @@ class ThemeService extends ChangeNotifier {
           lineHighlight: Color(0x4DFFE500),
           lineHighlightBorder: Color(0x73000000),
           headingFont: 'FiraCode',
-          editorPattern: CanvasPattern.dots,
-          consolePattern: CanvasPattern.dots,
-          gridColor: Color(0x30000000),
-          dotColor: Color(0x30000000),
           explorer: Color(0xFF4338CA),
           explorerText: Color(0xFFFFFFFF),
           rowSplitter: Color(0xFFFFE500),
@@ -667,6 +681,8 @@ class ThemeService extends ChangeNotifier {
           columnSplitter: Color(0xFFCCFF00),
           lineHighlight: Color(0x1ACCFF00),
           lineHighlightBorder: Color(0x73F4F1EA),
+          // The tabs' chalk shadows stand 4 px clear of the line below.
+          tabGap: 6,
           headingFont: 'LigaComicMono',
           dark: true,
         );
@@ -713,6 +729,7 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x731F4D32),
           headingFont: 'FiraCode',
           paper: true,
+          stitchedLeather: Color(0xFFD8C690),
           consoleHeader: Color(0xFF1F4D32),
           consoleHeaderText: Color(0xFFF3E3B0),
           consoleHeaderShadow: Color(0xFFD98E04),

@@ -4,44 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// A straight line drawn by hand: hardly wavy and pressed unevenly along its
-/// length. The same [seed] always draws the same line.
-void paintPenLine(
-  Canvas canvas,
-  Offset from,
-  Offset to,
-  Color color,
-  double width, {
-  required int seed,
-  required double jitter,
-}) {
-  final random = math.Random(seed);
-  final run = to - from;
-  if (run.distance == 0) return;
-  final pieces = math.max(2, (run.distance / 70).round());
-  final normal = Offset(-run.dy, run.dx) / run.distance;
-  final paint = Paint()..strokeCap = StrokeCap.round;
-  var start = from;
-  for (var i = 1; i <= pieces; i++) {
-    final end =
-        from +
-        run * (i / pieces) +
-        normal * ((random.nextDouble() - 0.5) * jitter);
-    canvas.drawLine(
-      start,
-      end,
-      paint
-        ..strokeWidth = width * (0.88 + random.nextDouble() * 0.24)
-        ..color = color.withValues(
-          alpha: color.a * (0.82 + random.nextDouble() * 0.18),
-        ),
-    );
-    start = end;
-  }
-}
-
-/// The sheet behind a ruled editor: fine grain and very faint, shapeless
-/// mottling over whatever color lies below. It does not scroll.
+/// The sheet behind a ruled editor: fine grain and nothing else, so the sheet
+/// is even all over. It does not scroll.
 class NotebookPaperPainter extends CustomPainter {
   const NotebookPaperPainter();
 
@@ -82,23 +46,6 @@ class NotebookPaperPainter extends CustomPainter {
     final box = Offset.zero & size;
     canvas.save();
     canvas.clipRect(box);
-    final random = math.Random(5);
-    for (var i = 0; i < 40; i++) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(
-            random.nextDouble() * size.width,
-            random.nextDouble() * size.height,
-          ),
-          width: 60 + random.nextDouble() * 160,
-          height: 30 + random.nextDouble() * 80,
-        ),
-        Paint()
-          ..color = const Color(0xFF6B7078)
-              .withValues(alpha: 0.012 + random.nextDouble() * 0.022)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24),
-      );
-    }
     canvas.drawRect(
       box,
       Paint()
@@ -114,4 +61,47 @@ class NotebookPaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(NotebookPaperPainter oldDelegate) => false;
+}
+
+ui.Image? _wearTile;
+
+/// Specks of bare paper over whatever was printed on it, so that ink looks old
+/// without getting lighter or darker in patches. Drawn with [paper], they are
+/// invisible wherever nothing was printed.
+void paintPaperWear(Canvas canvas, Size size, Color paper) {
+  canvas.drawRect(
+    Offset.zero & size,
+    Paint()
+      ..shader = ImageShader(
+        _wearTile ??= _wear(),
+        TileMode.repeated,
+        TileMode.repeated,
+        Matrix4.identity().storage,
+      )
+      ..colorFilter = ColorFilter.mode(paper, BlendMode.srcIn),
+  );
+}
+
+ui.Image _wear() {
+  const side = 180;
+  final random = math.Random(9);
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  for (var i = 0; i < 1100; i++) {
+    canvas.drawRect(
+      Rect.fromLTWH(
+        random.nextInt(side).toDouble(),
+        random.nextInt(side).toDouble(),
+        1,
+        1,
+      ),
+      Paint()
+        ..color = const Color(0xFFFFFFFF)
+            .withValues(alpha: 0.2 + random.nextDouble() * 0.35),
+    );
+  }
+  final picture = recorder.endRecording();
+  final image = picture.toImageSync(side, side);
+  picture.dispose();
+  return image;
 }

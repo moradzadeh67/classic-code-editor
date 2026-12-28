@@ -41,6 +41,7 @@ import 'retro_menu_item.dart';
 import 'vertical_splitter.dart';
 import 'horizontal_splitter.dart';
 import 'drawn_dividers.dart';
+import 'sketch_corners.dart';
 
 /// Keys of the compact language selector, for widget tests and tooling.
 const Key kLanguageDropdownKey = ValueKey<String>('language-dropdown');
@@ -327,7 +328,12 @@ class PanelLayoutState extends State<PanelLayout> {
 
     final layout = Container(
       color: RetroColors.chrome,
-      padding: const EdgeInsets.fromLTRB(2, 2, 4, 2),
+      padding: EdgeInsets.fromLTRB(
+        ThemeService.instance.colors.notebookDetails ? 5 : 2,
+        2,
+        4,
+        2,
+      ),
       child: Column(
         children: [
           Expanded(
@@ -336,7 +342,10 @@ class PanelLayoutState extends State<PanelLayout> {
               children: [
                 if (widget.showFileExplorer) ...[
                   SizedBox(
-                    width: _explorerWidth,
+                    // The notebook's binding needs a little more room.
+                    width: ThemeService.instance.colors.notebookDetails
+                        ? math.max(_explorerWidth, 124)
+                        : _explorerWidth,
                     child: FileExplorerPanel(
                       service: widget.explorerService,
                       activeFilePath: widget.activeFilePath,
@@ -431,6 +440,7 @@ class PanelLayoutState extends State<PanelLayout> {
       ),
     );
     final colors = ThemeService.instance.colors;
+    final leather = colors.stitchedLeather;
     // Always in the tree, so a theme change keeps the panels' state.
     return CustomPaint(
       key: _dividerHostKey,
@@ -443,6 +453,15 @@ class PanelLayoutState extends State<PanelLayout> {
               ink: colors.frame.ink,
               inkWidth: colors.frame.borderWidth,
               jitter: colors.frame.jitter,
+            )
+          : leather != null
+          ? StitchedDividerPainter(
+              host: _dividerHostKey,
+              columns: [_explorerSplitterKey, _debuggerSplitterKey],
+              row: _consoleSplitterKey,
+              leather: leather,
+              thread: colors.frame.ink,
+              brass: colors.frame.shadowColor,
             )
           : null,
       child: layout,
@@ -482,7 +501,7 @@ class PanelLayoutState extends State<PanelLayout> {
         Container(
           height: 44,
           color: RetroColors.chrome,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -492,6 +511,8 @@ class PanelLayoutState extends State<PanelLayout> {
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
+                  // Inside the scroll view, so overrunning strokes show.
+                  padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -725,7 +746,7 @@ class PanelLayoutState extends State<PanelLayout> {
   }
 
   Widget _buildTabButton(String label, bool isActive, VoidCallback onPressed) {
-    return InkWell(
+    final button = InkWell(
       onTap: onPressed,
       child: Container(
         margin: EdgeInsets.only(
@@ -756,6 +777,18 @@ class PanelLayoutState extends State<PanelLayout> {
           ),
         ),
       ),
+    );
+    final colors = ThemeService.instance.colors;
+    if (!colors.notebookDetails) return button;
+    return CustomPaint(
+      foregroundPainter: SketchCornersPainter(
+        overruns: kTabOverruns[label] ?? const [],
+        ink: colors.frame.ink,
+        width: colors.frame.fieldWidth,
+        shadow: colors.frame.shadowOffset,
+        inset: const EdgeInsets.only(top: 2, bottom: 2, right: 3),
+      ),
+      child: button,
     );
   }
 }

@@ -5,13 +5,13 @@ import '../../models/file_node.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/theme_service.dart';
 import '../retro/language_logo.dart';
-import '../retro/pencil_shade.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 import '../retro/retro_theme.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_confirm_dialog.dart';
 import '../retro/retro_input_dialog.dart';
+import '../retro/spiral_notebook.dart';
 import '../shell/retro_menu_item.dart';
 
 /// Height of the empty state's "Open Folder..." button.
@@ -19,6 +19,9 @@ import '../shell/retro_menu_item.dart';
 /// A little taller than a panel-header button ([kRetroHeaderButtonHeight]) so
 /// the panel's only action reads as the main action.
 const double kOpenFolderButtonHeight = 28;
+
+/// Height of one row of the tree.
+const double _kRowHeight = 24;
 
 /// Commands of the explorer's right-click menu.
 enum ExplorerAction {
@@ -82,6 +85,8 @@ class FileExplorerPanel extends StatefulWidget {
 }
 
 class _FileExplorerPanelState extends State<FileExplorerPanel> {
+  final ScrollController _scroll = ScrollController();
+
   /// Row the user clicked, highlighted alongside the active tab.
   String? _selectedPath;
 
@@ -106,6 +111,7 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     widget.service.removeListener(_onServiceChanged);
     super.dispose();
   }
@@ -255,30 +261,34 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
             )
           else
             Expanded(
-              child: ListView.builder(
-                primary: false,
-                itemCount: rows.length,
-                itemBuilder: (context, index) {
-                  final row = rows[index];
-                  return _FileTreeRow(
-                    key: ValueKey<String>(
-                      'explorer-row-${row.node.path}-${row.depth}',
-                    ),
-                    node: row.node,
-                    depth: row.depth,
-                    isActive:
-                        widget.activeFilePath != null &&
-                        row.node.path == widget.activeFilePath,
-                    isSelected:
-                        _selectedPath != null && row.node.path == _selectedPath,
-                    onTap: () => _onTap(row.node),
-                    onDoubleTap: row.node.isDirectory
-                        ? null
-                        : () => widget.onOpenFile(row.node.path),
-                    onContextMenu: (position) =>
-                        _showContextMenu(row.node, position),
-                  );
-                },
+              child: _ruled(
+                ListView.builder(
+                  controller: _scroll,
+                  primary: false,
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    return _FileTreeRow(
+                      key: ValueKey<String>(
+                        'explorer-row-${row.node.path}-${row.depth}',
+                      ),
+                      node: row.node,
+                      depth: row.depth,
+                      isActive:
+                          widget.activeFilePath != null &&
+                          row.node.path == widget.activeFilePath,
+                      isSelected:
+                          _selectedPath != null &&
+                          row.node.path == _selectedPath,
+                      onTap: () => _onTap(row.node),
+                      onDoubleTap: row.node.isDirectory
+                          ? null
+                          : () => widget.onOpenFile(row.node.path),
+                      onContextMenu: (position) =>
+                          _showContextMenu(row.node, position),
+                    );
+                  },
+                ),
               ),
             ),
         ],
@@ -286,20 +296,46 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
     );
   }
 
-  /// The panel's frame; a pencil theme also shades its edges.
+  /// The panel's frame; the notebook theme draws it as a spiral-bound page.
   Widget _panel(Color? color, Widget child) {
-    final padded = Padding(padding: const EdgeInsets.all(8), child: child);
+    final colors = ThemeService.instance.colors;
+    final notebook = colors.notebookDetails;
+    final paper = colors.editorBackground;
+    final padded = Padding(
+      padding: EdgeInsets.fromLTRB(notebook ? 34 : 8, 8, 8, 8),
+      child: child,
+    );
     return Container(
       decoration: RetroBorder.panel(
         backgroundColor: color,
-        flat: ThemeService.instance.colors.frame.chalk,
+        flat: colors.frame.chalk,
       ),
-      child: ThemeService.instance.colors.frame.pencilFill
+      child: notebook
           ? CustomPaint(
-              painter: const PencilShadePainter(Color(0xFF6E6E73)),
+              painter: SpiralBindingPainter(
+                paper: paper,
+                desk: Color.lerp(paper, colors.shadow, 0.22)!,
+                ink: colors.frame.ink,
+                wire: colors.activeTab ?? colors.selection,
+                margin: colors.marginColor ?? colors.error,
+              ),
               child: padded,
             )
           : padded,
+    );
+  }
+
+  /// The tree, over its dashed rules where the theme has them.
+  Widget _ruled(Widget list) {
+    final colors = ThemeService.instance.colors;
+    if (!colors.notebookDetails) return list;
+    return CustomPaint(
+      painter: DashedRulesPainter(
+        color: colors.ruleColor ?? colors.shadow,
+        rowHeight: _kRowHeight,
+        scroll: _scroll,
+      ),
+      child: list,
     );
   }
 
@@ -683,7 +719,7 @@ class _FileTreeRow extends StatelessWidget {
       onDoubleTap: onDoubleTap,
       onSecondaryTapUp: (details) => onContextMenu(details.globalPosition),
       child: Container(
-        height: 24,
+        height: _kRowHeight,
         color: background,
         padding: EdgeInsets.only(left: 4 + depth * 16.0),
         child: Row(

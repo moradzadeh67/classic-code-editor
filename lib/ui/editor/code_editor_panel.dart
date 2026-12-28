@@ -36,6 +36,7 @@ import '../retro/canvas_pattern.dart';
 import '../retro/notebook_paper.dart';
 import '../retro/retro_border.dart';
 import 'autocomplete_popup.dart';
+import 'bracket_code_controller.dart';
 import 'completion_doc_panel.dart';
 import 'editor_context_menu.dart';
 import 'hover_tooltip.dart';
@@ -184,7 +185,7 @@ const StrutStyle editorStrutStyle = StrutStyle(
 
 /// Gutter width and the gap between the gutter and the editor surface.
 const double gutterWidth = 52.0;
-const double gutterGap = 4.0;
+const double gutterGap = 9.0;
 
 /// Width of the gutter's breakpoint strip, the darker column left of the
 /// numbers, for a gutter [gutterWidth] wide (16 px at the default size).
@@ -2919,12 +2920,18 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                               CanvasPattern.grid
                         ? gridCell(_metrics.lineHeight)
                         : kDotSpacing,
-                    // The code starts 8 px in.
-                    origin: Offset(8, _ruled ? 8 : 7),
+                    // The code starts 8 px in, or under the ruled header.
+                    origin: Offset(8, _ruled ? kRuledHeaderHeight : 7),
                     scroll: _editorScrollController,
                     // At the right edge of the line numbers.
-                    marginX: _ruled ? 8 + _metrics.gutterWidth - 1 : null,
+                    marginX: _ruled ? 8 + _metrics.gutterWidth - 3.4 : null,
                     marginColor: ThemeService.instance.colors.marginColor,
+                    headerColor: ThemeService.instance.colors.headerRuleColor,
+                    headerHaloColor:
+                        ThemeService.instance.colors.headerHaloColor,
+                    paperColor: _ruled
+                        ? ThemeService.instance.colors.editorBackground
+                        : null,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2932,7 +2939,14 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                     children: [
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.all(8.0),
+                          // One padding around gutter and code, so the two
+                          // always start on the same row.
+                          padding: EdgeInsets.fromLTRB(
+                            8,
+                            _ruled ? kRuledHeaderHeight : 8,
+                            8,
+                            8,
+                          ),
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               // How the editor really wraps at this width, so every
@@ -2943,6 +2957,13 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                           metrics.gutterWidth -
                                           gutterGap)
                                       .clamp(1.0, double.infinity);
+                              // The field keeps 1 px plus the caret free on
+                              // the right of every row.
+                              final controller = _controller;
+                              if (controller is BracketCodeController) {
+                                controller.wrapWidth =
+                                    editorWidth - kEditorCaretWidth - 1;
+                              }
                               // Once the renderer has been measured its width is the
                               // key, so the exact rows survive rebuilds; before that
                               // (first frame) the computed width is the best guess.
@@ -3221,10 +3242,12 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                               : null,
                                                           padding:
                                                               const EdgeInsets.only(
-                                                                // Clear of the strip
-                                                                // and of the edge.
-                                                                left: 3,
-                                                                right: 7,
+                                                                // 6 px clear of the
+                                                                // 4 px sunken edge.
+                                                                // The strip already
+                                                                // parts them on the
+                                                                // left.
+                                                                right: 10,
                                                               ),
                                                           alignment: Alignment
                                                               .topRight,
@@ -3321,7 +3344,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: gutterGap),
                                   // Text Editor Area
                                   Expanded(
                                     child: Focus(
