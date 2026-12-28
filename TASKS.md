@@ -2419,3 +2419,35 @@ axis, `=` and `-` wider. `flutter analyze` clean, `flutter test` 1024 pass /
   test renders of both themes.
 - **Committed and installed** in `/Applications`. **Open:** hand check in the
   running app.
+
+### Theme spacing and straight Sketchbook lines (done 2026-12-28)
+- **Done:** Sketchbook: ruled frames, divider and player (shadows and crayon
+  fill unchanged), 8 px dividers with a 2 px line, 16 px between explorer and
+  editor, chrome color `#CCD4EB`. Sketchbook and Quest: 2 px more at the left
+  edge. Chalkboard: 2 px more at both sides, chalk shadows 2 px further out,
+  toolbar 2 px taller, 3 px white line under the row divider, editor, console
+  and terminal `#1B1C17`. Quest: 14 px between explorer and
+  editor. All set through `ThemeColorsData`; other themes unchanged.
+- **Verified:** analyze clean, `flutter test` 1032 passed, 17 skipped; window
+  test renders of the three themes (made before the Chalkboard side padding).
+- **Installed** in `/Applications` (previous app in the Trash). **Open:** the user's hand check; not committed.
+
+### Nested bracket colors (2026-12-28)
+- **Done:** brackets are colored by nesting depth in all four schemes, light and
+  chalk; the first level is `#AB3232` in Nordic and in the Chalkboard theme.
+  Sample: `docs/previews/nested_brackets.png`.
+- **Verified:** analyze clean, `flutter test` 1033 passed, 17 skipped.
+- **Then:** the user approved the sample. The Quest toolbar color tried earlier
+  (`#D1B7A1`) was dropped, and Quest got 2 px more under and between the editor tabs, and a gold line inside the
+  Tux message box. Release build installed in `/Applications`.
+- **Open:** hand check; not committed.
+
+### Theme spacing, second round (2026-12-28)
+- **Done:** Quest: 6 px under the editor tabs, 4 px above the lower strip, 6 px
+  right of the explorer strip. All themes: first editor tab 2 px in; 1 px more
+  between tabs (not Quest). Chalkboard: side padding 4 px, divider yellow in
+  one piece, editor tab strip 2 px more above and below. Hand Drawn: window
+  background `#E1EBE8` (panel bodies unchanged), shorter Terminal tab overrun.
+- **Then:** Hand Drawn: `#CAEBE3` inside the Console frame and the status bar,
+  round their boxes.
+- **Installed** in `/Applications` and committed. **Open:** hand check.

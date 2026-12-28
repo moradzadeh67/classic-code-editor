@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/theme_service.dart';
+import '../retro/retro_colors.dart';
 import '../retro/theme_frame.dart';
 
 class VerticalSplitter extends StatefulWidget {
@@ -22,17 +23,13 @@ class _VerticalSplitterState extends State<VerticalSplitter> {
           widget.onDragUpdate(details.delta.dx);
         },
         child: Container(
-          width: 6,
+          width: ThemeService.instance.colors.splitterWidth,
           decoration: ThemeService.instance.colors.drawnDividers
               // Painted over the whole layout; the box still takes the drag.
               ? const BoxDecoration()
               : ThemeService.instance.colors.frame.plainSplitters
               // On a paper theme the grain behind shows through the gap.
-              ? BoxDecoration(
-                  color: ThemeService.instance.colors.paper
-                      ? null
-                      : ThemeService.instance.colors.panel,
-                )
+              ? BoxDecoration(color: RetroColors.chrome)
               : ThemeService.instance.colors.columnSplitter != null
               ? BoxDecoration(
                   color: ThemeService.instance.colors.columnSplitter,

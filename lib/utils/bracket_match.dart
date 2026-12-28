@@ -57,6 +57,24 @@ BracketPair? findBracketPair({
   return open;
 }
 
+/// How deep every matched bracket of [text] is nested, keyed by its offset: 0
+/// for an outermost pair. The three kinds share one count. Unmatched brackets
+/// are left out, so typing an opener does not recolor the pairs after it.
+Map<int, int> bracketDepths(String text, String language) {
+  final pairs = _Scanner(text, language).scan()
+    ..sort((a, b) => a.open.compareTo(b.open));
+  final depths = <int, int>{};
+  final enclosing = <int>[];
+  for (final pair in pairs) {
+    while (enclosing.isNotEmpty && enclosing.last < pair.open) {
+      enclosing.removeLast();
+    }
+    depths[pair.open] = depths[pair.close] = enclosing.length;
+    enclosing.add(pair.close);
+  }
+  return depths;
+}
+
 /// One pass over the text collecting every matched pair.
 class _Scanner {
   _Scanner(this.text, this.language);

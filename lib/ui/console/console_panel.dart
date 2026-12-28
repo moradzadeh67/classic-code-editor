@@ -195,7 +195,9 @@ class _ConsolePanelState extends State<ConsolePanel> {
     );
     return Container(
       decoration: RetroBorder.panel(
-        backgroundColor: ThemeService.instance.uiColors['panel'],
+        backgroundColor:
+            ThemeService.instance.colors.innerFill ??
+            ThemeService.instance.uiColors['panel'],
         // The chalk board keeps this one frame without a shadow.
         flat: ThemeService.instance.colors.frame.chalk,
       ),

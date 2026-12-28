@@ -44,6 +44,9 @@ class MultiLanguageHighlighter {
   static const Color bracketColor = Color(0xFF7204C7);
   static const Color variableColor = Color(0xFF1A237E);
 
+  /// Every bracket of Nordic, and of any scheme on the dark editor.
+  static const Color redBracketColor = Color(0xFFAB3232);
+
   /// `main`, its `( )` and its `{ }`, bold, the same in every scheme.
   static const Color entryPointColor = Color(0xFF00B6BD);
 
@@ -436,6 +439,28 @@ class MultiLanguageHighlighter {
     _SyntaxCategory.variable: Color(0xFFF4F1EA),
   };
 
+  /// The colors of nested brackets, from the second level on. The outermost
+  /// pair keeps the scheme's own bracket color, and the cycle then repeats.
+  static List<Color> nestedBracketColors(SyntaxScheme scheme, bool dark) =>
+      switch (scheme) {
+        SyntaxScheme.standard =>
+          dark
+              ? const [Color(0xFF45AAFF), Color(0xFFFF5CE1), Color(0xFFFFD23F)]
+              : const [Color(0xFF1565C0), Color(0xFFC2185B), Color(0xFFB26A00)],
+        SyntaxScheme.colorful =>
+          dark
+              ? const [Color(0xFFFF5AA5), Color(0xFF3DFFA2), Color(0xFFFFCF99)]
+              : const [Color(0xFFD81B60), Color(0xFF00897B), Color(0xFFE65100)],
+        SyntaxScheme.earth =>
+          dark
+              ? const [Color(0xFFC6FF3D), Color(0xFF6FC3FF), Color(0xFFFFB5F2)]
+              : const [Color(0xFF2E7D32), Color(0xFF1565C0), Color(0xFF8E24AA)],
+        SyntaxScheme.nordic =>
+          dark
+              ? const [Color(0xFF78A6FF), Color(0xFF4DFFC3), Color(0xFFD592FF)]
+              : const [Color(0xFF2F6F9F), Color(0xFF2F8F6F), Color(0xFF7A5AA6)],
+      };
+
   static Color? _chalk(SyntaxScheme scheme, _SyntaxCategory category) =>
       switch (scheme) {
         SyntaxScheme.standard => _standardChalkColors,
@@ -474,6 +499,12 @@ class MultiLanguageHighlighter {
       if (style == null) return;
       if (dark) {
         style = style.copyWith(color: _chalk(scheme, category) ?? style.color);
+      }
+      if ((dark || scheme == SyntaxScheme.nordic) &&
+          (category == _SyntaxCategory.punctuation ||
+              category == _SyntaxCategory.curlyBrace ||
+              category == _SyntaxCategory.squareBracket)) {
+        style = style.copyWith(color: redBracketColor);
       }
       if (!boldKeywords && category == _SyntaxCategory.keyword) {
         style = style.copyWith(fontWeight: FontWeight.normal);

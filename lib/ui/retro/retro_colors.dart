@@ -8,8 +8,9 @@ class RetroColors {
 
   /// Fill of the window between its panels: see-through on a paper theme, so
   /// the sheet behind it shows.
-  static Color get chrome =>
-      ThemeService.instance.colors.paper ? const Color(0x00000000) : panel;
+  static Color get chrome => ThemeService.instance.colors.paper
+      ? const Color(0x00000000)
+      : ThemeService.instance.colors.chrome ?? panel;
   static Color get button => ThemeService.instance.colors.buttonFace ?? panel;
   static Color get activeTab => ThemeService.instance.colors.activeTab ?? panel;
 

@@ -114,7 +114,9 @@ class RetroStatusBar extends StatelessWidget {
         return Container(
           height: kStatusBarHeight,
           decoration: RetroBorder.bar(
-            backgroundColor: ThemeService.instance.uiColors['panel'],
+            backgroundColor:
+                ThemeService.instance.colors.innerFill ??
+                ThemeService.instance.uiColors['panel'],
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           child: Row(

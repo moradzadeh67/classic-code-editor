@@ -28,7 +28,10 @@ class TabBarWidget extends StatelessWidget {
           return const SizedBox.shrink();
         }
         return Container(
-          height: kEditorTabHeight + 2 + ThemeService.instance.colors.tabGap,
+          height:
+              kEditorTabHeight +
+              ThemeService.instance.colors.tabTop +
+              ThemeService.instance.colors.tabGap,
           padding: EdgeInsets.only(bottom: ThemeService.instance.colors.tabGap),
           color: RetroColors.chrome,
           // Brutalist tabs float above the code, so the strip needs its own
@@ -50,6 +53,8 @@ class TabBarWidget extends StatelessWidget {
             children: [
               Expanded(
                 child: SingleChildScrollView(
+                  // The first tab stands clear of the frame.
+                  padding: const EdgeInsets.only(left: 2),
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
@@ -112,7 +117,10 @@ class TabBarWidget extends StatelessWidget {
       child: Container(
         height: kEditorTabHeight,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        margin: const EdgeInsets.only(right: 2, top: 2),
+        margin: EdgeInsets.only(
+          right: ThemeService.instance.colors.tabSpacing,
+          top: ThemeService.instance.colors.tabTop,
+        ),
         decoration: ThemeService.instance.colors.frame.isBrutalist
             ? RetroBorder.tab(active: isActive, shadow: true)
             : BoxDecoration(

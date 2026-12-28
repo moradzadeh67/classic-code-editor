@@ -28,6 +28,10 @@ abstract final class PencilPlayer {
   /// The marker color; lettering on it is always black.
   static Color get accent => _colors.activeTab ?? PlayerPalette.yellow;
 
+  /// Sketchbook rules its lines and circles straight.
+  static bool get _straight =>
+      ThemeService.instance.currentTheme == ThemeType.sketchbook;
+
   /// The theme's frame, drawn with a shakier hand.
   static ThemeFrame frame({double shadow = 0}) => ThemeFrame.brutalist(
     ink: _colors.frame.ink,
@@ -35,8 +39,8 @@ abstract final class PencilPlayer {
     borderWidth: 2,
     fieldWidth: 1.5,
     shadowOffset: shadow,
-    jitter: 1.4,
-    doubleLine: true,
+    jitter: _straight ? 0 : 1.4,
+    doubleLine: !_straight,
     pencilFill: _colors.frame.pencilFill,
     hatch: true,
     crayon: _colors.frame.crayon,
@@ -77,6 +81,9 @@ abstract final class PencilPlayer {
 
   /// A circle drawn by hand, the same at every repaint.
   static Path circle(Offset centre, double radius) {
+    if (_straight) {
+      return Path()..addOval(Rect.fromCircle(center: centre, radius: radius));
+    }
     final random = math.Random(radius.round());
     final points = [
       for (var i = 0; i < 14; i++)

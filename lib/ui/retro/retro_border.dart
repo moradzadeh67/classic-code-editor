@@ -27,9 +27,11 @@ class RetroBorder {
   );
 
   /// Panels and bars let the paper of a textured theme shine through.
-  static Color _paperOr(Color? color) {
+  /// Bars also take the window's own color, where a theme has one.
+  static Color _paperOr(Color? color, {bool bar = false}) {
     final fill = color ?? RetroColors.panel;
-    return fill == RetroColors.panel ? RetroColors.chrome : fill;
+    final through = bar || ThemeService.instance.colors.paper;
+    return through && fill == RetroColors.panel ? RetroColors.chrome : fill;
   }
 
   static Color _buttonOr(Color? color) {
@@ -96,7 +98,7 @@ class RetroBorder {
 
   /// A strip across the window: the menu bar and the status bar.
   static Decoration bar({Color? backgroundColor}) => _frame.isBrutalist
-      ? _brutalist(BrutalistShape.bar, _paperOr(backgroundColor))
+      ? _brutalist(BrutalistShape.bar, _paperOr(backgroundColor, bar: true))
       : _bevel(backgroundColor, raised: true);
 
   /// A dialog or tooltip.

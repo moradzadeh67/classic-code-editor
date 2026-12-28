@@ -192,6 +192,11 @@
   rules emit the brace/bracket class names directly, and Standard maps all three
   onto the same `#7204C7` (`bracketColor`). Never
   collapse them back into one rule or Colorful loses its accent colors
+- Nested brackets are colored by depth in `BracketCodeController` (`( )`, `{ }`
+  and `[ ]` share one count, `bracketDepths`): the outermost level keeps the
+  scheme's bracket color, the next three come from `nestedBracketColors`, then
+  it repeats. That level is `#AB3232` (`redBracketColor`) in Nordic and, in
+  every scheme, on the dark editor. `main`'s own brackets keep their color
 - Numbers, operators/separators and all three bracket categories are **never
   bold** (no `fontWeight`) in any scheme, theme or font; Recursive Mono Casual
   resolves `w600` to its Bold face. Only the `entryPoint` (`main` and its own

@@ -15,7 +15,7 @@ enum Overrun {
 const Map<String, List<(Overrun, double)>> kTabOverruns = {
   'Console': [(Overrun.topRightAlong, 8)],
   'Diagnostics': [(Overrun.bottomRightDown, 4)],
-  'Terminal': [(Overrun.bottomLeftAlong, 11)],
+  'Terminal': [(Overrun.bottomLeftAlong, 5.5)],
   'Watch': [(Overrun.topLeftAlong, 5)],
   'Source Control': [(Overrun.topRightUp, 4), (Overrun.bottomLeftDown, 4)],
 };

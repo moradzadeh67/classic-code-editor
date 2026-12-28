@@ -256,9 +256,11 @@ class _TuxStatusMonitorState extends State<TuxStatusMonitor>
                         decoration:
                             RetroBorder.flat(
                               backgroundColor: background,
-                              // One pen line is enough on paper.
+                              // One pen line is enough on paper. A theme
+                              // with a trim line draws it here too: on Quest
+                              // the fill is the color of the outer line.
                               borderColor: colors.frame.isBrutalist
-                                  ? background
+                                  ? colors.frame.trim ?? background
                                   : RetroColors.borderLight,
                             ).copyWith(
                               border: whiteBand && !chalk

@@ -4,13 +4,14 @@ import 'package:highlight/languages/cpp.dart';
 import 'package:highlight/languages/python.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/editor_settings_service.dart';
 import '../../services/theme_service.dart';
 import '../../utils/bracket_match.dart';
 import '../../utils/multi_language_highlighter.dart';
 import '../../utils/wrap_indent.dart';
 
-/// A [CodeController] that lights up the bracket pair at the caret and paints
-/// wrapped lines with a hanging indent (see `wrap_indent.dart`).
+/// A [CodeController] that colors nested brackets by depth, lights up the
+/// bracket pair at the caret and paints wrapped lines with a hanging indent (see `wrap_indent.dart`).
 ///
 /// The bracket pair only gets a background, so no metric of the editor moves.
 class BracketCodeController extends CodeController {
@@ -20,6 +21,9 @@ class BracketCodeController extends CodeController {
   int? _matchedCaret;
   String? _matchedLanguage;
   BracketPair? _match;
+
+  Map<int, int> _depths = const <int, int>{};
+  Object? _depthsKey;
 
   /// Width the field wraps the code at, set by the panel before the field is
   /// built. Null leaves wrapping to the renderer, without a hanging indent.
@@ -61,8 +65,9 @@ class BracketCodeController extends CodeController {
       _breaksKey = null;
       return span;
     }
+    final nested = _paintDepths(span);
     final pair = _pairAtCaret();
-    final painted = pair == null ? span : _paint(span, pair, 0).$1;
+    final painted = pair == null ? nested : _paint(nested, pair, 0).$1;
     return applyWrapBreaks(painted, _wrapBreaks(context, style));
   }
 
@@ -95,18 +100,93 @@ class BracketCodeController extends CodeController {
     return _breaks;
   }
 
-  BracketPair? _pairAtCaret() {
+  /// The name [bracketDepths] and [findBracketPair] know [language] by.
+  String? get _languageName {
     final mode = language;
-    if (mode == null || !selection.isValid || !selection.isCollapsed) {
-      return null;
-    }
-    final name = identical(mode, python)
+    if (mode == null) return null;
+    return identical(mode, python)
         ? 'python'
         : identical(mode, cpp)
         ? 'cpp'
         : identical(mode, MultiLanguageHighlighter.arm64Asm)
         ? 'armasm'
         : 'dart';
+  }
+
+  TextSpan _paintDepths(TextSpan span) {
+    final name = _languageName;
+    if (name == null) return span;
+    final key = (text, name);
+    if (key != _depthsKey) {
+      _depthsKey = key;
+      _depths = bracketDepths(text, name);
+    }
+    if (_depths.isEmpty) return span;
+    final colors = MultiLanguageHighlighter.nestedBracketColors(
+      EditorSettingsService.instance.syntaxScheme,
+      ThemeService.instance.colors.dark,
+    );
+    return _nest(span, colors, null, 0).$1;
+  }
+
+  /// Rebuilds [span], which starts at [offset], with every nested bracket in
+  /// the color of its depth. [inherited] is the color the span's parent gives.
+  (TextSpan, int) _nest(
+    TextSpan span,
+    List<Color> colors,
+    Color? inherited,
+    int offset,
+  ) {
+    final color = span.style?.color ?? inherited;
+    final children = <InlineSpan>[];
+    var end = offset;
+    var changed = false;
+
+    final own = span.text;
+    if (own != null) {
+      var from = 0;
+      // `main` keeps its own color on its brackets.
+      if (color != MultiLanguageHighlighter.entryPointColor) {
+        for (var at = 0; at < own.length; at++) {
+          // Level 0 of each round keeps the scheme's own color.
+          final level = (_depths[offset + at] ?? 0) % (colors.length + 1);
+          if (level == 0) continue;
+          if (at > from) children.add(TextSpan(text: own.substring(from, at)));
+          children.add(
+            TextSpan(
+              text: own[at],
+              style: TextStyle(color: colors[level - 1]),
+            ),
+          );
+          from = at + 1;
+          changed = true;
+        }
+      }
+      if (from < own.length) children.add(TextSpan(text: own.substring(from)));
+      end += own.length;
+    }
+
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      if (child is TextSpan) {
+        final (painted, next) = _nest(child, colors, color, end);
+        changed = changed || !identical(painted, child);
+        children.add(painted);
+        end = next;
+      } else {
+        children.add(child);
+        end++;
+      }
+    }
+
+    if (!changed) return (span, end);
+    return (TextSpan(style: span.style, children: children), end);
+  }
+
+  BracketPair? _pairAtCaret() {
+    final name = _languageName;
+    if (name == null || !selection.isValid || !selection.isCollapsed) {
+      return null;
+    }
     final caret = selection.start;
     if (_matchedText != text ||
         _matchedCaret != caret ||

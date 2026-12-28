@@ -38,4 +38,10 @@ void main() {
       expect(pairAt(')', 1), null);
     });
   });
+
+  test('nested pairs of any kind count one level each', () {
+    //          0123456789012
+    const code = 'f([{x}]) ( ")"';
+    expect(bracketDepths(code, 'dart'), {1: 0, 7: 0, 2: 1, 6: 1, 3: 2, 5: 2});
+  });
 }

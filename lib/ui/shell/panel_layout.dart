@@ -329,7 +329,8 @@ class PanelLayoutState extends State<PanelLayout> {
     final layout = Container(
       color: RetroColors.chrome,
       padding: EdgeInsets.fromLTRB(
-        ThemeService.instance.colors.notebookDetails ? 5 : 2,
+        (ThemeService.instance.colors.notebookDetails ? 5 : 2) +
+            ThemeService.instance.colors.leftInset,
         2,
         4,
         2,
@@ -356,21 +357,25 @@ class PanelLayoutState extends State<PanelLayout> {
                       onBeforeDelete: widget.onExplorerBeforeDelete,
                     ),
                   ),
-                  const SizedBox(width: 2),
+                  SizedBox(width: ThemeService.instance.colors.columnMargin),
                   VerticalSplitter(
                     key: _explorerSplitterKey,
                     onDragUpdate: _onExplorerResize,
                   ),
-                  const SizedBox(width: 2),
+                  SizedBox(
+                    width:
+                        ThemeService.instance.colors.columnMarginAfter ??
+                        ThemeService.instance.colors.columnMargin,
+                  ),
                 ],
                 if (showDebugger) ...[
                   DebuggerSidebar(debugger: widget.debugger!),
-                  const SizedBox(width: 2),
+                  SizedBox(width: ThemeService.instance.colors.columnMargin),
                   VerticalSplitter(
                     key: _debuggerSplitterKey,
                     onDragUpdate: (delta) {},
                   ),
-                  const SizedBox(width: 2),
+                  SizedBox(width: ThemeService.instance.colors.columnMargin),
                 ],
                 // Editor area with TabBar above CodeEditorPanel
                 Expanded(
@@ -405,11 +410,16 @@ class PanelLayoutState extends State<PanelLayout> {
             ),
           ),
           if (showBottom) ...[
-            const SizedBox(height: 2),
+            SizedBox(height: ThemeService.instance.colors.rowMarginAbove),
             HorizontalSplitter(
               key: _consoleSplitterKey,
               onDragUpdate: _onConsoleResize,
             ),
+            if (ThemeService.instance.colors.rowSplitterUnderline != null)
+              Container(
+                height: 3,
+                color: ThemeService.instance.colors.rowSplitterUnderline,
+              ),
             const SizedBox(height: 2),
             // Rebuilds when View > Tux Status Monitor is toggled or the active
             // tab's language decides whether Tux is shown.
@@ -451,7 +461,7 @@ class PanelLayoutState extends State<PanelLayout> {
               row: _consoleSplitterKey,
               fill: colors.selection,
               ink: colors.frame.ink,
-              inkWidth: colors.frame.borderWidth,
+              inkWidth: colors.dividerInkWidth ?? colors.frame.borderWidth,
               jitter: colors.frame.jitter,
             )
           : leather != null

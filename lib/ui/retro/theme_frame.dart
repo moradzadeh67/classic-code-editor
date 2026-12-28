@@ -73,7 +73,7 @@ class ThemeFrame {
   final double shadowOffset;
 
   /// Empty slit between outline and shadow, for themes where both have the
-  /// same light color.
+  /// same light color; a chalk shadow is drawn this much further out.
   final double shadowGap;
 
   /// How far a hand-drawn line may wander from the straight one; 0 is a ruler.
@@ -479,7 +479,7 @@ class _BrutalistPainter extends BoxPainter {
       if (length <= 0) return;
       final along = (to - from) / length;
       for (var pass = 0; pass < 3; pass++) {
-        final away = reach * (0.35 + pass * 0.32);
+        final away = frame.shadowGap + reach * (0.35 + pass * 0.32);
         var at = spread(3);
         while (at < length) {
           final piece = 3 + random.nextDouble() * 11;
@@ -499,7 +499,9 @@ class _BrutalistPainter extends BoxPainter {
       for (var at = 0.0; at < length; at += 2 + random.nextDouble() * 3) {
         dust.color = color.withValues(alpha: 0.2 + random.nextDouble() * 0.5);
         canvas.drawCircle(
-          from + along * at + out * (random.nextDouble() * (reach + 1.2)),
+          from +
+              along * at +
+              out * (frame.shadowGap + random.nextDouble() * (reach + 1.2)),
           0.3 + random.nextDouble() * 0.6,
           dust,
         );

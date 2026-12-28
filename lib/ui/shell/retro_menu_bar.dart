@@ -120,7 +120,10 @@ class RetroMenuBar extends StatelessWidget {
       builder: (context, _) => Container(
         height: 32,
         decoration: RetroBorder.bar(backgroundColor: RetroColors.panel),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: EdgeInsets.only(
+          left: 4 + ThemeService.instance.colors.leftInset,
+          right: 4,
+        ),
         child: Row(
           children: [
             _buildMenuHeader(

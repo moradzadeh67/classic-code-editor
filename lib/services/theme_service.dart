@@ -213,6 +213,40 @@ class ThemeColorsData {
   /// Extra room below the editor tabs, so their shadows stand free.
   final double tabGap;
 
+  /// Room between two editor tabs, and above them.
+  final double tabSpacing;
+  final double tabTop;
+
+  /// Room right of the strip beside the File Explorer, where it differs from
+  /// [columnMargin], and between the upper panels and the strip below them.
+  final double? columnMarginAfter;
+  final double rowMarginAbove;
+
+  /// Color of the window between and around its panels; null: [panel].
+  final Color? chrome;
+
+  /// Ground inside the Console's frame and the status bar's, round their
+  /// boxes; null: as elsewhere.
+  final Color? innerFill;
+
+  /// Breadth of the strips that take the drag between the panels, and the
+  /// room on each side of an upright one.
+  final double splitterWidth;
+  final double columnMargin;
+
+  /// Line width round the pencil band of [drawnDividers]; null follows the
+  /// frame's own.
+  final double? dividerInkWidth;
+
+  /// Extra room between the window's left edge and everything in it.
+  final double leftInset;
+
+  /// Extra room at both sides of the window, round all of its content.
+  final double sideInset;
+
+  /// A 3 px line right under the splitter above the Console; none when null.
+  final Color? rowSplitterUnderline;
+
   const ThemeColorsData({
     required this.background,
     required this.panel,
@@ -270,6 +304,18 @@ class ThemeColorsData {
     this.statusCells,
     this.solidShadows = false,
     this.tabGap = 0,
+    this.tabSpacing = 3,
+    this.tabTop = 2,
+    this.columnMarginAfter,
+    this.rowMarginAbove = 2,
+    this.chrome,
+    this.innerFill,
+    this.splitterWidth = 6,
+    this.columnMargin = 2,
+    this.dividerInkWidth,
+    this.leftInset = 0,
+    this.sideInset = 0,
+    this.rowSplitterUnderline,
     this.explorerHeader,
     this.explorerHeaderText,
   });
@@ -487,10 +533,10 @@ class ThemeService extends ChangeNotifier {
         // Ink on a sketchbook page: cool squared paper, black pen lines with a hard
         // shadow, and one yellow highlighter for everything that is active.
         return const ThemeColorsData(
-          background: Color(0xFFE9EEF4),
-          panel: Color(0xFFE9EEF4),
+          background: Color(0xFFCCD4EB),
+          panel: Color(0xFFCCD4EB),
           borderDark: Color(0xFF111111),
-          borderLight: Color(0xFFE9EEF4),
+          borderLight: Color(0xFFCCD4EB),
           highlight: Color(0xFFFFF7B8),
           shadow: Color(0xFF6B665B),
           selection: Color(0xFFFFDE00),
@@ -503,7 +549,7 @@ class ThemeService extends ChangeNotifier {
           editorSelection: Color(0xFFFFDE00),
           textSelection: Color(0xFFB5D8FF),
           editorSelectionText: Color(0xFF111111),
-          editorLineNumberBg: Color(0xFFE9EEF4),
+          editorLineNumberBg: Color(0xFFCCD4EB),
           editorLineNumberText: Color(0xFF111111),
           editorCursor: Color(0xFF111111),
           pausedLine: Color(0xFFFFE97A),
@@ -513,12 +559,16 @@ class ThemeService extends ChangeNotifier {
             ink: Color(0xFF111111),
             shadowColor: Color(0xFF151515),
             shadowOffset: 3,
-            jitter: 0.25,
+            jitter: 0,
             hatch: true,
             crayon: true,
           ),
           tabGap: 6,
           drawnDividers: true,
+          splitterWidth: 8,
+          columnMargin: 4,
+          dividerInkWidth: 2,
+          leftInset: 2,
           buttonFace: Color(0xFFFFFFFF),
           activeTab: Color(0xFFFFDE00),
           banner: Color(0xFFFFDE00),
@@ -537,7 +587,7 @@ class ThemeService extends ChangeNotifier {
         // Colored pencils on white paper: wobbly black strokes, gray hard
         // shadows and an acid yellow marker for everything that is active.
         return const ThemeColorsData(
-          background: Color(0xFFFFFFFF),
+          background: Color(0xFFE1EBE8),
           panel: Color(0xFFFFFFFF),
           borderDark: Color(0xFF000000),
           borderLight: Color(0xFFFFFFFF),
@@ -575,6 +625,8 @@ class ThemeService extends ChangeNotifier {
           bannerText: Color(0xFF000000),
           lineHighlight: Color(0x40DDFF00),
           lineHighlightBorder: Color(0x73000000),
+          chrome: Color(0xFFE1EBE8),
+          innerFill: Color(0xFFCAEBE3),
           headingFont: 'LigaComicMono',
           uiFont: 'LigaComicMono',
           editorPattern: CanvasPattern.ruled,
@@ -658,7 +710,7 @@ class ThemeService extends ChangeNotifier {
           error: Color(0xFFFF5A3C),
           menuActive: Color(0xFFCCFF00),
           menuActiveText: Color(0xFF0D0D0D),
-          editorBackground: Color(0xFF0D0D0D),
+          editorBackground: Color(0xFF1B1C17),
           editorText: Color(0xFFF4F1EA),
           editorSelection: Color(0xFF5A6BB0),
           textSelection: Color(0xFF23385A),
@@ -673,7 +725,7 @@ class ThemeService extends ChangeNotifier {
             ink: Color(0xFFF4F1EA),
             shadowColor: Color(0xFFF4F1EA),
             borderWidth: 2,
-            shadowGap: 1,
+            shadowGap: 2,
             jitter: 0.6,
             doubleLine: true,
             chalk: true,
@@ -687,8 +739,11 @@ class ThemeService extends ChangeNotifier {
           columnSplitter: Color(0xFFCCFF00),
           lineHighlight: Color(0x1ACCFF00),
           lineHighlightBorder: Color(0x73F4F1EA),
+          rowSplitterUnderline: Color(0xFFCCFF00),
+          sideInset: 4,
           // The tabs' chalk shadows stand 4 px clear of the line below.
-          tabGap: 6,
+          tabGap: 8,
+          tabTop: 4,
           chromeFont: 'CMUTypewriter',
           headingFont: 'LigaComicMono',
           dark: true,
@@ -736,6 +791,12 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x731F4D32),
           headingFont: 'FiraCode',
           paper: true,
+          tabGap: 6,
+          tabSpacing: 4,
+          columnMargin: 4,
+          columnMarginAfter: 6,
+          rowMarginAbove: 4,
+          leftInset: 2,
           stitchedLeather: Color(0xFFD8C690),
           consoleHeader: Color(0xFF1F4D32),
           consoleHeaderText: Color(0xFFF3E3B0),

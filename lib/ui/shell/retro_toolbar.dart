@@ -146,9 +146,10 @@ class RetroToolbar extends StatelessWidget {
             : const <Widget>[];
 
         return Container(
-          // The chalk board's toolbar is roomier: 2px above, 4px below.
+          // The chalk board's toolbar is roomier, with room below for the chalk
+          // shadows.
           height: ThemeService.instance.colors.frame.chalk
-              ? 41
+              ? 43
               // Room for the buttons' shadows without shrinking their faces.
               : ThemeService.instance.colors.frame.shadowsOnRequest
               ? 38
@@ -158,9 +159,15 @@ class RetroToolbar extends StatelessWidget {
           // padding, while the menu bar's dark bottom edge above eats one.
           // 4 above + 1 below leaves the buttons a visible 3px from both
           // lines (measured in the running app).
-          padding: ThemeService.instance.colors.frame.chalk
-              ? const EdgeInsets.fromLTRB(4, 6, 4, 5)
-              : const EdgeInsets.fromLTRB(4, 4, 4, 1),
+          padding:
+              (ThemeService.instance.colors.frame.chalk
+                      ? const EdgeInsets.fromLTRB(4, 6, 4, 7)
+                      : const EdgeInsets.fromLTRB(4, 4, 4, 1))
+                  .add(
+                    EdgeInsets.only(
+                      left: ThemeService.instance.colors.leftInset,
+                    ),
+                  ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
