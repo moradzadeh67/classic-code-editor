@@ -149,6 +149,10 @@ class ThemeColorsData {
   /// null.
   final String? uiFont;
 
+  /// Font of the menu bar titles and the File Explorer; null keeps the theme's
+  /// usual fonts.
+  final String? chromeFont;
+
   /// What is printed behind the code and behind the console output.
   final CanvasPattern editorPattern;
   final CanvasPattern consolePattern;
@@ -242,6 +246,7 @@ class ThemeColorsData {
     this.lineHighlightBorder,
     this.headingFont,
     this.uiFont,
+    this.chromeFont,
     this.editorPattern = CanvasPattern.none,
     this.consolePattern = CanvasPattern.none,
     this.ruleColor,
@@ -520,6 +525,7 @@ class ThemeService extends ChangeNotifier {
           bannerText: Color(0xFF111111),
           lineHighlight: Color(0x42FFDE00),
           lineHighlightBorder: Color(0x73111111),
+          chromeFont: 'CMUTypewriter',
           headingFont: 'LigaComicMono',
           editorPattern: CanvasPattern.grid,
           consolePattern: CanvasPattern.dots,
@@ -683,6 +689,7 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x73F4F1EA),
           // The tabs' chalk shadows stand 4 px clear of the line below.
           tabGap: 6,
+          chromeFont: 'CMUTypewriter',
           headingFont: 'LigaComicMono',
           dark: true,
         );

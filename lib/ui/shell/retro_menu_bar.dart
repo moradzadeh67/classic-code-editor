@@ -813,6 +813,7 @@ class RetroMenuBar extends StatelessWidget {
           style: RetroMenuMetrics.textStyle.copyWith(
             fontSize: _headerFontSize,
             color: RetroColors.text,
+            fontFamily: ThemeService.instance.colors.chromeFont,
           ),
         ),
       ),

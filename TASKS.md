@@ -2408,3 +2408,14 @@ axis, `=` and `-` wider. `flutter analyze` clean, `flutter test` 1024 pass /
   test renders of Hand Drawn and Neon Concrete.
 - **Open:** the user has not seen these in the running app; not installed in
   `/Applications`. `windows/` and `CHANGES_FOR_GIT.txt` left out of the commit.
+- **Installed (2026-12-28):** release build of commit `5058f84` is in
+  `/Applications`; the previous app is in the Trash. **Next:** hand check.
+
+### CMU Typewriter in Sketchbook and Chalkboard chrome (done 2026-12-28)
+- **Done:** in Sketchbook Paper and Chalkboard the menu bar titles and the File
+  Explorer (header, path bar, tree) use CMU Typewriter Text
+  (`ThemeColorsData.chromeFont`). Other themes unchanged.
+- **Verified:** analyze clean, `flutter test` 1032 passed, 17 skipped; window
+  test renders of both themes.
+- **Committed and installed** in `/Applications`. **Open:** hand check in the
+  running app.

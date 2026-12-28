@@ -199,7 +199,7 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
                               colors.explorerText ??
                               uiColors['text'],
                         ),
-                      ),
+                      ).copyWith(fontFamily: colors.chromeFont),
                     ),
                   ),
                   RetroButton(
@@ -303,7 +303,10 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
     final paper = colors.editorBackground;
     final padded = Padding(
       padding: EdgeInsets.fromLTRB(notebook ? 34 : 8, 8, 8, 8),
-      child: child,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(fontFamily: colors.chromeFont),
+        child: child,
+      ),
     );
     return Container(
       decoration: RetroBorder.panel(
@@ -654,7 +657,11 @@ class _PathBarState extends State<_PathBar> {
         focusNode: _focusNode,
         maxLines: 1,
         onSubmitted: _submit,
-        style: TextStyle(fontSize: 13, color: uiColors['editorText']),
+        style: TextStyle(
+          fontSize: 13,
+          color: uiColors['editorText'],
+          fontFamily: ThemeService.instance.colors.chromeFont,
+        ),
         cursorColor: uiColors['editorCursor'],
         decoration: const InputDecoration(
           border: InputBorder.none,
