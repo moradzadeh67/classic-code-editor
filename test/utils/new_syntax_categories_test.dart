@@ -138,7 +138,19 @@ void main() {
         )['string']!.color;
         expect(s[source.indexOf('Hi')]!.color, string);
         expect(s[source.indexOf(r'$name') + 1]!.color, want['interpolation']);
-        expect(s[source.indexOf(r'${')]!.color, want['interpolation']);
+        // The `$`, `${` and `}` take the operator color instead.
+        final mark = MultiLanguageHighlighter.getThemeStyles(
+          scheme,
+        )['operator']!.color;
+        for (final at in [
+          source.indexOf(r'$name'),
+          source.indexOf(r'${'),
+          source.indexOf(r'${') + 1,
+          source.indexOf('}'),
+        ]) {
+          expect(s[at]!.color, mark, reason: '"${source[at]}" @ $at');
+        }
+        expect(s[source.indexOf('a +')]!.color, want['interpolation']);
         expect(s[source.indexOf('items')]!.color, string);
       });
     });

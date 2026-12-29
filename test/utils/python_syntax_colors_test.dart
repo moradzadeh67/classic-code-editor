@@ -120,7 +120,7 @@ void main() {
         '# say hello': 'comment',
         '"world"': 'string',
         'Hello, ': 'f-string literal part',
-        '{name}': 'f-string interpolation',
+        '{': 'f-string interpolation brace',
         '42': 'number',
         'print': 'builtin',
         '@decorator': 'decorator',

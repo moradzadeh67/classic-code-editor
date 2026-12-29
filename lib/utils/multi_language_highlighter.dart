@@ -77,6 +77,9 @@ class MultiLanguageHighlighter {
     // String interpolation expressions ($variable or ${expression}) emit 'subst',
     // with their own color so they stand out from the string around them.
     'subst': _SyntaxCategory.interpolation,
+    // The `$` / `${` `}` (Python: `{` `}`) around it (see
+    // [_patchInterpolationModes]).
+    'interpolationMark': _SyntaxCategory.operator,
     // `\n`, `\t`, `\x41` ... (see [_patchEscapeModes]).
     'escape': _SyntaxCategory.escape,
     'title': _SyntaxCategory.functionTitle,
@@ -1003,6 +1006,7 @@ class MultiLanguageHighlighter {
     }
 
     _patchEscapeModes();
+    _patchInterpolationModes();
 
     for (final grammar in [dart, cpp, python, arm64Asm]) {
       _keepErrorsOnTheirLine(grammar);
@@ -1047,6 +1051,48 @@ class MultiLanguageHighlighter {
     for (final shared in grammar.refs?.values ?? const <Mode>[]) {
       visit(shared, null);
     }
+  }
+
+  /// Gives the delimiters of a string interpolation (`$`, `${` `}` in Dart,
+  /// `{` `}` in a Python f-string) their own `interpolationMark` class, so
+  /// they stand apart from the name or expression between them.
+  ///
+  /// `returnBegin` hands the opening lexeme to the child rules; the closing
+  /// one is a child with `endsParent`, which wins over `end` (Rule 13). Every
+  /// parent gets its own rule objects: a compiled mode records its parent.
+  static void _patchInterpolationModes() {
+    Mode mark(String begin, {bool endsParent = false}) => Mode(
+      className: 'interpolationMark',
+      begin: begin,
+      endsParent: endsParent,
+      relevance: 0,
+    );
+
+    void delimit(Mode mode, String open, String close) {
+      mode
+        ..variants = null
+        ..begin = open
+        ..end = close
+        ..returnBegin = true
+        ..contains = <Mode?>[
+          mark(open),
+          mark(close, endsParent: true),
+          ...?mode.contains,
+        ];
+    }
+
+    // Dart `$name`: the name ends the mode and keeps its `subst` color.
+    const name = '[A-Za-z0-9_]+';
+    dart.refs!['~contains~0~variants~4~contains~1']!
+      ..variants = null
+      ..begin = r'\$' + name
+      ..returnBegin = true
+      ..contains = <Mode?>[
+        mark(r'\$'),
+        Mode(begin: name, endsParent: true, relevance: 0),
+      ];
+    delimit(dart.refs!['~contains~0~variants~4~contains~2']!, r'\$\{', r'\}');
+    delimit(python.refs!['~contains~3~variants~2~contains~3']!, r'\{', r'\}');
   }
 
   /// Gives backslash escapes inside strings their own `escape` class.
