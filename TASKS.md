@@ -2587,3 +2587,49 @@ wanted. Not installed, not committed.
 - **Open panels back to one button** (explorer full height again; only the right Console button). Two expand buttons remain on collapsed panels. Not installed yet.
 - **Installed:** one button per open panel, in `/Applications`; previous app in the Trash.
 - **Committed** on `main`, not pushed. The "not committed" and "Open: hand check" notes above are from before; the user accepted the result.
+
+### J+F: move the closing bracket past the expression (2026-12-29)
+- **Status:** ✅ DONE
+- **Done:** auto-pairing is unchanged; J+F pressed together moves the `) ] }` at
+  the caret past the next expression (name, members, calls, indexes, strings,
+  groups), and pressed again past a binary operator and its right side. It stays
+  on the line, stops at `,` `;` `=` and comments, and restores a selection the
+  first letter replaced. Listed in Help > Keyboard Shortcuts.
+  `moveCloserForward` in `lib/utils/line_edit.dart`.
+- **Verified:** analyze clean, full `flutter test` passed (17 skipped).
+- **Open:** hand check in the running app; not installed, not committed.
+- **Follow-up (2026-12-29):** a blank after the closer is now passed one per
+  press, caret included (`{|} a` -> `{ |}a` -> `{ |a}`). Installed in `/Applications`
+  (previous app in the Trash).
+- **Commit:** held at the user's request; include these changes in the very next
+  commit (file list in `CHANGES_FOR_GIT.txt`).
+
+### Editor fixes: bracket pair, plain `int`, no completion in quotes (2026-12-29)
+**Status:** ✅ DONE (not committed; not yet checked by hand in the app)
+- An unclosed `(` / `[` no longer costs the enclosing `{ }` its pair (`bracket_match.dart`).
+- `for (` counts as a statement start; a fully typed plain type (`int`) stays first
+  above `int8_t`, and the popup closes when it is the only match (`completion_filter.dart`).
+- No automatic completion inside quotes, except Dart `${}`, Python f-string `{}` and
+  `#include "…"`. Ctrl+Space still works.
+- `flutter analyze` clean, `flutter test` all passed (1043, 17 skipped).
+
+**Open (agreed with the user, next session):**
+1. ✅ DONE (2026-12-29) Indent on save. C/C++ with unmatched brackets (`clang-format`
+   exits 0 on them, so they are checked first) and Dart rejected by `dart format` are
+   indented by `{}` depth, 2 spaces (`lib/utils/brace_indent.dart`); braceless bodies
+   and `case` bodies get no extra level there. Python unchanged (`black`). ARM64:
+   labels / preprocessor column 0, the rest 4 (`lib/utils/asm_format.dart`).
+2. ✅ DONE (2026-12-29) Selection highlight: the editor is a plain `TextField`, so
+   `selectionHeightStyle: BoxHeightStyle.strut` is enough (no own painter). Measured in the
+   real app: 0.00 px off the row grid for all 6 fonts at sizes 8-32 (the default was up to
+   5.7 px off). Empty lines inside a selection still show no highlight, as before.
+
+**Next:** hand check of both in the installed app (release installed in `/Applications`
+2026-12-29, previous app in the Trash); not committed (include in the next
+commit with the files in `CHANGES_FOR_GIT.txt`).
+
+### Bold brackets at sizes 11-16 (2026-12-29)
+**Status:** ✅ DONE. `( ) [ ] { }` are bold in every font at editor sizes 11-16
+(`boldBracketsAt`); other sizes unchanged. At the user's request this and all the
+pending work above was committed, pushed to `origin/main` and installed in
+`/Applications`. **Open:** hand check in the installed app.

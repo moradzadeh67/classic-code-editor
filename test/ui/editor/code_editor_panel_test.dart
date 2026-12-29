@@ -1314,6 +1314,45 @@ void main() {
       expect(controller.selection, const TextSelection.collapsed(offset: 2));
     });
 
+    testWidgets('J+F together moves the closer past the expression', (
+      tester,
+    ) async {
+      final controller = await pumpEditor(tester, '()name.a;', caret: 1);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+      await tester.pumpAndSettle();
+
+      expect(controller.text, '(name.a);');
+      expect(fileService.fileContent, '(name.a);');
+      expect(controller.selection, const TextSelection.collapsed(offset: 1));
+    });
+
+    testWidgets('J+F gives back the selection its first letter replaced', (
+      tester,
+    ) async {
+      final controller = await pumpEditor(tester, 'abc def', caret: 0);
+      const selection = TextSelection(baseOffset: 0, extentOffset: 3);
+      controller.selection = selection;
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ);
+      // The test keyboard types nothing, so type the J over the selection.
+      controller.value = const TextEditingValue(
+        text: 'j def',
+        selection: TextSelection.collapsed(offset: 1),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+      await tester.pumpAndSettle();
+
+      expect(controller.text, 'abc def');
+      expect(controller.selection, selection);
+    });
+
     testWidgets('K then J typed one after the other is not a chord', (
       tester,
     ) async {

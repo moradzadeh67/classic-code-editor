@@ -135,8 +135,8 @@ class MultiLanguageHighlighter {
       fontWeight: FontWeight.bold,
     ),
     _SyntaxCategory.string: TextStyle(color: stringColor),
-    // Numbers, operators and every bracket are never bold, in any scheme or
-    // font. Every bold word uses the real Bold weight (never w600), so all five
+    // Numbers and operators are never bold, in any scheme or font; brackets
+    // only get bold from [getThemeStyles] at the small sizes. Every bold word uses the real Bold weight (never w600), so all five
     // fonts embolden exactly the same words.
     _SyntaxCategory.number: TextStyle(color: numberColor),
     _SyntaxCategory.type: TextStyle(
@@ -480,6 +480,10 @@ class MultiLanguageHighlighter {
         SyntaxScheme.nordic => _nordicStyleByCategory,
       };
 
+  /// Whether brackets are drawn bold at [fontSize]: sizes 11 to 16.
+  static bool boldBracketsAt(double fontSize) =>
+      fontSize >= 11 && fontSize <= 16;
+
   /// Token-class styles for the editor, built from one class → category mapping.
   ///
   /// [scheme] defaults to [SyntaxScheme.standard] so existing callers (and
@@ -487,10 +491,13 @@ class MultiLanguageHighlighter {
   /// [boldKeywords] false the keyword category keeps its color but is painted
   /// at normal weight; the editor passes false for Menlo and Recursive Mono
   /// Casual (their bold faces read too heavy) and true only for Monaco.
+  /// With [boldBrackets] every `( )`, `[ ]` and `{ }` is bold (see
+  /// [boldBracketsAt]).
   static Map<String, TextStyle> getThemeStyles([
     SyntaxScheme scheme = SyntaxScheme.standard,
     bool boldKeywords = true,
     bool dark = false,
+    bool boldBrackets = false,
   ]) {
     final standard = scheme == SyntaxScheme.standard;
     final byCategory = _stylesFor(scheme);
@@ -508,6 +515,12 @@ class MultiLanguageHighlighter {
               category == _SyntaxCategory.curlyBrace ||
               category == _SyntaxCategory.squareBracket)) {
         style = style.copyWith(color: redBracketColor);
+      }
+      if (boldBrackets &&
+          (category == _SyntaxCategory.punctuation ||
+              category == _SyntaxCategory.curlyBrace ||
+              category == _SyntaxCategory.squareBracket)) {
+        style = style.copyWith(fontWeight: FontWeight.bold);
       }
       if (!boldKeywords && category == _SyntaxCategory.keyword) {
         style = style.copyWith(fontWeight: FontWeight.normal);

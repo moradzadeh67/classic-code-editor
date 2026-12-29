@@ -577,4 +577,45 @@ void main() {
       'stdbool.h>',
     ]);
   });
+
+  test('plain int leads its longer relatives inside a for header', () {
+    const text = 'for (int';
+    final result = CompletionFilter.filter(
+      [
+        CompletionItem(label: 'int8_t', kind: 'class', kindInt: 7),
+        CompletionItem(label: 'int', kind: 'keyword', kindInt: 14),
+      ],
+      'int',
+      documentText: text,
+      offset: text.length,
+    );
+    expect(result.map((item) => item.label), ['int', 'int8_t']);
+    expect(
+      CompletionFilter.filter([
+        CompletionItem(label: 'int', kind: 'keyword'),
+      ], 'int'),
+      isEmpty,
+    );
+  });
+
+  test('nothing is suggested between quotes', () {
+    bool inside(String text, String language) => !CompletionFilter.decide(
+      text: text,
+      offset: text.length,
+      lspConnected: true,
+      triggerCharacters: const <String>{},
+      language: language,
+    ).shouldRequest;
+
+    expect(inside('printf("he', 'c'), isTrue);
+    expect(inside("char c = 'a", 'c'), isTrue);
+    expect(inside('x = "a.b', 'python'), isTrue);
+    expect(inside(r'print("${na', 'dart'), isFalse);
+    expect(inside(r'print("${na} te', 'dart'), isTrue);
+    expect(inside('f"{na', 'python'), isFalse);
+    expect(inside('f"{{na', 'python'), isTrue);
+    expect(inside('#include "my', 'c'), isFalse);
+    expect(inside('puts("a"); pu', 'c'), isFalse);
+    expect(inside("// don't sto", 'c'), isFalse);
+  });
 }

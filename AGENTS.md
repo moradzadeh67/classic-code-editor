@@ -69,6 +69,8 @@
 - Every line must render exactly `EditorMetrics.lineHeight`; the gutter
   `itemExtent`, the current-line band, scrolling and click-to-line mapping all
   assume it
+- The field keeps `selectionHeightStyle: BoxHeightStyle.strut`; the default
+  and `tight` miss the row grid by several pixels
 - Keep `forceStrutHeight: true` for **every** font. Unforced, the row height
   follows the fallback font of whichever glyph is on the line (a Persian string
   literal grows it by 1-2 px) and the code drifts away from the numbers
@@ -173,7 +175,10 @@
   `comment`, plus an added C/C++ `/** */` rule that leaves `/**/` alone),
   `annotation` (Dart `@x` / Python `@decorator` renamed from `meta`; `meta` is
   now the `preprocessor` category: `#include`, assembler directives) and
-  `interpolation` (`subst`). `doctag` is only the `TODO:` marker inside a
+  `interpolation` (`subst`). The delimiters around it (`$`, `${` `}` in Dart,
+  `{` `}` in a Python f-string) are `interpolationMark`
+  (`_patchInterpolationModes`): operator color, never bold, in every scheme.
+  `doctag` is only the `TODO:` marker inside a
   comment, never a doc comment (`new_syntax_categories_test.dart`). A new language or token class is added to the map only —
   never with its own colors, and never per theme (all themes share it)
 - Backslash escapes in Dart / C / C++ / Python strings are the `escape` class
@@ -197,10 +202,11 @@
   scheme's bracket color, the next three come from `nestedBracketColors`, then
   it repeats. That level is `#AB3232` (`redBracketColor`) in Nordic and, in
   every scheme, on the dark editor. `main`'s own brackets keep their color
-- Numbers, operators/separators and all three bracket categories are **never
-  bold** (no `fontWeight`) in any scheme, theme or font; Recursive Mono Casual
-  resolves `w600` to its Bold face. Only the `entryPoint` (`main` and its own
-  `( )` / `{ }`) stays bold (`multi_language_highlighter_test.dart`)
+- Numbers and operators/separators are **never bold** (no `fontWeight`) in any
+  scheme, theme or font; Recursive Mono Casual resolves `w600` to its Bold face.
+  All three bracket categories are bold at editor sizes 11-16 only, in every
+  font (`boldBracketsAt`); the `entryPoint` (`main` and its own `( )` / `{ }`)
+  is bold at every size (`multi_language_highlighter_test.dart`)
 - highlight 0.7 never re-lexes the character that **ends** a mode: without a
   flag the mode swallows it, and `excludeEnd` hands it to the parent as plain
   text. A mode ending on `{` (Dart/C++ `class`, C++ `function`) therefore uses
@@ -344,6 +350,8 @@ lib/
 │
 └── utils/ ← Helpers, constants
     ├── app_shortcuts.dart
+    ├── brace_indent.dart            (pure: `{}`-depth indent when a formatter cannot cope)
+    ├── asm_format.dart              (pure: ARM64 indentation on save)
     ├── completion_filter.dart
     ├── completion_docs.dart         (completionItem documentation → plain text)
     ├── completion_insert.dart       (insert text / snippet / additionalTextEdits)

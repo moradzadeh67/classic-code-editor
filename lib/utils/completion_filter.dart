@@ -1,3 +1,4 @@
+import 'bracket_match.dart';
 import '../models/lsp_models.dart';
 
 /// Pure, framework-free helpers for narrowing language-server completion
@@ -74,6 +75,8 @@ class CompletionFilter {
 
   /// Decides what happens after a keystroke that left the caret at [offset].
   ///
+  /// - the inside of a string or character literal of [language] → nothing
+  ///   (see [isInsideStringLiteral]);
   /// - whitespace, closing brackets, an empty `{}` / `()` or a bare caret →
   ///   nothing (see [isInsideEmptyPair]);
   /// - a trigger character (server list ∪ legacy set) with an LSP server
@@ -85,8 +88,10 @@ class CompletionFilter {
     required int offset,
     required bool lspConnected,
     required Iterable<String> triggerCharacters,
+    String language = 'dart',
   }) {
-    if (isInsideEmptyPair(text, offset)) {
+    if (isInsideStringLiteral(text, offset, language) ||
+        isInsideEmptyPair(text, offset)) {
       return CompletionDecision.none;
     }
 
@@ -257,6 +262,7 @@ class CompletionFilter {
         .where(
           (item) =>
               item.effectiveFilter.toLowerCase() != q ||
+              plainTypes.contains(item.effectiveFilter) ||
               item.kindInt == 15 ||
               item.kind == 'snippet',
         )
@@ -303,6 +309,12 @@ class CompletionFilter {
       return a.displayLabel.compareTo(b.displayLabel);
     });
 
+    // Nothing but the word already typed: there is nothing to suggest.
+    if (matches.every(
+      (item) => item.effectiveFilter == query && plainTypes.contains(query),
+    )) {
+      return <CompletionItem>[];
+    }
     return matches;
   }
 
@@ -502,6 +514,8 @@ class CompletionFilter {
   /// Common headers score above everything, most common first.
   static int _contextScore(CompletionItem item, bool statementStart) {
     final head = _head(item);
+    // clangd and the Dart server report some types as classes, not keywords.
+    if (statementStart && plainTypes.contains(item.effectiveFilter)) return 2;
     if (_isHeader(item)) {
       final rank = commonHeaders.indexOf(head);
       return rank < 0 ? 1 : 100 - rank;
@@ -526,8 +540,25 @@ class CompletionFilter {
     }
     if (i < 0) return true;
     final ch = text[i];
+    // `for (int i` declares a variable, like the start of a statement.
+    if (ch == '(') return _forHeader.hasMatch(text.substring(0, i));
     return ch == '\n' || ch == ';' || ch == '{' || ch == '}' || ch == ':';
   }
+
+  static final RegExp _forHeader = RegExp(r'(?<![A-Za-z0-9_])for[ \t]*$');
+
+  /// Plain type names. One typed in full stays in the list, above its longer
+  /// relatives (`int` before `int8_t`).
+  static const Set<String> plainTypes = {
+    'bool',
+    'char',
+    'double',
+    'float',
+    'int',
+    'long',
+    'short',
+    'void',
+  };
 
   /// How often each identifier occurs in [text], not counting the word being
   /// typed (the [wordLength] characters ending at [offset]).

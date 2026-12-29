@@ -6,7 +6,19 @@ All notable changes to Classic Code Editor are documented here. The format follo
 
 ## [Unreleased]
 
+### Added
+- **`J` + `F`** pressed together moves the closing bracket at the caret past the next expression.
+- **Indent on save for code a formatter cannot cope with:** C / C++ with unmatched brackets and Dart with errors are indented by `{}` depth; ARM64 files are indented too.
+
+### Fixed
+- The selection highlight has the same height as the current-line band, in every font and size.
+- A missing `)` no longer stops `{ }` from highlighting its partner.
+- A plain `int` leads `int8_t` and friends inside a `for` header.
+- No automatic completion inside quotes.
+
 ### Changed
+- **Bold brackets** `( ) [ ] { }` at editor sizes 11 to 16.
+- String interpolation marks (`$`, `${ }`, f-string `{ }`) have their own color.
 - **Graphics improvements.**
 - **Larger chrome text in every theme:** menu bar titles and the File Explorer (title, path bar, file names, folder arrows) are one size up.
 - **Hand Drawn:** the toolbar has the window color and the editor tab strip is blue-green; the Console's text is 1 px larger with taller buttons; the File Explorer paper is wider, with larger punched holes and no wire rings.

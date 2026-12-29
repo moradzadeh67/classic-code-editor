@@ -47,6 +47,29 @@ void main() {
       }
     });
 
+    test('brackets are bold at sizes 11 to 16 only', () {
+      for (var size = 8; size <= 32; size++) {
+        expect(
+          MultiLanguageHighlighter.boldBracketsAt(size.toDouble()),
+          size >= 11 && size <= 16,
+          reason: '$size',
+        );
+      }
+      for (final scheme in SyntaxScheme.values) {
+        final styles = MultiLanguageHighlighter.getThemeStyles(
+          scheme,
+          false,
+          false,
+          true,
+        );
+        for (final name in ['punctuation', 'curlyBrace', 'squareBracket']) {
+          expect(styles[name]!.fontWeight, FontWeight.bold, reason: name);
+        }
+        expect(styles['operator']!.fontWeight, isNull);
+        expect(styles['number']!.fontWeight, isNull);
+      }
+    });
+
     test('operators, keywords and comments have the expected new colors', () {
       final styles = MultiLanguageHighlighter.getThemeStyles();
       expect(styles['operator']!.color, MultiLanguageHighlighter.operatorColor);

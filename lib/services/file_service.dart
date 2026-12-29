@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 
 import '../models/language_config.dart';
 import '../models/tab_file.dart';
+import '../utils/asm_format.dart';
+import '../utils/brace_indent.dart';
 import '../utils/python_indent_repair.dart';
 import 'tool_path_resolver.dart';
 
@@ -278,8 +280,20 @@ class FileService extends ChangeNotifier {
     bool repaired = false,
   }) async {
     final config = LanguageConfig.fromExtension(filePath);
+    // Assembly has no external formatter; ours only moves indentation.
+    if (config.extension == '.s') return formatAsm(content);
     if (config.formatCommand == null) return content;
     if (!repaired) _lastFormatRejected = false;
+
+    // `clang-format` accepts unbalanced code and mangles it, so its exit code
+    // cannot be trusted here.
+    final isC = config.extension == '.c' || config.extension == '.cpp';
+    if (isC && !bracketsBalanced(content, dart: false)) {
+      _warnFormatOnce(
+        'Format on save: unmatched brackets, indented by braces only.',
+      );
+      return indentByBraces(content, dart: false);
+    }
 
     // Found the way Run finds its tools: an app started from Finder, the Dock
     // or an IDE only has launchd's PATH (`/usr/bin:/bin:...`), so `dart` from
@@ -315,8 +329,7 @@ class FileService extends ChangeNotifier {
           stderr.contains('No module named')) {
         continue;
       }
-      // The formatter ran but rejected the code (usually a syntax error):
-      // keep the user's text exactly as typed.
+      // The formatter ran but rejected the code (usually a syntax error).
       // Python only: a slightly wrong indentation (one space too many, a
       // dedent that matches nothing) is repaired and handed back to the
       // formatter. The repair is kept only if the formatter accepts it.
@@ -330,11 +343,17 @@ class FileService extends ChangeNotifier {
       _lastFormatRejected = true;
       onFormatRejected?.call(filePath);
       final firstLine = stderr.trim().split('\n').first;
+      // Python's indentation is its syntax: keep the text exactly as typed.
+      // The brace languages can still be indented.
+      final python = config.extension == '.py';
       _warnFormatOnce(
-        'Format on save skipped (${command.join(' ')}): '
+        'Format on save ${python ? 'skipped' : 'indented by braces only'} '
+        '(${command.join(' ')}): '
         '${firstLine.isEmpty ? 'exit code $exitCode' : firstLine}',
       );
-      return content;
+      return python
+          ? content
+          : indentByBraces(content, dart: config.extension == '.dart');
     }
 
     final hint = _formatterInstallHints[config.extension];

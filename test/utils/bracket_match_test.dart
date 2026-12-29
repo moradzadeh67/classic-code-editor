@@ -44,4 +44,12 @@ void main() {
     const code = 'f([{x}]) ( ")"';
     expect(bracketDepths(code, 'dart'), {1: 0, 7: 0, 2: 1, 6: 1, 3: 2, 5: 2});
   });
+
+  test('unclosed parentheses do not cost the outer blocks their pair', () {
+    const text = 'for (;;) {\n  if ((a) {\n  }\n}\n';
+    final open = text.indexOf('{');
+    final pair = findBracketPair(text: text, caret: open + 1, language: 'cpp');
+    expect(pair?.open, open);
+    expect(pair?.close, text.lastIndexOf('}'));
+  });
 }

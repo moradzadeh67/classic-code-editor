@@ -65,4 +65,15 @@ void main() {
       'int main(void) {\n  int a;\n  if (a < 0) {\n    return 1;\n  }\n}\n',
     );
   }, skip: skip);
+
+  test('broken C and Dart are indented by braces', () async {
+    for (final name in ['main.c', 'main.dart']) {
+      final (saved, warnings) = await save(
+        name,
+        'void main() {\nint x = f((1, 2;\n}\n',
+      );
+      expect(saved, 'void main() {\n  int x = f((1, 2;\n}\n');
+      expect(warnings.single, contains('indented by braces only'));
+    }
+  }, skip: skip);
 }

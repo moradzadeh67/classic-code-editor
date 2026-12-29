@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -632,6 +634,10 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     final decision = CompletionFilter.decide(
       text: _controller.text,
       offset: offset,
+      language: LanguageConfig.fromPathOrContent(
+        _filePath,
+        _controller.text,
+      ).highlightLanguage,
       lspConnected: lspConnected,
       triggerCharacters: lspConnected
           ? widget.lspService.triggerCharacters
@@ -1259,6 +1265,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     final decision = CompletionFilter.decide(
       text: _controller.text,
       offset: offset,
+      language: language,
       lspConnected: lspConnected,
       triggerCharacters: lspConnected
           ? widget.lspService.triggerCharacters
@@ -2224,6 +2231,8 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   ///    caret is at the end of a line).
   ///  * S + D: exactly one character back (onto the previous line when the
   ///    caret is at the start of a line).
+  ///  * J + F: moves the closing bracket at the caret past the expression after
+  ///    it (see [moveCloserForward]). An active selection is kept as it was.
   static final List<_CaretChord> _caretChords = <_CaretChord>[
     _CaretChord(
       PhysicalKeyboardKey.keyJ,
@@ -2243,6 +2252,12 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       (text, caret) => goToNextLine(text: text, caret: caret),
     ),
     _CaretChord(
+      PhysicalKeyboardKey.keyJ,
+      PhysicalKeyboardKey.keyF,
+      (text, caret) => moveCloserForward(text: text, caret: caret),
+      keepsSelection: true,
+    ),
+    _CaretChord(
       PhysicalKeyboardKey.keyF,
       PhysicalKeyboardKey.keyD,
       (text, caret) =>
@@ -2260,6 +2275,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   final Map<PhysicalKeyboardKey, String?> _chordKeyCharacters =
       <PhysicalKeyboardKey, String?>{};
 
+  /// The editor as it was before each chord key typed its letter, so a chord
+  /// can give back the selection that letter replaced.
+  final Map<PhysicalKeyboardKey, TextEditingValue> _chordKeyValues =
+      <PhysicalKeyboardKey, TextEditingValue>{};
+
   /// Two keys held down together act on the caret (see [_caretChords]).
   ///
   /// Only a real chord counts (the other key is still held when this one goes
@@ -2269,6 +2289,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     final key = event.physicalKey;
     if (!_caretChords.any((c) => c.a == key || c.b == key)) return false;
     _chordKeyCharacters[key] = event.character;
+    _chordKeyValues[key] = _controller.value;
 
     final keyboard = HardwareKeyboard.instance;
     if (keyboard.isControlPressed ||
@@ -2293,6 +2314,18 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
 
     final selection = _controller.selection;
     if (!selection.isValid || !selection.isCollapsed) return false;
+
+    final before = _chordKeyValues[other];
+    if (chord.keepsSelection &&
+        before != null &&
+        before.selection.isValid &&
+        !before.selection.isCollapsed) {
+      _chordKeyCharacters[key] = null;
+      _controller.value = before;
+      _dismissCompletion();
+      _dismissHover();
+      return true;
+    }
 
     // Take back the letter the first key already typed.
     var text = _controller.text;
@@ -2886,6 +2919,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
           // Recursive Mono Casual; the same other words are bold in all five.
           false,
           ThemeService.instance.colors.dark,
+          MultiLanguageHighlighter.boldBracketsAt(
+            EditorSettingsService.instance.fontSize,
+          ),
         ),
       ),
       child: Stack(
@@ -3503,6 +3539,13 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                   // same grid.
                                                   strutStyle:
                                                       _metrics.strutStyle,
+                                                  // Selected text fills exactly
+                                                  // one row per line, like the
+                                                  // current-line band. The
+                                                  // default spills over by up
+                                                  // to a few pixels.
+                                                  selectionHeightStyle:
+                                                      BoxHeightStyle.strut,
                                                   // The built-in caret is used again:
                                                   // its blink speed is a private
                                                   // Flutter constant (500 ms), so only
@@ -3617,9 +3660,12 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
 /// the text and caret after the first key's letter has been taken back and
 /// returns the new ones.
 class _CaretChord {
-  const _CaretChord(this.a, this.b, this.apply);
+  const _CaretChord(this.a, this.b, this.apply, {this.keepsSelection = false});
 
   final PhysicalKeyboardKey a;
   final PhysicalKeyboardKey b;
   final ({String text, int caret}) Function(String text, int caret) apply;
+
+  /// Whether a selection the first key typed over is put back instead.
+  final bool keepsSelection;
 }

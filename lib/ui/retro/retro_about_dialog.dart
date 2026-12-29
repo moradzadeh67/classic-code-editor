@@ -385,6 +385,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('J + L together', 'Go to Next Line'),
         ('F + D together', 'Move Caret One Character Forward'),
         ('S + D together', 'Move Caret One Character Back'),
+        ('J + F together', 'Move Closing Bracket Forward'),
         ('Tab', 'Indent Line / Selection'),
         ('Shift + Tab', 'Outdent Line / Selection'),
         (

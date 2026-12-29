@@ -31,6 +31,59 @@ void main() {
     });
   });
 
+  group('moveCloserForward (J+F)', () {
+    // `|` marks the caret.
+    String press(String marked) {
+      final caret = marked.indexOf('|');
+      final r = moveCloserForward(
+        text: marked.replaceFirst('|', ''),
+        caret: caret,
+      );
+      return r.text.replaceRange(r.caret, r.caret, '|');
+    }
+
+    test('takes a whole expression', () {
+      expect(press('(|)a'), '(|a)');
+      expect(press('[|]name;'), '[|name];');
+      expect(press('{|}name.a, b'), '{|name.a}, b');
+      expect(
+        press('(|)stdin.readIntList().split;'),
+        '(|stdin.readIntList().split);',
+      );
+      expect(press("f((|)s.split(' )')[0]!)"), "f((|s.split(' )')[0]!))");
+      expect(press('(|)await load()'), '(|await load())');
+      expect(press('(|)سلام.length'), '(|سلام.length)');
+    });
+
+    test('pressed again it takes the operator and the next part', () {
+      expect(press('(a|) + b.c'), '(a| + b.c)');
+      expect(press('(a|)!= null'), '(a|!= null)');
+      expect(press('(a|).b()'), '(a|.b())');
+    });
+
+    test('passes a blank one press at a time', () {
+      expect(press('{|} name'), '{ |}name');
+      expect(press('{ |}name'), '{ |name}');
+      expect(press('{|}  x'), '{ |} x');
+      expect(press('(a|) = b'), '(a |)= b');
+      expect(press('(a|)\t// note'), '(a\t|)// note');
+    });
+
+    test('leaves the text alone when there is nothing to take', () {
+      for (final text in [
+        '|ab',
+        '(|)',
+        '(|);',
+        '(a|), b',
+        '(a|)\nb',
+        "(|)'open",
+        '(|)(a',
+      ]) {
+        expect(press(text), text);
+      }
+    });
+  });
+
   group('lineCodeStartOffset (J+H)', () {
     test('skips the indentation', () {
       expect(lineCodeStartOffset(text: 'a\n  b();', caret: 7), 4);

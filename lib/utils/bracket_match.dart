@@ -57,6 +57,28 @@ BracketPair? findBracketPair({
   return open;
 }
 
+/// Whether the caret at [offset] is typing text inside quotes, where nothing
+/// should be suggested.
+///
+/// Not the code of a Dart `${...}` or a Python f-string `{...}`, and not the
+/// header name of a C `#include "..."`.
+bool isInsideStringLiteral(String text, int offset, String language) {
+  if (offset <= 0 || offset > text.length) return false;
+  final before = text.substring(0, offset);
+  final line = before.substring(before.lastIndexOf('\n') + 1);
+  if ((language == 'c' || language == 'cpp') && _includeName.hasMatch(line)) {
+    return false;
+  }
+  return _endsInString(before, language);
+}
+
+final RegExp _includeName = RegExp(r'^\s*#\s*include\s*"[^"]*$');
+
+bool _endsInString(String text, String language) {
+  final scanner = _Scanner(text, language, codeInFStrings: true)..scan();
+  return scanner.endsInString;
+}
+
 /// How deep every matched bracket of [text] is nested, keyed by its offset: 0
 /// for an outermost pair. The three kinds share one count. Unmatched brackets
 /// are left out, so typing an opener does not recolor the pairs after it.
@@ -77,10 +99,19 @@ Map<int, int> bracketDepths(String text, String language) {
 
 /// One pass over the text collecting every matched pair.
 class _Scanner {
-  _Scanner(this.text, this.language);
+  _Scanner(this.text, this.language, {this.codeInFStrings = false});
 
   final String text;
   final String language;
+
+  /// Whether the `{...}` of a Python f-string is scanned as code.
+  final bool codeInFStrings;
+
+  /// Set by [scan] when the text stops in the middle of a literal.
+  bool endsInString = false;
+
+  /// Set when [_code] returns at the `}` of an interpolation.
+  bool _closedInterpolation = false;
 
   final List<BracketPair> _pairs = [];
   final List<(String, int)> _stack = [];
@@ -129,7 +160,9 @@ class _Scanner {
       if (char == '(' || char == '{' || char == '[') {
         _stack.add((char, i));
       } else if (_closers[char] case (final opener, final kind)) {
+        if (char == '}') _dropUnclosed(depth);
         if (interpolation && char == '}' && _stack.length == depth) {
+          _closedInterpolation = true;
           return i + 1;
         }
         if (_stack.isNotEmpty && _stack.last.$1 == opener) {
@@ -139,6 +172,21 @@ class _Scanner {
       i++;
     }
     return i;
+  }
+
+  /// Before a `}`: forgets the `(` / `[` left open since the nearest `{`, so
+  /// one missing `)` does not cost every block around it its pair. Entries
+  /// below [depth] belong to the code outside an interpolation.
+  void _dropUnclosed(int depth) {
+    var i = _stack.length - 1;
+    while (i >= depth && _stack[i].$1 != '{') {
+      i--;
+    }
+    if (i >= depth) {
+      _stack.removeRange(i + 1, _stack.length);
+    } else {
+      _stack.length = depth;
+    }
   }
 
   /// Skips the string literal whose opening quote is at [start] and returns the
@@ -155,6 +203,7 @@ class _Scanner {
       if (open != -1) {
         final closing = ')${text.substring(start + 1, open)}"';
         final end = text.indexOf(closing, open + 1);
+        if (end == -1) endsInString = true;
         return end == -1 ? text.length : end + closing.length;
       }
     }
@@ -168,6 +217,11 @@ class _Scanner {
     final triple = (dart || _isPython) && text.startsWith(quote * 3, start);
     final end = triple ? quote * 3 : quote;
 
+    final fString =
+        codeInFStrings &&
+        _isPython &&
+        _fPrefix.hasMatch(text.substring(start < 3 ? 0 : start - 3, start));
+
     var i = start + end.length;
     while (i < text.length) {
       if (text.startsWith(end, i)) return i + end.length;
@@ -175,12 +229,23 @@ class _Scanner {
       if (!triple && text[i] == '\n') return i;
       if (!raw && text[i] == r'\') {
         i += 2;
-      } else if (dart && !raw && text.startsWith(r'${', i)) {
-        i = _code(i + 2, interpolation: true);
+      } else if (fString && text.startsWith('{{', i)) {
+        i += 2;
+      } else if (dart && !raw && text.startsWith(r'${', i) ||
+          fString && text[i] == '{') {
+        _closedInterpolation = false;
+        i = _code(i + (dart ? 2 : 1), interpolation: true);
+        // The text stops inside the interpolation: that is code.
+        if (!_closedInterpolation) return text.length;
       } else {
         i++;
       }
     }
+    endsInString = true;
     return text.length;
   }
+
+  static final RegExp _fPrefix = RegExp(
+    r'(?<![0-9A-Za-z_])(?:[rR]?[fF]|[fF][rR])$',
+  );
 }
