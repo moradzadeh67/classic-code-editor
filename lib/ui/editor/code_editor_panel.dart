@@ -2932,6 +2932,8 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                     paperColor: _ruled
                         ? ThemeService.instance.colors.editorBackground
                         : null,
+                    drop: (_metrics.fontSize * _metrics.family.ruleDrop)
+                        .roundToDouble(),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

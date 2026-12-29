@@ -8,6 +8,13 @@ All notable changes to Classic Code Editor are documented here. The format follo
 
 ### Changed
 - **Graphics improvements.**
+- **Larger chrome text in every theme:** menu bar titles and the File Explorer (title, path bar, file names, folder arrows) are one size up.
+- **Hand Drawn:** the toolbar has the window color and the editor tab strip is blue-green; the Console's text is 1 px larger with taller buttons; the File Explorer paper is wider, with larger punched holes and no wire rings.
+- **Ruled paper:** the printed lines sit a little lower for Menlo, Monaco and Recursive Mono Casual, so the text stands midway between them.
+- **Chalkboard:** more room between the editor tabs, the bottom panel tabs and the Console buttons; a taller menu bar.
+- **Neon Concrete:** a light blue (`#DCE7FA`) editor and Console background.
+- **Sketchbook:** light blue File Explorer, Console frame, status bar and editor tab strip.
+- **Quest:** a dark green shade along the top of the toolbar and more room in the Console title band.
 
 ## [2.0.0] - 2026-12-25
 

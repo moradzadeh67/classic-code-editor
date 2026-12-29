@@ -2,27 +2,22 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// The page of a spiral notebook bound on its left side: a strip of desk, the
-/// punched holes with their wire rings, and the red margin line.
+/// A loose notebook page punched on its left side: the empty holes, with the
+/// desk showing through them, and the red margin line.
 class SpiralBindingPainter extends CustomPainter {
   const SpiralBindingPainter({
     required this.paper,
     required this.desk,
     required this.ink,
-    required this.wire,
     required this.margin,
   });
 
   final Color paper;
   final Color desk;
   final Color ink;
-  final Color wire;
   final Color margin;
 
-  /// Width of the desk strip the rings wrap around.
-  static const double _desk = 9;
-
-  /// Distance between two rings.
+  /// Distance between two holes.
   static const double _pitch = 30;
 
   @override
@@ -30,8 +25,7 @@ class SpiralBindingPainter extends CustomPainter {
     if (size.isEmpty) return;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, Paint()..color = desk);
-    final page = Rect.fromLTRB(_desk, 0, size.width, size.height);
+    final page = Offset.zero & size;
     canvas.drawRect(page, Paint()..color = paper);
     final random = math.Random(8);
     final grain = Paint()..color = ink.withValues(alpha: 0.13);
@@ -45,42 +39,44 @@ class SpiralBindingPainter extends CustomPainter {
         grain,
       );
     }
-    canvas.drawLine(page.topLeft, page.bottomLeft, _pen(ink, 1.3));
-
     final line = Path()..moveTo(29, 0);
     for (var y = 18.0; y < size.height + 18; y += 18) {
       line.lineTo(29 + random.nextDouble() - 0.5, y);
     }
     canvas.drawPath(line, _pen(margin, 1.3));
 
-    final shade = Color.lerp(wire, ink, 0.35)!;
     for (var y = 20.0; y < size.height - 18; y += _pitch) {
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(20, y + 9), width: 10, height: 10),
-        Paint()..color = ink,
-      );
-      // The wire comes back from under the page, in shade ...
-      final under = Path()
-        ..moveTo(3, y + 7)
-        ..quadraticBezierTo(2, y + 13, _desk, y + 13);
-      canvas.drawPath(under, _pen(ink, 5.4));
-      canvas.drawPath(under, _pen(shade, 3));
-      // ... and arches over the edge into the hole.
-      final ring = Path()
-        ..moveTo(20, y + 9)
-        ..cubicTo(17, y - 1, 5, y - 3, 3, y + 7);
-      canvas.drawPath(
-        ring.shift(const Offset(1.5, 3)),
-        _pen(ink.withValues(alpha: 0.2), 5),
-      );
-      canvas.drawPath(ring, _pen(ink, 6.4));
-      canvas.drawPath(ring, _pen(wire, 3.8));
-      canvas.drawPath(
-        ring.shift(const Offset(0, -0.9)),
-        _pen(paper.withValues(alpha: 0.8), 0.9),
-      );
+      _paintHole(canvas, Offset(15, y + 9));
     }
     canvas.restore();
+  }
+
+  /// A punched hole: the desk seen through the sheet, in the shade of the
+  /// paper's upper edge, with light caught on the lower one.
+  void _paintHole(Canvas canvas, Offset centre) {
+    const radius = 7.5;
+    final hole = Rect.fromCircle(center: centre, radius: radius);
+    canvas.drawCircle(centre, radius, Paint()..color = desk);
+    canvas.save();
+    canvas.clipPath(Path()..addOval(hole));
+    // What the shifted circle leaves uncovered is the shadow.
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        Path()..addOval(hole),
+        Path()..addOval(hole.shift(const Offset(2.2, 3))),
+      ),
+      Paint()..color = ink.withValues(alpha: 0.55),
+    );
+    canvas.restore();
+    canvas.drawCircle(centre, radius, _pen(ink.withValues(alpha: 0.6), 0.9));
+    canvas.drawArc(
+      hole.inflate(1),
+      0,
+      math.pi / 2 + 0.4,
+      false,
+      _pen(const Color(0xFFFFFFFF), 1.1),
+    );
   }
 
   Paint _pen(Color color, double width) => Paint()
@@ -94,7 +90,6 @@ class SpiralBindingPainter extends CustomPainter {
       old.paper != paper ||
       old.desk != desk ||
       old.ink != ink ||
-      old.wire != wire ||
       old.margin != margin;
 }
 

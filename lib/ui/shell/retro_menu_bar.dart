@@ -17,6 +17,7 @@ import '../../services/session_service.dart';
 import '../../utils/line_edit.dart';
 import '../../utils/toggle_comment.dart';
 import '../retro/retro_colors.dart';
+import '../retro/retro_theme.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_about_dialog.dart';
 import '../retro/retro_input_dialog.dart';
@@ -29,7 +30,7 @@ import 'retro_toolbar.dart';
 
 class RetroMenuBar extends StatelessWidget {
   /// The names on the bar are larger than the rows of their menus.
-  static const double _headerFontSize = 14;
+  static const double _headerFontSize = 15;
 
   final VoidCallback? onToggleFileExplorer;
   final VoidCallback? onToggleConsole;
@@ -118,11 +119,14 @@ class RetroMenuBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: SessionService.instance,
       builder: (context, _) => Container(
-        height: 32,
+        // The chalk board's bar has 2 px more above its titles, 3 below.
+        height: ThemeService.instance.colors.frame.chalk ? 37 : 32,
         decoration: RetroBorder.bar(backgroundColor: RetroColors.panel),
         padding: EdgeInsets.only(
           left: 4 + ThemeService.instance.colors.leftInset,
           right: 4,
+          top: ThemeService.instance.colors.frame.chalk ? 2 : 0,
+          bottom: ThemeService.instance.colors.frame.chalk ? 3 : 0,
         ),
         child: Row(
           children: [
@@ -811,12 +815,19 @@ class RetroMenuBar extends StatelessWidget {
           horizontal: ThemeService.instance.colors.frame.pencilFill ? 9.5 : 8,
           vertical: 2,
         ),
-        child: Text(
-          label,
-          style: RetroMenuMetrics.textStyle.copyWith(
-            fontSize: _headerFontSize,
-            color: RetroColors.text,
-            fontFamily: ThemeService.instance.colors.chromeFont,
+        child: Transform.translate(
+          offset: RetroTheme.centring(
+            ThemeService.instance.colors.chromeFont ??
+                ThemeService.instance.colors.uiFont,
+            _headerFontSize,
+          ),
+          child: Text(
+            label,
+            style: RetroMenuMetrics.textStyle.copyWith(
+              fontSize: _headerFontSize,
+              color: RetroColors.text,
+              fontFamily: ThemeService.instance.colors.chromeFont,
+            ),
           ),
         ),
       ),

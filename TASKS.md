@@ -2451,3 +2451,116 @@ axis, `=` and `-` wider. `flutter analyze` clean, `flutter test` 1024 pass /
 - **Then:** Hand Drawn: `#CAEBE3` inside the Console frame and the status bar,
   round their boxes.
 - **Installed** in `/Applications` and committed. **Open:** hand check.
+
+### Ruled paper: text midway for Menlo, Monaco, Recursive (2026-12-29)
+- **Done:** these three faces sit low in their row, so in Hand Drawn the printed
+  lines (header line included) are drawn a little lower for them
+  (`EditorFontFamily.ruleDrop`, 1 px at size 13). Text, gutter, caret and the
+  current-line band do not move, so the band may sit 1–2 px above the lines.
+- **Verified:** analyze clean, `flutter test` 1033 passed, 17 skipped. Temporary
+  probe (removed) in the real app, 600 lines, six fonts, sizes 13/16/24, lines
+  near 1, 300 and 600: the number-to-text offset does not grow down the file.
+- **Installed (2026-12-29):** release build in `/Applications` (previous app in the
+  Trash). **Open:** hand check; not committed.
+- **Then (2026-12-29):** the user asked for a bit more in Recursive: `ruleDrop`
+  0.07 → 0.12 (2 px at sizes 13–19). Checked with screenshots of the real app at
+  13 and 19. Not yet installed.
+
+### Hand Drawn File Explorer: holes without wires (2026-12-29)
+- **Done:** the yellow wire rings are gone; each punched hole shows the desk
+  under the sheet, with a shadow at its upper edge and light at the lower one.
+- **Verified:** analyze clean, `flutter test` passed; a test render of the
+  painter. Not installed, not committed.
+- **Installed (2026-12-29):** release build with both changes above (Recursive
+  offset, holes) in `/Applications`; previous app in the Trash. **Open:** hand
+  check; not committed.
+
+### Hand Drawn: wider explorer paper, blue toolbar (2026-12-29)
+- **Done:** the explorer's desk strip is gone, the paper reaches its left edge
+  and the holes are larger (radius 7.5). The toolbar alone is `#CAEBE3`, like
+  the Console frame (`ThemeColorsData.toolbarColor`; other themes unchanged).
+- **Verified:** analyze clean, `flutter test` passed, a test render of the
+  window. Not installed, not committed.
+- **Installed (2026-12-29):** release build with the wider explorer paper and
+  blue toolbar in `/Applications`; previous app in the Trash. **Open:** hand
+  check; not committed.
+
+### Quest: toolbar shade and console title band (2026-12-29)
+**Status:** ✅ DONE (hand check in the app still open)
+**Completed:**
+- The Console title band has 4 px below its content instead of 2 on Quest
+  (Neon Concrete already had 4).
+- New `ThemeColorsData.toolbarTopShade`: Quest paints a 3 px dark green
+  (`#1F4D32`) shade under the menu bar's line. The toolbar is 3 px taller
+  (38) so the buttons move down and keep their room below the shade.
+- `flutter analyze` clean, `flutter test` all passed.
+
+**Next step:** check both in the running app and adjust the shade height if wanted.
+
+### Sketchbook: light blue backgrounds (2026-12-29)
+**Status:** ✅ DONE (hand check in the app still open)
+**Completed:** the file explorer, the console panel frame and the status bar are
+`#BAD5FF` (`explorer` and `innerFill`); the console output box stays white.
+
+### Larger menu and explorer text, blue tab strip (2026-12-29)
+**Status:** ✅ DONE (hand check in the app still open)
+**Completed:**
+- All themes: menu bar titles 14 -> 15; File Explorer title 14 -> 15, path bar
+  13 -> 14, file names 14 -> 15, folder arrows 13 -> 14. Row and bar heights
+  unchanged. Dropdown items and the explorer's context menu unchanged.
+- CMU Typewriter and LigaComicMono leave more room below their letters than
+  above, so these texts are moved down (`RetroTheme.centring`, 0.09 / 0.1 of the
+  font size). Arial, Tahoma and Fira Code are within half a pixel.
+- Sketchbook: the editor tab strip is `#BAD5FF`
+  (`ThemeColorsData.tabStripColor`; other themes unchanged).
+- `flutter analyze` clean, `flutter test` 1033 passed, 17 skipped; test renders
+  of Sketchbook, Hand Drawn and Chalkboard.
+
+**Next step:** hand check, then install a release build in `/Applications` if
+wanted. Not installed, not committed.
+- **Installed (2026-12-29):** release build with the larger menu and explorer text and the
+  blue tab strip in `/Applications`; previous app in the Trash. **Open:** hand
+  check; not committed.
+
+### Hand Drawn: toolbar/tab colors swapped, larger Console text (2026-12-29)
+- **Done:** the toolbar is `#E1EBE8` (window color) and the editor tab strip
+  `#CAEBE3`. In Hand Drawn only, the Console's title, buttons, output, input and
+  hint are 1 px larger (`ThemeColorsData.consoleTextBump`; the saved console size
+  is unchanged) and Copy All, Copy Errors, Clear and Send are 26 px tall, not 22.
+- **Verified:** analyze clean, `flutter test` 1033 passed, 17 skipped; a test
+  render of toolbar, tab strip and Console (temporary probe, removed).
+- **Open:** hand check; not installed, not committed. **Next:** install a release
+  build in `/Applications` if wanted.
+
+### Chalkboard: more room between tabs and Console buttons (2026-12-29)
+- **Done:** 3 px more between editor tabs (`tabSpacing` 3 -> 6) and between the
+  Console header buttons (4/8 -> 7/11). Other themes unchanged.
+- **Verified:** analyze clean, `flutter test` 1033 passed, 17 skipped; a test
+  render (temporary probe, removed).
+- **Installed (2026-12-29):** release build, with the Hand Drawn changes above,
+  in `/Applications`; previous app in the Trash. **Open:** hand check; not
+  committed.
+
+### Chalkboard: bottom tabs, editor tabs, menu bar height (2026-12-29)
+- **Done:** "Console tab" spacing means the bottom panel's tabs (Console,
+  Diagnostics, ...), missed in the previous round: gaps 4 -> 7. Editor
+  `tabSpacing` 6 -> 8. Menu bar 32 -> 37 (2 px above, 3 below the titles).
+  Chalkboard only; the wider Console button gaps stay.
+- **Verified:** analyze clean, `flutter test` 1033 passed, 17 skipped; no render.
+- **Installed (2026-12-29):** release build in `/Applications`; previous app in
+  the Trash. **Open:** hand check; not committed.
+
+### Chalkboard spacing again; Neon Concrete light blue (2026-12-29)
+- **Done:** Chalkboard editor `tabSpacing` 8 -> 10, bottom panel tab gaps
+  7 -> 10. Neon Concrete `editorBackground` `#EDF3FA` -> `#DCE7FA` (editor,
+  Console output, stdin bar, and other surfaces using that color; the line-number
+  gutter is unchanged).
+- **Verified:** analyze clean, `flutter test` 1033 passed, 17 skipped; no render.
+- **Installed (2026-12-29):** release build in `/Applications`; previous app in
+  the Trash. **Open:** hand check; not committed.
+
+### Commit of the theme rounds (2026-12-29)
+- **Done:** all theme changes above are committed (not pushed); `CHANGELOG.md`,
+  `README.md` and `ARCHITECTURE.md` updated. The "not committed" notes above are
+  from before this commit. `windows/` and `CHANGES_FOR_GIT.txt` stay untracked.
+- **Open:** hand check of the last round; push when wanted.

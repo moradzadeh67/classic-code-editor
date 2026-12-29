@@ -42,6 +42,7 @@ class CanvasPatternPainter extends CustomPainter {
     this.headerColor,
     this.headerHaloColor,
     this.paperColor,
+    this.drop = 0,
   }) : super(repaint: scroll);
 
   final CanvasPattern pattern;
@@ -65,6 +66,10 @@ class CanvasPatternPainter extends CustomPainter {
 
   /// The sheet's own color; given, the printed lines look worn.
   final Color? paperColor;
+
+  /// How far the horizontal lines of [CanvasPattern.ruled], the header line
+  /// included, are printed below the row edges.
+  final double drop;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -124,9 +129,11 @@ class CanvasPatternPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
 
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, origin.dy + 1, size.width, size.height));
+    canvas.clipRect(
+      Rect.fromLTRB(0, origin.dy + 1 + drop, size.width, size.height),
+    );
     for (var row = math.max(1, (-top / cell).floor()); ; row++) {
-      final y = top + row * cell - 0.5;
+      final y = top + row * cell - 0.5 + drop;
       if (y > size.height) break;
       _paintLine(canvas, Offset(0, y), Offset(size.width, y), color, 1, row);
     }
@@ -134,7 +141,7 @@ class CanvasPatternPainter extends CustomPainter {
 
     final header = headerColor;
     if (header != null) {
-      final y = origin.dy - 1;
+      final y = origin.dy - 1 + drop;
       final halo = headerHaloColor;
       // The same seed, so the tint follows the line exactly.
       if (halo != null) {
@@ -250,7 +257,8 @@ class CanvasPatternPainter extends CustomPainter {
       oldDelegate.marginColor != marginColor ||
       oldDelegate.headerColor != headerColor ||
       oldDelegate.headerHaloColor != headerHaloColor ||
-      oldDelegate.paperColor != paperColor;
+      oldDelegate.paperColor != paperColor ||
+      oldDelegate.drop != drop;
 }
 
 /// A sheet of paper in [color] with a faint grain. Every dark speck has a light

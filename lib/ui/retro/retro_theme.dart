@@ -10,6 +10,16 @@ class RetroTheme {
     return font == null ? style : style.copyWith(fontFamily: font);
   }
 
+  /// How far to move a line of chrome text down so its capitals sit midway in
+  /// the line box. These two faces leave more room below the letters than above
+  /// them; the others are within half a pixel.
+  static Offset centring(String? family, double size) =>
+      Offset(0, switch (family) {
+        'CMUTypewriter' => size * 0.09,
+        'LigaComicMono' => size * 0.1,
+        _ => 0,
+      });
+
   /// Every theme names the color behind selected text. A brutalist theme also
   /// names its caret, which would otherwise take a color that is invisible on
   /// its canvas; a null cursor color keeps the classic behavior.

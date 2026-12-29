@@ -185,21 +185,29 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      rootPath == null
-                          ? 'File Explorer'
-                          : widget.service.rootName,
-                      overflow: TextOverflow.ellipsis,
-                      style: RetroTheme.heading(
-                        TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color:
-                              colors.explorerHeaderText ??
-                              colors.explorerText ??
-                              uiColors['text'],
-                        ),
-                      ).copyWith(fontFamily: colors.chromeFont),
+                    child: Transform.translate(
+                      offset: RetroTheme.centring(
+                        colors.chromeFont ??
+                            colors.headingFont ??
+                            colors.uiFont,
+                        15,
+                      ),
+                      child: Text(
+                        rootPath == null
+                            ? 'File Explorer'
+                            : widget.service.rootName,
+                        overflow: TextOverflow.ellipsis,
+                        style: RetroTheme.heading(
+                          TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color:
+                                colors.explorerHeaderText ??
+                                colors.explorerText ??
+                                uiColors['text'],
+                          ),
+                        ).copyWith(fontFamily: colors.chromeFont),
+                      ),
                     ),
                   ),
                   RetroButton(
@@ -319,7 +327,6 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
                 paper: paper,
                 desk: Color.lerp(paper, colors.shadow, 0.22)!,
                 ink: colors.frame.ink,
-                wire: colors.activeTab ?? colors.selection,
                 margin: colors.marginColor ?? colors.error,
               ),
               child: padded,
@@ -651,22 +658,29 @@ class _PathBarState extends State<_PathBar> {
       decoration: RetroBorder.sunken(
         backgroundColor: uiColors['editorBackground'],
       ),
-      child: TextField(
-        key: const ValueKey<String>('explorer-path-bar'),
-        controller: _controller,
-        focusNode: _focusNode,
-        maxLines: 1,
-        onSubmitted: _submit,
-        style: TextStyle(
-          fontSize: 13,
-          color: uiColors['editorText'],
-          fontFamily: ThemeService.instance.colors.chromeFont,
+      child: Transform.translate(
+        offset: RetroTheme.centring(
+          ThemeService.instance.colors.chromeFont ??
+              ThemeService.instance.colors.uiFont,
+          14,
         ),
-        cursorColor: uiColors['editorCursor'],
-        decoration: const InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: EdgeInsets.zero,
+        child: TextField(
+          key: const ValueKey<String>('explorer-path-bar'),
+          controller: _controller,
+          focusNode: _focusNode,
+          maxLines: 1,
+          onSubmitted: _submit,
+          style: TextStyle(
+            fontSize: 14,
+            color: uiColors['editorText'],
+            fontFamily: ThemeService.instance.colors.chromeFont,
+          ),
+          cursorColor: uiColors['editorCursor'],
+          decoration: const InputDecoration(
+            border: InputBorder.none,
+            isDense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
         ),
       ),
     );
@@ -736,7 +750,7 @@ class _FileTreeRow extends StatelessWidget {
               child: node.isDirectory && !node.isTruncationNotice
                   ? Text(
                       node.expanded ? '▾' : '▸',
-                      style: TextStyle(fontSize: 13, color: ink),
+                      style: TextStyle(fontSize: 14, color: ink),
                     )
                   : null,
             ),
@@ -744,17 +758,23 @@ class _FileTreeRow extends StatelessWidget {
             _icon(),
             const SizedBox(width: 4),
             Expanded(
-              child: Text(
-                node.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                  color: ink,
-                  fontStyle: node.isTruncationNotice
-                      ? FontStyle.italic
-                      : FontStyle.normal,
+              child: Transform.translate(
+                offset: RetroTheme.centring(
+                  colors.chromeFont ?? colors.uiFont,
+                  15,
+                ),
+                child: Text(
+                  node.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                    color: ink,
+                    fontStyle: node.isTruncationNotice
+                        ? FontStyle.italic
+                        : FontStyle.normal,
+                  ),
                 ),
               ),
             ),

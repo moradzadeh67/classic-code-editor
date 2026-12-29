@@ -695,6 +695,13 @@ Sketchbook sets `frame.hatch` (pencil-shaded shadows and bright fills). Quest se
 `frame.trim` (gold inner line with corner notches on panels and popups),
 `activeTabText`, `explorerHeader` and `consoleHeader` (title bands).
 
+Per-theme chrome is also set in `ThemeColorsData`: `toolbarColor`, `tabStripColor`
+and `innerFill` (backgrounds), `toolbarTopShade`, `tabSpacing` and
+`consoleTextBump` (larger Console text and buttons). The chalk board's wider
+bottom tab and Console button gaps and its taller menu bar follow `frame.chalk`.
+`EditorFontFamily.ruleDrop` lowers the printed lines of ruled paper for faces
+that sit low in their row.
+
 `PencilPlayer` (`ui/player/pencil_player.dart`) restyles the control panels under
 the visualizer in Sketchbook, Hand Drawn and Chalkboard. The visualizer itself is
 the same in every theme.

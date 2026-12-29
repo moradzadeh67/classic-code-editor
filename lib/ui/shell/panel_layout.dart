@@ -505,6 +505,8 @@ class PanelLayoutState extends State<PanelLayout> {
 
   Widget _buildBottomPanel() {
     final diagnosticsView = _diagnosticsView;
+    // Chalk shadows eat into the room between the tabs.
+    final tabGap = ThemeService.instance.colors.frame.chalk ? 10.0 : 4.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -529,19 +531,19 @@ class PanelLayoutState extends State<PanelLayout> {
                       _buildTabButton('Console', _activeBottomTab == 0, () {
                         setState(() => _activeBottomTab = 0);
                       }),
-                      const SizedBox(width: 4),
+                      SizedBox(width: tabGap),
                       _buildTabButton('Diagnostics', _activeBottomTab == 1, () {
                         setState(() => _activeBottomTab = 1);
                       }),
-                      const SizedBox(width: 4),
+                      SizedBox(width: tabGap),
                       _buildTabButton('Terminal', _activeBottomTab == 2, () {
                         setState(() => _activeBottomTab = 2);
                       }),
-                      const SizedBox(width: 4),
+                      SizedBox(width: tabGap),
                       _buildTabButton('Watch', _activeBottomTab == 3, () {
                         setState(() => _activeBottomTab = 3);
                       }),
-                      const SizedBox(width: 4),
+                      SizedBox(width: tabGap),
                       _buildTabButton(
                         'Source Control',
                         _activeBottomTab == 4,

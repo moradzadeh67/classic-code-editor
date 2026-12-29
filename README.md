@@ -579,7 +579,7 @@ lib/
 | **Turbo Pascal 7.0** | `#0000A8` (DOS navy) | `#8FB8B8` | `#e9e9e8` |
 | **Sketchbook** | `#E9EEF4` (blue-gray squared paper) | `#E9EEF4` | `#FFFFFF` |
 | **Hand Drawn** | `#FFFFFF` (white paper) | `#FFFFFF` | `#FFFFFF` |
-| **Neon Concrete** | `#F5F5F5` (concrete) | `#F5F5F5` | `#FFFFFF` |
+| **Neon Concrete** | `#F5F5F5` (concrete) | `#F5F5F5` | `#DCE7FA` |
 | **Chalkboard** | `#141414` (blackboard) | `#141414` | `#0D0D0D` |
 | **Quest** | `#E9DBB5` (old paper) | `#F1E6C6` | `#F7EFD6` |
 

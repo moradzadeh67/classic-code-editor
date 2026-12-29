@@ -229,6 +229,19 @@ class ThemeColorsData {
   /// boxes; null: as elsewhere.
   final Color? innerFill;
 
+  /// Ground behind the editor tabs; the chrome color when null.
+  final Color? tabStripColor;
+
+  /// The toolbar's own background; the chrome color when null.
+  final Color? toolbarColor;
+
+  /// A shade along the toolbar's top edge, under the menu bar's line; none when
+  /// null.
+  final Color? toolbarTopShade;
+
+  /// Added to the Console's font sizes; its buttons grow to match.
+  final double consoleTextBump;
+
   /// Breadth of the strips that take the drag between the panels, and the
   /// room on each side of an upright one.
   final double splitterWidth;
@@ -310,6 +323,10 @@ class ThemeColorsData {
     this.rowMarginAbove = 2,
     this.chrome,
     this.innerFill,
+    this.toolbarColor,
+    this.tabStripColor,
+    this.toolbarTopShade,
+    this.consoleTextBump = 0,
     this.splitterWidth = 6,
     this.columnMargin = 2,
     this.dividerInkWidth,
@@ -579,6 +596,10 @@ class ThemeService extends ChangeNotifier {
           headingFont: 'LigaComicMono',
           editorPattern: CanvasPattern.grid,
           consolePattern: CanvasPattern.dots,
+          // Light blue for the explorer, tab strip, console frame and status bar.
+          tabStripColor: Color(0xFFBAD5FF),
+          explorer: Color(0xFFBAD5FF),
+          innerFill: Color(0xFFBAD5FF),
           gridColor: Color(0x293B6EA5),
           dotColor: Color(0x2B000000),
         );
@@ -627,6 +648,8 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x73000000),
           chrome: Color(0xFFE1EBE8),
           innerFill: Color(0xFFCAEBE3),
+          tabStripColor: Color(0xFFCAEBE3),
+          consoleTextBump: 1,
           headingFont: 'LigaComicMono',
           uiFont: 'LigaComicMono',
           editorPattern: CanvasPattern.ruled,
@@ -655,7 +678,7 @@ class ThemeService extends ChangeNotifier {
           error: Color(0xFFEF4444),
           menuActive: Color(0xFFFFE500),
           menuActiveText: Color(0xFF000000),
-          editorBackground: Color(0xFFEDF3FA),
+          editorBackground: Color(0xFFDCE7FA),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFFFFE500),
           textSelection: Color(0xFF99E6FF),
@@ -744,6 +767,7 @@ class ThemeService extends ChangeNotifier {
           // The tabs' chalk shadows stand 4 px clear of the line below.
           tabGap: 8,
           tabTop: 4,
+          tabSpacing: 10,
           chromeFont: 'CMUTypewriter',
           headingFont: 'LigaComicMono',
           dark: true,
@@ -798,6 +822,7 @@ class ThemeService extends ChangeNotifier {
           rowMarginAbove: 4,
           leftInset: 2,
           stitchedLeather: Color(0xFFD8C690),
+          toolbarTopShade: Color(0xFF1F4D32),
           consoleHeader: Color(0xFF1F4D32),
           consoleHeaderText: Color(0xFFF3E3B0),
           consoleHeaderShadow: Color(0xFFD98E04),

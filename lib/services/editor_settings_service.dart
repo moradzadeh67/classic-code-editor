@@ -30,9 +30,14 @@ import '../models/syntax_scheme.dart';
 /// never shadow the bundled one. Neither has an italic face; comments get a
 /// synthesized slant.
 enum EditorFontFamily {
-  menlo('menlo', 'Menlo', 'Menlo', ligatures: false),
-  monaco('monaco', 'Monaco', 'Monaco', ligatures: false),
-  recursive('recursive', 'Recursive Mono Casual', 'RecursiveMonoCasual'),
+  menlo('menlo', 'Menlo', 'Menlo', ligatures: false, ruleDrop: 0.06),
+  monaco('monaco', 'Monaco', 'Monaco', ligatures: false, ruleDrop: 0.085),
+  recursive(
+    'recursive',
+    'Recursive Mono Casual',
+    'RecursiveMonoCasual',
+    ruleDrop: 0.12,
+  ),
   ligaComicMono('ligacomicmono', 'Liga Comic Mono', 'LigaComicMono'),
   firaCode('firacode', 'Fira Code', 'FiraCode'),
   cmuTypewriter(
@@ -49,6 +54,7 @@ enum EditorFontFamily {
     this.fontFamily, {
     this.ligatures = true,
     this.glyphScale = 1,
+    this.ruleDrop = 0,
   });
 
   /// Stable id persisted in `editor_settings.json`.
@@ -68,6 +74,11 @@ enum EditorFontFamily {
   /// with small letters (CMU Typewriter: x-height 0.43 against Fira Code's
   /// 0.54) reads as large as the others. The row height does not change.
   final double glyphScale;
+
+  /// How far the lines of ruled paper are printed below the row edges, as a
+  /// share of the font size, so that a face whose letters sit low in their row
+  /// still stands midway between two lines. Only the printed lines move.
+  final double ruleDrop;
 
   /// The default editor face: Fira Code, bundled with the app.
   static const EditorFontFamily defaultFamily = firaCode;

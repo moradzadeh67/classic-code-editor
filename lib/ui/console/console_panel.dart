@@ -174,7 +174,13 @@ class _ConsolePanelState extends State<ConsolePanel> {
     offset: ThemeService.instance.colors.frame.isBrutalist
         ? Offset(0, -lift)
         : Offset.zero,
-    child: Text(text),
+    child: Text(
+      text,
+      // A button's own 12, plus the theme's extra.
+      style: TextStyle(
+        fontSize: 12 + ThemeService.instance.colors.consoleTextBump,
+      ),
+    ),
   );
 
   @override
@@ -188,11 +194,18 @@ class _ConsolePanelState extends State<ConsolePanel> {
 
   Widget _buildPanel(BuildContext context) {
     final settings = EditorSettingsService.instance;
-    final outputSize = settings.consoleFontSize;
-    final inputSize = (outputSize - 1).clamp(
-      EditorSettingsService.minFontSize,
-      EditorSettingsService.maxFontSize,
-    );
+    final bump = ThemeService.instance.colors.consoleTextBump;
+    final outputSize = settings.consoleFontSize + bump;
+    final inputSize =
+        (settings.consoleFontSize - 1).clamp(
+          EditorSettingsService.minFontSize,
+          EditorSettingsService.maxFontSize,
+        ) +
+        bump;
+    // Larger labels need taller boxes to stay clear of the hand-drawn lines.
+    final buttonHeight = kRetroHeaderButtonHeight + 4 * bump;
+    // The chalk frames and shadows need more air between the buttons.
+    final buttonGap = ThemeService.instance.colors.frame.chalk ? 3.0 : 0.0;
     return Container(
       decoration: RetroBorder.panel(
         backgroundColor:
@@ -217,7 +230,8 @@ class _ConsolePanelState extends State<ConsolePanel> {
                       3,
                       ThemeService.instance.colors.solidShadows ? 4 : 2,
                       0,
-                      ThemeService.instance.colors.solidShadows ? 4 : 2,
+                      // 4 below on both banded themes (Quest, Neon Concrete).
+                      4,
                     ),
               child: Row(
                 children: [
@@ -225,7 +239,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
                     'Console',
                     style: RetroTheme.heading(
                       TextStyle(
-                        fontSize: 13,
+                        fontSize: 13 + bump,
                         fontWeight: FontWeight.bold,
                         color:
                             ThemeService.instance.colors.consoleHeaderText ??
@@ -238,25 +252,25 @@ class _ConsolePanelState extends State<ConsolePanel> {
                     shadow: true,
                     shadowColor:
                         ThemeService.instance.colors.consoleHeaderShadow,
-                    height: kRetroHeaderButtonHeight,
+                    height: buttonHeight,
                     onPressed: _copyAll,
                     child: _headerLabel('Copy All'),
                   ),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4 + buttonGap),
                   RetroButton(
                     shadow: true,
                     shadowColor:
                         ThemeService.instance.colors.consoleHeaderShadow,
-                    height: kRetroHeaderButtonHeight,
+                    height: buttonHeight,
                     onPressed: _copyErrors,
                     child: _headerLabel('Copy Errors'),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8 + buttonGap),
                   RetroButton(
                     shadow: true,
                     shadowColor:
                         ThemeService.instance.colors.consoleHeaderShadow,
-                    height: kRetroHeaderButtonHeight,
+                    height: buttonHeight,
                     onPressed: () {
                       setState(() {
                         _outputLines.clear();
@@ -375,8 +389,8 @@ class _ConsolePanelState extends State<ConsolePanel> {
                           hintText: isRunning
                               ? 'Type input for stdin and press Enter...'
                               : 'Program is not running',
-                          hintStyle: const TextStyle(
-                            fontSize: 11,
+                          hintStyle: TextStyle(
+                            fontSize: 11 + bump,
                             fontFamily: 'Courier New',
                             color: Color(0xFFA0A0A0),
                           ),
@@ -393,6 +407,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
                     const SizedBox(width: 4),
                     RetroButton(
                       shadow: true,
+                      height: buttonHeight,
                       onPressed: isRunning
                           ? () {
                               final value = _inputController.text;

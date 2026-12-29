@@ -33,7 +33,8 @@ class TabBarWidget extends StatelessWidget {
               ThemeService.instance.colors.tabTop +
               ThemeService.instance.colors.tabGap,
           padding: EdgeInsets.only(bottom: ThemeService.instance.colors.tabGap),
-          color: RetroColors.chrome,
+          color:
+              ThemeService.instance.colors.tabStripColor ?? RetroColors.chrome,
           // Brutalist tabs float above the code, so the strip needs its own
           // lower edge.
           // Hand Drawn leaves it out: it doubled the tabs' own lower line.
