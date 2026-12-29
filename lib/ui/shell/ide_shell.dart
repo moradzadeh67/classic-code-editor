@@ -54,7 +54,6 @@ class IDEShell extends StatefulWidget {
 class _IDEShellState extends State<IDEShell> {
   bool _showFileExplorer = true;
   bool _showConsole = true;
-  bool _showDiagnostics = true;
   final DartRunnerService _dartRunnerService = DartRunnerService();
   final FileService _fileService = FileService();
   final FileExplorerService _explorerService = FileExplorerService();
@@ -186,6 +185,7 @@ class _IDEShellState extends State<IDEShell> {
       );
       // The Console input bar follows the debug session's stdin channel.
       debugger.addListener(_dartRunnerService.refreshInputAvailability);
+      debugger.addListener(_onDebugSessionChanged);
     }
     // Console input reaches the debugged program while no Run process is up.
     _dartRunnerService.debugInputAvailable = () =>
@@ -258,6 +258,7 @@ class _IDEShellState extends State<IDEShell> {
     _liveValues.dispose();
     for (final debugger in _debuggerManager.factory.all) {
       debugger.removeListener(_dartRunnerService.refreshInputAvailability);
+      debugger.removeListener(_onDebugSessionChanged);
     }
     _debuggerManager.dispose();
     _dartRunnerService.dispose();
@@ -274,7 +275,10 @@ class _IDEShellState extends State<IDEShell> {
   /// Live Values is emptied when a run starts.
   void _onRunnerChanged() {
     final running = _dartRunnerService.isRunning;
-    if (running && !_runnerWasRunning) _liveValues.clearValues();
+    if (running && !_runnerWasRunning) {
+      _liveValues.clearValues();
+      _revealConsole();
+    }
     _runnerWasRunning = running;
   }
 
@@ -446,16 +450,54 @@ class _IDEShellState extends State<IDEShell> {
     });
   }
 
+  /// Whether the bottom area is open (Live Values keeps it open on its own).
+  bool get _bottomOpen => _showConsole || _liveValues.isOpen;
+
   void _toggleConsole() {
-    setState(() {
-      _showConsole = !_showConsole;
+    if (_bottomOpen) {
+      _liveValues.hide();
+      setState(() => _showConsole = false);
+      _keepShortcutsAlive();
+    } else {
+      setState(() => _showConsole = true);
+    }
+  }
+
+  /// View > Toggle Diagnostics: shows that tab, or closes the bottom area when
+  /// it is already on screen.
+  void _toggleDiagnostics() {
+    final layout = _panelLayoutKey.currentState;
+    if (_bottomOpen && (layout?.isDiagnosticsTabSelected ?? false)) {
+      _toggleConsole();
+      return;
+    }
+    setState(() => _showConsole = true);
+    layout?.selectBottomTab(1);
+  }
+
+  /// A collapsed panel may have held the focus, and the shell's shortcuts only
+  /// hear keys while the focus is inside the shell.
+  void _keepShortcutsAlive() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_shellFocusNode.hasFocus) _shellFocusNode.requestFocus();
     });
   }
 
-  void _toggleDiagnostics() {
-    setState(() {
-      _showDiagnostics = !_showDiagnostics;
-    });
+  /// A Run or debug session that starts re-opens a collapsed Console.
+  void _revealConsole() {
+    if (mounted && !_showConsole) setState(() => _showConsole = true);
+  }
+
+  bool _debugWasActive = false;
+
+  void _onDebugSessionChanged() {
+    final active = _debuggerManager.factory.all.any(
+      (debugger) =>
+          debugger.state == DebugState.running ||
+          debugger.state == DebugState.paused,
+    );
+    if (active && !_debugWasActive) _revealConsole();
+    _debugWasActive = active;
   }
 
   Future<void> _handleSave() async {
@@ -777,6 +819,18 @@ class _IDEShellState extends State<IDEShell> {
               isControlOrMeta) {
             unawaited(_fileService.openFile());
           }
+          // Show / hide the File Explorer (Cmd+B) and the Console (Cmd+J).
+          // Cmd only: Ctrl+B moves the caret in macOS text fields.
+          else if ((event.physicalKey == PhysicalKeyboardKey.keyB ||
+                  event.logicalKey == LogicalKeyboardKey.keyB) &&
+              HardwareKeyboard.instance.isMetaPressed) {
+            _toggleFileExplorer();
+            _keepShortcutsAlive();
+          } else if ((event.physicalKey == PhysicalKeyboardKey.keyJ ||
+                  event.logicalKey == LogicalKeyboardKey.keyJ) &&
+              HardwareKeyboard.instance.isMetaPressed) {
+            _toggleConsole();
+          }
           // 3b. Go to Line (Cmd+L).
           else if (event.logicalKey == LogicalKeyboardKey.keyL &&
               isControlOrMeta) {
@@ -903,7 +957,8 @@ class _IDEShellState extends State<IDEShell> {
                             key: _panelLayoutKey,
                             showFileExplorer: _showFileExplorer,
                             showConsole: _showConsole,
-                            showDiagnostics: _showDiagnostics,
+                            onToggleExplorer: _toggleFileExplorer,
+                            onToggleConsole: _toggleConsole,
                             dartRunnerService: _dartRunnerService,
                             analyzerService: _analyzerService,
                             lspService: _lspService,

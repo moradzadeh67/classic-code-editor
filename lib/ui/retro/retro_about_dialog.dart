@@ -394,6 +394,13 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
       ],
     ),
     (
+      'View',
+      [
+        ('Cmd + B', 'Show / Hide File Explorer'),
+        ('Cmd + J', 'Show / Hide Console'),
+      ],
+    ),
+    (
       'Completion',
       [
         ('Ctrl + Space', 'Trigger Completion (also Ctrl + Shift + Space)'),

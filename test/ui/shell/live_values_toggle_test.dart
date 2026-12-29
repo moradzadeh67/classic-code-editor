@@ -166,7 +166,6 @@ void main() {
               child: PanelLayout(
                 showFileExplorer: false,
                 showConsole: false,
-                showDiagnostics: false,
                 dartRunnerService: runner,
                 analyzerService: AnalyzerService(),
                 lspService: lspService,

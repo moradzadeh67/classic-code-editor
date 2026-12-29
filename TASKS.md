@@ -2564,3 +2564,26 @@ wanted. Not installed, not committed.
   `README.md` and `ARCHITECTURE.md` updated. The "not committed" notes above are
   from before this commit. `windows/` and `CHANGES_FOR_GIT.txt` stay untracked.
 - **Open:** hand check of the last round; push when wanted.
+
+### Collapsible File Explorer and Console (2026-12-29)
+- **Done:** collapse buttons in the explorer header and the bottom tab row, a
+  strip with an expand button when collapsed, Cmd+B / Cmd+J, Help > Keyboard
+  Shortcuts and View menu labels updated. The bottom area is only hidden
+  (`Offstage`), so Console and Terminal keep their output; Run / Debug re-opens
+  it. Fixed: View > Toggle Console did nothing because the unused
+  `showDiagnostics` flag kept the area open (flag removed; Toggle Diagnostics
+  now opens that tab). No collapse button while the visualizer sits in the
+  Console area. The open/closed state is not persisted.
+- **Verified:** analyze clean, full `flutter test` passed (17 skipped), new
+  `panel_collapse_test.dart`.
+- **Open:** hand check in the running app; README shortcut list; not committed.
+- **Installed (2026-12-29):** release build with the collapsible panels in
+  `/Applications`; previous app in the Trash.
+- **Second buttons:** each panel now has two: the explorer at the top and the
+  foot, the bottom area at the left and right ends (open and collapsed).
+- **Installed:** the two-button version, in `/Applications`; previous app in the Trash.
+- **Left Console button** moved right, to where the editor starts (it sat under the explorer button). Not installed yet.
+- **Installed:** the moved button, in `/Applications`; previous app in the Trash.
+- **Open panels back to one button** (explorer full height again; only the right Console button). Two expand buttons remain on collapsed panels. Not installed yet.
+- **Installed:** one button per open panel, in `/Applications`; previous app in the Trash.
+- **Committed** on `main`, not pushed. The "not committed" and "Open: hand check" notes above are from before; the user accepted the result.

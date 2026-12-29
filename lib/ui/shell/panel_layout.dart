@@ -32,6 +32,7 @@ import '../../services/terminal_service.dart';
 import '../../services/git_controller.dart';
 import '../git/source_control_panel.dart';
 import '../retro/retro_border.dart';
+import '../retro/retro_button.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_theme.dart';
 import '../retro/retro_watch_window.dart';
@@ -42,6 +43,17 @@ import 'vertical_splitter.dart';
 import 'horizontal_splitter.dart';
 import 'drawn_dividers.dart';
 import 'sketch_corners.dart';
+
+/// Keys of the collapse and expand buttons of the explorer and the bottom area.
+const Key kExplorerCollapseKey = ValueKey<String>('explorer-collapse');
+const Key kExplorerExpandKey = ValueKey<String>('explorer-expand');
+const Key kBottomCollapseKey = ValueKey<String>('bottom-collapse');
+const Key kBottomExpandKey = ValueKey<String>('bottom-expand');
+
+/// The second expand button of each collapsed panel: at the foot of the
+/// explorer's strip and at the left end of the bottom strip.
+const Key kExplorerExpandFootKey = ValueKey<String>('explorer-expand-foot');
+const Key kBottomExpandLeftKey = ValueKey<String>('bottom-expand-left');
 
 /// Keys of the compact language selector, for widget tests and tooling.
 const Key kLanguageDropdownKey = ValueKey<String>('language-dropdown');
@@ -62,7 +74,11 @@ const List<String> kLanguageOptions = [
 class PanelLayout extends StatefulWidget {
   final bool showFileExplorer;
   final bool showConsole;
-  final bool showDiagnostics;
+
+  /// Collapse / expand the explorer and the bottom area. Without a callback
+  /// the panel has no collapse button and leaves no strip behind.
+  final VoidCallback? onToggleExplorer;
+  final VoidCallback? onToggleConsole;
   final DartRunnerService dartRunnerService;
   final AnalyzerService analyzerService;
   final LspService lspService;
@@ -110,7 +126,8 @@ class PanelLayout extends StatefulWidget {
     super.key,
     required this.showFileExplorer,
     required this.showConsole,
-    required this.showDiagnostics,
+    this.onToggleExplorer,
+    this.onToggleConsole,
     required this.dartRunnerService,
     required this.analyzerService,
     required this.lspService,
@@ -146,6 +163,9 @@ class PanelLayoutState extends State<PanelLayout> {
   final GlobalKey _consoleSplitterKey = GlobalKey();
   int _activeBottomTab =
       0; // 0: Console, 1: Diagnostics, 2: Terminal, 3: Watch, 4: Source Control
+
+  /// Whether the Diagnostics tab is the selected bottom tab.
+  bool get isDiagnosticsTabSelected => _activeBottomTab == 1;
 
   /// Switches the active bottom tab to [index].
   void selectBottomTab(int index) {
@@ -257,6 +277,28 @@ class PanelLayoutState extends State<PanelLayout> {
     setState(() {});
   }
 
+  /// Width of the collapsed explorer's strip.
+  static const double _explorerStripWidth = 28;
+
+  /// The explorer's width on screen.
+  double get _explorerExtent => ThemeService.instance.colors.notebookDetails
+      // The notebook's binding needs a little more room.
+      ? math.max(_explorerWidth, 124)
+      : _explorerWidth;
+
+  /// How far right of the layout's edge the editor starts, so the collapsed
+  /// bottom area's left button sits under the editor, not under the explorer.
+  double get _editorInset {
+    if (!widget.showFileExplorer) {
+      return widget.onToggleExplorer == null ? 0 : _explorerStripWidth + 2;
+    }
+    final colors = ThemeService.instance.colors;
+    return _explorerExtent +
+        colors.columnMargin +
+        colors.splitterWidth +
+        (colors.columnMarginAfter ?? colors.columnMargin);
+  }
+
   void _onExplorerResize(double delta) {
     setState(() {
       _explorerWidth = (_explorerWidth + delta).clamp(100, 400);
@@ -313,7 +355,6 @@ class PanelLayoutState extends State<PanelLayout> {
     final animated = _animatedSessionActive;
     final showBottom =
         widget.showConsole ||
-        widget.showDiagnostics ||
         _live.isOpen ||
         _player.place == VisualizerPlace.console;
     // Only an actual debug session earns the sidebar. Breakpoints alone are a
@@ -341,12 +382,17 @@ class PanelLayoutState extends State<PanelLayout> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!widget.showFileExplorer &&
+                    widget.onToggleExplorer != null) ...[
+                  SizedBox(
+                    width: _explorerStripWidth,
+                    child: _buildExplorerStrip(),
+                  ),
+                  const SizedBox(width: 2),
+                ],
                 if (widget.showFileExplorer) ...[
                   SizedBox(
-                    // The notebook's binding needs a little more room.
-                    width: ThemeService.instance.colors.notebookDetails
-                        ? math.max(_explorerWidth, 124)
-                        : _explorerWidth,
+                    width: _explorerExtent,
                     child: FileExplorerPanel(
                       service: widget.explorerService,
                       activeFilePath: widget.activeFilePath,
@@ -355,6 +401,7 @@ class PanelLayoutState extends State<PanelLayout> {
                       onOpenPath: widget.onOpenFolderPath,
                       onPathMoved: widget.onExplorerPathMoved,
                       onBeforeDelete: widget.onExplorerBeforeDelete,
+                      onCollapse: widget.onToggleExplorer,
                     ),
                   ),
                   SizedBox(width: ThemeService.instance.colors.columnMargin),
@@ -421,31 +468,43 @@ class PanelLayoutState extends State<PanelLayout> {
                 color: ThemeService.instance.colors.rowSplitterUnderline,
               ),
             const SizedBox(height: 2),
-            // Rebuilds when View > Tux Status Monitor is toggled or the active
-            // tab's language decides whether Tux is shown.
-            ListenableBuilder(
-              listenable: Listenable.merge([
-                EditorSettingsService.instance,
-                TuxStatusService.instance,
-              ]),
-              builder: (context, _) => SizedBox(
-                height: math.max(
-                  _consoleHeight + _tuxStripExtent,
-                  _playerExtent,
-                ),
+          ],
+          if (!showBottom && widget.onToggleConsole != null)
+            _buildBottomStrip(),
+          // Only hidden when collapsed, never removed: the Console and the
+          // Terminal keep their output.
+          Offstage(
+            key: const ValueKey<String>('bottom-area'),
+            offstage: !showBottom,
+            child: ExcludeFocus(
+              excluding: !showBottom,
+              child: TickerMode(
+                enabled: showBottom,
                 child: ListenableBuilder(
                   listenable: Listenable.merge([
-                    widget.analyzerService,
-                    widget.lspService,
-                    widget.fileService,
-                    if (widget.gitController != null) widget.gitController!,
-                    ThemeService.instance,
+                    EditorSettingsService.instance,
+                    TuxStatusService.instance,
                   ]),
-                  builder: (context, _) => _withPlayer(_buildBottomPanel()),
+                  builder: (context, _) => SizedBox(
+                    height: math.max(
+                      _consoleHeight + _tuxStripExtent,
+                      _playerExtent,
+                    ),
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([
+                        widget.analyzerService,
+                        widget.lspService,
+                        widget.fileService,
+                        if (widget.gitController != null) widget.gitController!,
+                        ThemeService.instance,
+                      ]),
+                      builder: (context, _) => _withPlayer(_buildBottomPanel()),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -475,6 +534,60 @@ class PanelLayoutState extends State<PanelLayout> {
             )
           : null,
       child: layout,
+    );
+  }
+
+  Widget _buildPanelButton({
+    required Key key,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return RetroButton(
+      key: key,
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      onPressed: onPressed,
+      child: Tooltip(
+        message: tooltip,
+        child: Icon(
+          icon,
+          size: 16,
+          color: ThemeService.instance.uiColors['text'],
+        ),
+      ),
+    );
+  }
+
+  /// What is left of the collapsed explorer: a narrow column with the button
+  /// that brings it back.
+  Widget _buildExplorerStrip() {
+    Widget button(Key key) => _buildPanelButton(
+      key: key,
+      icon: Icons.keyboard_double_arrow_right_sharp,
+      tooltip: 'Show File Explorer (Cmd + B)',
+      onPressed: widget.onToggleExplorer!,
+    );
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [button(kExplorerExpandKey), button(kExplorerExpandFootKey)],
+    );
+  }
+
+  /// What is left of the collapsed bottom area.
+  Widget _buildBottomStrip() {
+    Widget button(Key key) => _buildPanelButton(
+      key: key,
+      icon: Icons.keyboard_double_arrow_up_sharp,
+      tooltip: 'Show Console (Cmd + J)',
+      onPressed: widget.onToggleConsole!,
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: 2, left: _editorInset),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [button(kBottomExpandLeftKey), button(kBottomExpandKey)],
+      ),
     );
   }
 
@@ -555,6 +668,18 @@ class PanelLayoutState extends State<PanelLayout> {
                   ),
                 ),
               ),
+              // The area stays while the visualizer sits in it, so there is
+              // nothing to collapse then.
+              if (widget.onToggleConsole != null &&
+                  _player.place != VisualizerPlace.console) ...[
+                const SizedBox(width: 6),
+                _buildPanelButton(
+                  key: kBottomCollapseKey,
+                  icon: Icons.keyboard_double_arrow_down_sharp,
+                  tooltip: 'Hide Console (Cmd + J)',
+                  onPressed: widget.onToggleConsole!,
+                ),
+              ],
               const SizedBox(width: 6),
               _buildLanguageDropdown(),
               // The visualizer narrows this row when it sits down here, and

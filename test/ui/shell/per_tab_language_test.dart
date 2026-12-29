@@ -70,7 +70,6 @@ void main() {
             child: PanelLayout(
               showFileExplorer: false,
               showConsole: true,
-              showDiagnostics: true,
               dartRunnerService: runner,
               analyzerService: AnalyzerService(),
               lspService: lspService,

@@ -270,10 +270,12 @@ class RetroMenuBar extends StatelessWidget {
                 const RetroMenuItem<String>(
                   value: 'toggle_explorer',
                   label: 'Toggle File Explorer',
+                  shortcut: 'Cmd + B',
                 ),
                 const RetroMenuItem<String>(
                   value: 'toggle_console',
                   label: 'Toggle Console',
+                  shortcut: 'Cmd + J',
                 ),
                 const RetroMenuItem<String>(
                   value: 'toggle_diagnostics',

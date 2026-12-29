@@ -45,6 +45,7 @@ enum ExplorerAction {
 /// right click opens a menu of file operations (new, rename, delete, …).
 class FileExplorerPanel extends StatefulWidget {
   const FileExplorerPanel({
+    this.onCollapse,
     super.key,
     required this.service,
     required this.activeFilePath,
@@ -65,6 +66,9 @@ class FileExplorerPanel extends StatefulWidget {
   final Future<bool> Function(String path)? onBeforeDelete;
 
   final FileExplorerService service;
+
+  /// Collapses the explorer; no button when null.
+  final VoidCallback? onCollapse;
 
   /// "Open Folder..." buttons. When null the panel just asks the service.
   final VoidCallback? onOpenFolder;
@@ -210,6 +214,23 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
                       ),
                     ),
                   ),
+                  if (widget.onCollapse != null) ...[
+                    RetroButton(
+                      key: const ValueKey<String>('explorer-collapse'),
+                      height: 22,
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      onPressed: widget.onCollapse,
+                      child: Tooltip(
+                        message: 'Hide File Explorer (Cmd + B)',
+                        child: Icon(
+                          Icons.keyboard_double_arrow_left_sharp,
+                          size: 16,
+                          color: uiColors['text'],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   RetroButton(
                     height: 22,
                     padding: const EdgeInsets.symmetric(horizontal: 5),
