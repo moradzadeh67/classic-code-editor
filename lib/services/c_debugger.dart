@@ -54,6 +54,10 @@ class CDebugger extends BaseDebugger {
   /// evaluated while the program is stopped.
   static const String watchMarker = '@@BORLAND_WATCH ';
 
+  /// Prefix of the line `borland_bytes` prints when the Bytes view memory is
+  /// read while the program is stopped.
+  static const String bytesMarker = '@@BORLAND_BYTES ';
+
   /// Compilers and debugger used for a session (overridable for tests).
   final String clangPath;
   final String clangPlusPlusPath;
@@ -334,10 +338,13 @@ class CDebugger extends BaseDebugger {
       'command script import "${scriptFile.path}"',
       'command script add -f borland_lldb.borland_snapshot borland_snapshot',
       'command script add -f borland_lldb.borland_watch borland_watch',
+      'command script add -f borland_lldb.borland_bytes borland_bytes',
       'target stop-hook add -o borland_snapshot',
       ..._resyncCommands(),
       // The watch list set before the session; evaluated at the first stop.
       'borland_watch ${encodeWatches()}',
+      // The Bytes request set before the session; read at the first stop.
+      'borland_bytes ${encodeBytesRequest()}',
     ];
     // Stop at `main` so pressing Debug pauses immediately, the same way the
     // Dart VM (`--pause-isolates-on-start`) and the Python tracer do. Without
@@ -405,7 +412,32 @@ class CDebugger extends BaseDebugger {
       _handleWatchResults(line.substring(watchAt + watchMarker.length));
       return;
     }
+    final bytesAt = line.indexOf(bytesMarker);
+    if (bytesAt != -1) {
+      if (bytesAt > 0) _handleOutputLine(line.substring(0, bytesAt));
+      _handleBytesResult(line.substring(bytesAt + bytesMarker.length));
+      return;
+    }
     _handleOutputLine(line);
+  }
+
+  /// Publishes the Bytes view memory of one `@@BORLAND_BYTES` payload. It
+  /// belongs to the current stop, so the change marks stay as they are.
+  void _handleBytesResult(String jsonPayload) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(jsonPayload);
+    } on FormatException {
+      emitOutput('[C debugger received a malformed bytes payload]');
+      return;
+    }
+    final bytes = DebugSnapshot.parseBytes(decoded);
+    if (bytes == null) {
+      emitOutput('[C debugger received a malformed bytes payload]');
+      return;
+    }
+    publishBytes(bytes, newStop: false);
+    notifyListeners();
   }
 
   /// Publishes the watch results of one `@@BORLAND_WATCH` payload.
@@ -544,6 +576,9 @@ class CDebugger extends BaseDebugger {
     // returns (the next line usually is not a return).
     if (snapshot.returned != null) lastReturn = snapshot.returned;
     publishWatchResults(snapshot.watches ?? const <WatchResult>[]);
+    // Always, even when the payload has no bytes: a new stop starts the Bytes
+    // view empty and makes the previous stop's bytes the change baseline.
+    publishBytes(snapshot.bytes, newStop: true);
     currentPausedLine = snapshot.line;
     state = DebugState.paused;
     emitOutput(
@@ -567,6 +602,19 @@ class CDebugger extends BaseDebugger {
     // ARM64 (a subclass) has no expression engine and no helper.
     if (!supportsWatch || !_watchEngineReady) return;
     enqueueLldbUnit('watch', <String>['borland_watch ${encodeWatches()}']);
+  }
+
+  @override
+  bool get supportsBytes => true;
+
+  /// Sends the Bytes request to the helper while a session runs, through the
+  /// command queue (AGENTS rule 11). While paused, `borland_bytes` prints the
+  /// memory at once; otherwise it arrives with the next stop.
+  @override
+  void onBytesRequestChanged() {
+    // ARM64 (a subclass) has no memory engine and no helper.
+    if (!supportsBytes || !_watchEngineReady) return;
+    enqueueLldbUnit('bytes', <String>['borland_bytes ${encodeBytesRequest()}']);
   }
 
   @override
@@ -804,6 +852,8 @@ class CDebugger extends BaseDebugger {
     // leave the last stop's numbers in the Watch panel.
     _watchEngineReady = false;
     clearWatchResults();
+    // The Bytes view memory belongs to the stop that just ended too.
+    clearBytes();
     if (!_disposed) notifyListeners();
   }
 
@@ -940,6 +990,7 @@ class CDebugger extends BaseDebugger {
 /// It defines the `borland_snapshot` command that a target stop-hook runs after
 /// every stop, printing one `@@BORLAND_SNAP <json>` line the Dart side decodes.
 const String _lldbHelperSource = r'''import json
+import resource
 import sys
 
 import lldb
@@ -1140,17 +1191,22 @@ def _short_error(text):
     return "not available"
 
 
-def _evaluate_watch(frame, expression):
+def _expression_options():
     # No JIT, no breakpoints, no persistent $-variables, a short timeout and
-    # unwinding on error: a watch must never run code or stop the program.
+    # unwinding on error: a watch or a Bytes address must never run code or
+    # stop the program.
     options = lldb.SBExpressionOptions()
     options.SetAllowJIT(False)
     options.SetIgnoreBreakpoints(True)
     options.SetSuppressPersistentResult(True)
     options.SetTimeoutInMicroSeconds(_WATCH_TIMEOUT_US)
     options.SetUnwindOnError(True)
+    return options
+
+
+def _evaluate_watch(frame, expression):
     try:
-        value = frame.EvaluateExpression(expression, options)
+        value = frame.EvaluateExpression(expression, _expression_options())
         error = value.GetError()
         if error.Fail() or not value.IsValid():
             return {"expr": expression, "error": _short_error(error.GetCString())}
@@ -1188,6 +1244,160 @@ def borland_watch(debugger, command, result, internal_dict):
         return
     payload = {"watches": _watch_results(frame)}
     sys.stdout.write("@@BORLAND_WATCH " + json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
+# The Bytes request last sent by the IDE through `borland_bytes`: the expression
+# and its byte offset, or None when the Bytes view is empty.
+_bytes_request = None
+_BYTES_COUNT = 64
+_PAGE_SIZE = resource.getpagesize()
+_ADDRESS_LIMIT = 1 << 64
+_REGISTER_VALUE_TYPES = tuple(
+    getattr(lldb, _name)
+    for _name in ("eValueTypeRegister", "eValueTypeRegisterSet")
+    if hasattr(lldb, _name)
+)
+
+
+class _BytesError(Exception):
+    pass
+
+
+def _is_integer(value):
+    kind = value.GetType().GetCanonicalType()
+    if kind.GetTypeClass() == lldb.eTypeClassEnumeration:
+        return True
+    return kind.GetBasicType() in _INTEGER_SIGNED
+
+
+def _address_of(frame, expression):
+    # The address the expression names, before the Bytes offset is added:
+    # a pointer gives its value, an object (variable, array, struct, member,
+    # *p) gives its own address, and a plain integer gives itself.
+    value = frame.EvaluateExpression(expression, _expression_options())
+    error = value.GetError()
+    if error.Fail() or not value.IsValid():
+        raise _BytesError(_short_error(error.GetCString()))
+    if value.GetType().GetCanonicalType().IsPointerType():
+        return value.GetValueAsUnsigned()
+    load = value.GetLoadAddress()
+    if load != lldb.LLDB_INVALID_ADDRESS:
+        return load
+    if value.GetValueType() in _REGISTER_VALUE_TYPES:
+        raise _BytesError(
+            "'%s' is kept in a CPU register and has no memory address" % expression
+        )
+    if _is_integer(value):
+        number_error = lldb.SBError()
+        number = value.GetValueAsSigned(number_error)
+        if number_error.Fail():
+            raise _BytesError(_short_error(number_error.GetCString()))
+        return number
+    raise _BytesError("'%s' does not name a memory address" % expression)
+
+
+def _read_run(process, address, size):
+    # The readable bytes of [address, address + size): all of them, or the
+    # readable prefix. A failed run is halved, so the prefix is found quickly.
+    error = lldb.SBError()
+    data = process.ReadMemory(address, size, error)
+    if error.Success() and data is not None and len(data) == size:
+        return bytes(data)
+    if size == 1:
+        return b""
+    half = size // 2
+    first = _read_run(process, address, half)
+    if len(first) < half:
+        return first
+    return first + _read_run(process, address + half, size - half)
+
+
+def _read_readable(process, address, size):
+    # Reads up to `size` bytes one memory page at a time and stops at the first
+    # unreadable page, so the result is always a readable prefix.
+    data = b""
+    cursor = address
+    end = address + size
+    while cursor < end:
+        stop = min(end, (cursor // _PAGE_SIZE + 1) * _PAGE_SIZE)
+        run = _read_run(process, cursor, stop - cursor)
+        data += run
+        if len(run) < stop - cursor:
+            break
+        cursor = stop
+    return data
+
+
+def _read_failure(process, address):
+    # lldb's own reason for an unreadable address, from a one-byte read.
+    error = lldb.SBError()
+    process.ReadMemory(address, 1, error)
+    if error.Fail():
+        return _short_error(error.GetCString())
+    return "cannot read memory at this address"
+
+
+def _bytes_entry(frame, request):
+    # One Bytes result: {"expr", "offset", "address", "data"} or {"expr",
+    # "offset", "error"}. Never raises, so a bad expression cannot break a stop.
+    expression = request["expr"]
+    offset = request["offset"]
+    try:
+        address = _address_of(frame, expression) + offset
+        if address <= 0:
+            raise _BytesError("address is 0 or negative")
+        if address >= _ADDRESS_LIMIT:
+            raise _BytesError("address is out of range")
+        process = frame.GetThread().GetProcess()
+        data = _read_readable(process, address, _BYTES_COUNT)
+        if not data:
+            raise _BytesError(_read_failure(process, address))
+        return {
+            "expr": expression,
+            "offset": offset,
+            "address": str(address),
+            "data": data.hex(),
+        }
+    except _BytesError as exc:
+        return {"expr": expression, "offset": offset, "error": str(exc)}
+    except Exception as exc:
+        return {
+            "expr": expression,
+            "offset": offset,
+            "error": str(exc) or "not available",
+        }
+
+
+def borland_bytes(debugger, command, result, internal_dict):
+    # `borland_bytes <hex>`: the hex is the UTF-8 JSON {"expr", "offset"}, so
+    # quotes and spaces never reach the lldb command line. An empty expression
+    # stores nothing and prints nothing.
+    global _bytes_request
+    _bytes_request = None
+    try:
+        decoded = json.loads(bytes.fromhex(command.strip()).decode("utf-8") or "{}")
+    except (ValueError, TypeError):
+        return
+    if not isinstance(decoded, dict):
+        return
+    expression = decoded.get("expr")
+    offset = decoded.get("offset", 0)
+    if not isinstance(expression, str) or not expression.strip():
+        return
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        offset = 0
+    _bytes_request = {"expr": expression.strip(), "offset": offset}
+    target = debugger.GetSelectedTarget()
+    process = target.GetProcess() if target else None
+    if process is None or process.GetState() != lldb.eStateStopped:
+        return
+    thread = process.GetSelectedThread()
+    frame = thread.GetSelectedFrame() if thread is not None else None
+    if frame is None:
+        return
+    payload = {"bytes": _bytes_entry(frame, _bytes_request)}
+    sys.stdout.write("@@BORLAND_BYTES " + json.dumps(payload) + "\n")
     sys.stdout.flush()
 
 
@@ -1238,6 +1448,7 @@ def borland_snapshot(debugger, command, result, internal_dict):
     depth = thread.GetNumFrames()
     returned = None
     watches = []
+    bytes_entry = None
     if frame is not None:
         try:
             returned = _returned(target, thread, frame, depth)
@@ -1247,6 +1458,8 @@ def borland_snapshot(debugger, command, result, internal_dict):
         _previous["function"] = frame.GetFunctionName()
         # Evaluated after the return register was read (see `_returned`).
         watches = _watch_results(frame)
+        if _bytes_request is not None:
+            bytes_entry = _bytes_entry(frame, _bytes_request)
     payload = {
         "file": location["file"],
         "line": location["line"],
@@ -1255,6 +1468,8 @@ def borland_snapshot(debugger, command, result, internal_dict):
         "stack": stack,
         "watches": watches,
     }
+    if bytes_entry is not None:
+        payload["bytes"] = bytes_entry
     if returned is not None:
         payload["returned"] = returned
     sys.stdout.write("@@BORLAND_SNAP " + json.dumps(payload) + "\n")

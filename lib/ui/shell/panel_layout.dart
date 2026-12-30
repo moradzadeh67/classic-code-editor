@@ -9,6 +9,7 @@ import '../../services/dart_runner_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/diagnostics_source.dart';
 import '../../services/watch_service.dart';
+import '../../services/bytes_service.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/tux_status_service.dart';
 import '../../services/lsp_service.dart';
@@ -135,6 +136,10 @@ class PanelLayout extends StatefulWidget {
   /// keeps its own (empty, not attached to any debugger).
   final WatchService? watchService;
 
+  /// The request of the sidebar's Bytes tab, owned by the shell. When null the
+  /// sidebar keeps its own (not attached to any debugger).
+  final BytesService? bytesService;
+
   const PanelLayout({
     super.key,
     required this.showFileExplorer,
@@ -160,6 +165,7 @@ class PanelLayout extends StatefulWidget {
     this.onCaretChanged,
     this.liveValues,
     this.watchService,
+    this.bytesService,
   });
 
   @override
@@ -208,6 +214,9 @@ class PanelLayoutState extends State<PanelLayout> {
 
   final WatchService _ownWatch = WatchService();
   WatchService get _watch => widget.watchService ?? _ownWatch;
+
+  final BytesService _ownBytes = BytesService();
+  BytesService get _bytes => widget.bytesService ?? _ownBytes;
 
   void _onPlayerViewChanged() {
     if (mounted) setState(() {});
@@ -272,6 +281,7 @@ class PanelLayoutState extends State<PanelLayout> {
     _player.removeListener(_onPlayerViewChanged);
     _ownLiveValues.dispose();
     _ownWatch.dispose();
+    _ownBytes.dispose();
     super.dispose();
   }
 
@@ -492,6 +502,7 @@ class PanelLayoutState extends State<PanelLayout> {
                       DebuggerSidebar(
                         debugger: widget.debugger!,
                         width: _fitDebuggerWidth(constraints),
+                        bytesService: _bytes,
                       ),
                       SizedBox(
                         width: ThemeService.instance.colors.columnMargin,

@@ -306,7 +306,7 @@ lib/
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
 │   ├── debugger/ ← registers / call stack / breakpoints panels, live_values_panel + live_values_dock (docked or floating),
-│   │                watch_panel (the Watch tab)
+│   │                watch_panel (the Watch tab), bytes_panel.dart (the Bytes tab)
 │   ├── tux/ ← tux_status_monitor.dart (44px strip under the bottom tabs: framed message left, 40px Tux right)
 │   └── explorer/ ← File explorer panel
 │
@@ -333,6 +333,7 @@ lib/
 │   ├── debugger_factory.dart        (language → debugger dispatch)
 │   ├── debugger_manager.dart        (active debugger follows the active tab)
 │   ├── watch_service.dart           (Watch expressions, in memory)
+│   ├── bytes_service.dart           (Bytes tab request: expression, page, word size; in memory)
 │   ├── debug_animator.dart          (Run > Animate: timed Step Into, not for ARM64)
 │   ├── debugger_snapshot.dart       (shared stop-payload decoder)
 │   ├── debugger_environment.dart    (FLUTTER_TEST real-process gate)
@@ -365,6 +366,7 @@ lib/
     ├── bracket_match.dart           (pure: the bracket pair at the caret)
     ├── multi_language_highlighter.dart
     ├── watch_expression.dart        (pure: refuses watches that could assign)
+    ├── byte_view.dart               (pure: hex/ASCII rows, word sizes, changed bytes)
     ├── toggle_comment.dart          (pure: line comments per language)
     ├── python_indent_repair.dart    (pure: fixes slightly wrong Python indentation before black retries)
     └── vm_service_client.dart

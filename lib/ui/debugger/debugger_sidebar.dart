@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/base_debugger.dart';
+import '../../services/bytes_service.dart';
 import '../../services/theme_service.dart';
 import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 import 'breakpoints_panel.dart';
+import 'bytes_panel.dart';
 import 'call_stack_panel.dart';
 import 'registers_panel.dart';
 
@@ -13,7 +15,7 @@ import 'registers_panel.dart';
 ///
 /// Stored as an enum (not an index) so the selection can be validated when the
 /// sidebar is handed another debugger (for example `.s` <-> `.c` tab switch).
-enum _DebuggerTab { stack, breakpoints, registers }
+enum _DebuggerTab { stack, breakpoints, registers, bytes }
 
 class DebuggerSidebar extends StatefulWidget {
   final BaseDebugger debugger;
@@ -22,7 +24,16 @@ class DebuggerSidebar extends StatefulWidget {
   /// splitter; PanelLayout may pass a smaller value when room is short.
   final double width;
 
-  const DebuggerSidebar({super.key, required this.debugger, this.width = 240});
+  /// The Bytes tab's request, owned by the shell. When null the sidebar keeps
+  /// its own, which is not attached to any debugger.
+  final BytesService? bytesService;
+
+  const DebuggerSidebar({
+    super.key,
+    required this.debugger,
+    this.width = 240,
+    this.bytesService,
+  });
 
   @override
   State<DebuggerSidebar> createState() => _DebuggerSidebarState();
@@ -30,6 +41,9 @@ class DebuggerSidebar extends StatefulWidget {
 
 class _DebuggerSidebarState extends State<DebuggerSidebar> {
   late _DebuggerTab _selectedTab;
+
+  final BytesService _ownBytes = BytesService();
+  BytesService get _bytes => widget.bytesService ?? _ownBytes;
 
   /// The tab a debugger shows first: Registers for register debuggers, Call
   /// Stack for every other language.
@@ -39,6 +53,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
 
   bool _isAvailable(_DebuggerTab tab) => switch (tab) {
     _DebuggerTab.registers => widget.debugger.showsRegisters,
+    _DebuggerTab.bytes => widget.debugger.supportsBytes,
     _DebuggerTab.stack || _DebuggerTab.breakpoints => true,
   };
 
@@ -49,27 +64,51 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
   }
 
   @override
+  void dispose() {
+    _ownBytes.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant DebuggerSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A register debugger taking over (or leaving) has another default tab.
+    // A debugger without the Bytes view, or any tab it does not offer, falls
+    // back to the default too.
     if (oldWidget.debugger.showsRegisters != widget.debugger.showsRegisters ||
         !_isAvailable(_selectedTab)) {
       _selectedTab = _defaultTab;
     }
   }
 
-  /// Three tabs do not leave room for the full word at the minimum width.
-  String _shortLabel(_DebuggerTab tab) => switch (tab) {
+  /// The label of [tab] in a tab slot [slotWidth] wide: the full word when it
+  /// fits, otherwise the short one. Only Breakpoints has a full and a short
+  /// form; the rest are short already.
+  String _tabLabel(_DebuggerTab tab, double slotWidth) => switch (tab) {
     _DebuggerTab.stack => 'Stack',
     _DebuggerTab.breakpoints =>
-      widget.debugger.showsRegisters ? 'Brks' : 'Breakpoints',
+      _textFits('Breakpoints', slotWidth) ? 'Breakpoints' : 'Brks',
     _DebuggerTab.registers => 'Regs',
+    _DebuggerTab.bytes => 'Bytes',
   };
+
+  /// Whether [text] in the tab style fits in [slotWidth], with room for the
+  /// tab's own padding and border.
+  bool _textFits(String text, double slotWidth) {
+    const double chrome = 12;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: PanelText.body),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    return painter.width + chrome <= slotWidth;
+  }
 
   String _tooltip(_DebuggerTab tab) => switch (tab) {
     _DebuggerTab.stack => 'Call Stack',
     _DebuggerTab.breakpoints => 'Breakpoints',
     _DebuggerTab.registers => 'Registers',
+    _DebuggerTab.bytes => 'Bytes of memory',
   };
 
   Widget _tabButton(_DebuggerTab tab) {
@@ -77,13 +116,15 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
       isPressed: _selectedTab == tab,
       onPressed: () => setState(() => _selectedTab = tab),
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-      child: Tooltip(
-        message: _tooltip(tab),
-        child: Text(
-          _shortLabel(tab),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: PanelText.body,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Tooltip(
+          message: _tooltip(tab),
+          child: Text(
+            _tabLabel(tab, constraints.maxWidth),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: PanelText.body,
+          ),
         ),
       ),
     );
@@ -93,6 +134,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
     _DebuggerTab.stack => CallStackPanel(debugger: widget.debugger),
     _DebuggerTab.breakpoints => BreakpointsPanel(debugger: widget.debugger),
     _DebuggerTab.registers => RegistersPanel(debugger: widget.debugger),
+    _DebuggerTab.bytes => BytesPanel(debugger: widget.debugger, bytes: _bytes),
   };
 
   @override
@@ -101,6 +143,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
       _DebuggerTab.stack,
       _DebuggerTab.breakpoints,
       if (widget.debugger.showsRegisters) _DebuggerTab.registers,
+      if (widget.debugger.supportsBytes) _DebuggerTab.bytes,
     ];
 
     return ListenableBuilder(

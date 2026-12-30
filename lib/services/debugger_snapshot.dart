@@ -27,6 +27,7 @@ class DebugSnapshot {
     required this.stack,
     this.returned,
     this.watches,
+    this.bytes,
   });
 
   /// The function that returned just before this stop, if the runtime told us
@@ -37,6 +38,10 @@ class DebugSnapshot {
   /// key (which stays different from a present but empty list).
   final List<WatchResult>? watches;
 
+  /// The Bytes view memory read at this stop, or null when the payload has no
+  /// `bytes` key (no Bytes expression was set).
+  final MemoryBytes? bytes;
+
   final String filePath;
   final int line;
   final String reason;
@@ -45,6 +50,49 @@ class DebugSnapshot {
 
   /// Matches a decimal integer: optional minus, digits, nothing else.
   static final RegExp _decimalInteger = RegExp(r'^-?\d+$');
+
+  /// Parses the `bytes` object of a decoded payload (`{"bytes": {...}}`).
+  ///
+  /// Returns null when [decoded] is not a map or has no `bytes` object. The
+  /// object is `{"expr", "offset", "address", "data", "error"}`: `address` is a
+  /// decimal string, `data` is lower-case hex. Malformed hex is reported as an
+  /// error rather than shown as bytes.
+  static MemoryBytes? parseBytes(Object? decoded) {
+    if (decoded is! Map) return null;
+    final entry = decoded['bytes'];
+    if (entry is! Map) return null;
+    final expression = entry['expr'];
+    if (expression is! String) return null;
+    final offset = entry['offset'];
+    final address = entry['address'];
+    final data = entry['data'];
+    final error = entry['error'];
+    final bytes = data is String ? _hexBytes(data) : const <int>[];
+    final parsedAddress = address is String ? int.tryParse(address) : null;
+    return MemoryBytes(
+      expression: expression,
+      offset: offset is int ? offset : 0,
+      address: parsedAddress != null && parsedAddress > 0
+          ? parsedAddress
+          : null,
+      bytes: bytes ?? const <int>[],
+      error: error is String
+          ? error
+          : (bytes == null ? 'malformed memory data' : null),
+    );
+  }
+
+  /// Decodes lower- or upper-case hex pairs; null when [text] is not valid hex.
+  static List<int>? _hexBytes(String text) {
+    if (text.length.isOdd) return null;
+    final out = <int>[];
+    for (var i = 0; i < text.length; i += 2) {
+      final value = int.tryParse(text.substring(i, i + 2), radix: 16);
+      if (value == null) return null;
+      out.add(value);
+    }
+    return out;
+  }
 
   /// Parses the optional `watches` array from a decoded payload.
   ///
@@ -155,6 +203,7 @@ class DebugSnapshot {
         stack: stack,
         returned: returned,
         watches: parseWatches(decoded),
+        bytes: parseBytes(decoded),
       );
     } catch (e) {
       debugPrint('[DebugSnapshot] Malformed payload: $e');

@@ -180,6 +180,148 @@ abstract class BaseDebugger extends ChangeNotifier {
       ),
   ];
 
+  /// Whether this debugger can read raw memory for the Bytes view at a stop.
+  ///
+  /// Debuggers without a memory engine keep the default false.
+  bool get supportsBytes => false;
+
+  String _bytesExpression = '';
+  int _bytesOffset = 0;
+  MemoryBytes? _bytesResult;
+
+  /// Bytes seen at the previous stop, keyed by absolute address.
+  Map<int, int> _baselineBytes = <int, int>{};
+
+  /// Bytes seen at this stop (all pages read so far), keyed by address.
+  Map<int, int> _currentBytes = <int, int>{};
+
+  Set<int> _changedByteIndexes = <int>{};
+
+  /// The expression last given to [setBytesRequest], trimmed.
+  String get bytesExpression => _bytesExpression;
+
+  /// The byte offset last given to [setBytesRequest].
+  int get bytesOffset => _bytesOffset;
+
+  /// The bytes shown by the Bytes view, a refusal, or null when there is
+  /// nothing to show yet.
+  MemoryBytes? get bytesResult => _bytesResult;
+
+  /// Indexes into [bytesResult].bytes whose value differs from the previous
+  /// stop. Marks survive paging within one stop.
+  Set<int> get changedByteIndexes => Set<int>.unmodifiable(_changedByteIndexes);
+
+  /// Stores the Bytes view request and prepares its refusal, if any.
+  ///
+  /// The expression is trimmed. A refused expression keeps its refusal in
+  /// [bytesResult]; an empty expression leaves [bytesResult] null. Then
+  /// [onBytesRequestChanged] runs and listeners are notified.
+  void setBytesRequest(String expression, int offset) {
+    _bytesExpression = expression.trim();
+    _bytesOffset = offset;
+    _bytesResult = _refusedBytesResult();
+    _changedByteIndexes = <int>{};
+    onBytesRequestChanged();
+    notifyListeners();
+  }
+
+  /// Called after [setBytesRequest] stored the new request.
+  ///
+  /// The default does nothing; concrete debuggers override it to send
+  /// [encodeBytesRequest] to their runtime.
+  @protected
+  void onBytesRequestChanged() {}
+
+  /// The Bytes view request as JSON, UTF-8 encoded and then written as
+  /// lower-case hexadecimal.
+  ///
+  /// An empty or refused expression is encoded as `{"expr":"","offset":0}`.
+  @protected
+  String encodeBytesRequest() {
+    final refused =
+        _bytesExpression.isEmpty ||
+        watchRefusal(_bytesExpression, watchLanguage) != null;
+    final payload = refused
+        ? <String, Object>{'expr': '', 'offset': 0}
+        : <String, Object>{'expr': _bytesExpression, 'offset': _bytesOffset};
+    final bytes = utf8.encode(jsonEncode(payload));
+    final buffer = StringBuffer();
+    for (final byte in bytes) {
+      buffer.write(byte.toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
+  }
+
+  /// Publishes memory read by the engine for the Bytes view.
+  ///
+  /// When [newStop] is true, the bytes of the previous stop become the
+  /// baseline for change marks and the Bytes view starts empty again. A
+  /// [result] is used only when its expression and offset match the current
+  /// request; stale results are ignored and a refused request keeps its
+  /// refusal. Does not notify listeners.
+  @protected
+  void publishBytes(MemoryBytes? result, {required bool newStop}) {
+    if (newStop) {
+      _baselineBytes = _currentBytes;
+      _currentBytes = <int, int>{};
+      _bytesResult = _refusedBytesResult();
+    }
+    final refusal = _refusedBytesResult();
+    if (result != null &&
+        refusal == null &&
+        _bytesExpression.isNotEmpty &&
+        result.expression == _bytesExpression &&
+        result.offset == _bytesOffset) {
+      _bytesResult = result;
+      final address = result.address;
+      if (address != null) {
+        for (var i = 0; i < result.bytes.length; i++) {
+          _currentBytes[address + i] = result.bytes[i];
+        }
+      }
+    }
+    _changedByteIndexes = _computeChangedBytes();
+  }
+
+  /// Empties the byte history and resets [bytesResult] to the refusal or
+  /// null. Does not notify listeners.
+  @protected
+  void clearBytes() {
+    _baselineBytes = <int, int>{};
+    _currentBytes = <int, int>{};
+    _bytesResult = _refusedBytesResult();
+    _changedByteIndexes = <int>{};
+  }
+
+  /// The refusal result for the current request, or null when the request is
+  /// empty or allowed.
+  MemoryBytes? _refusedBytesResult() {
+    if (_bytesExpression.isEmpty) return null;
+    final refusal = watchRefusal(_bytesExpression, watchLanguage);
+    if (refusal == null) return null;
+    return MemoryBytes(
+      expression: _bytesExpression,
+      offset: _bytesOffset,
+      error: refusal,
+    );
+  }
+
+  Set<int> _computeChangedBytes() {
+    final result = _bytesResult;
+    final address = result?.address;
+    if (result == null || result.error != null || address == null) {
+      return <int>{};
+    }
+    final changed = <int>{};
+    for (var i = 0; i < result.bytes.length; i++) {
+      final previous = _baselineBytes[address + i];
+      if (previous != null && previous != result.bytes[i]) {
+        changed.add(i);
+      }
+    }
+    return changed;
+  }
+
   // Abstract methods that each language debugger must implement
   Future<void> startDebugging(String filePath, {String? content});
   Future<void> stopDebugging();

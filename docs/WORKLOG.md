@@ -7,6 +7,11 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.4 بازبینی پنل، قرارداد و تست (فقط‌خواندنی) | هیچ | تمام شد؛ ایرادی پیدا نکرد |
+| Haiku (زیرعامل) | T3.4 قرارداد (جلسهٔ I) | `debugger_models.dart`، `base_debugger.dart`، `bytes_service.dart` | تمام شد؛ diff خوانده شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T3.4 موتور lldb | `c_debugger.dart`، `debugger_snapshot.dart`، `asm_debugger.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T3.4 پنل و اتصال | `byte_view.dart`، `bytes_panel.dart`، `debugger_sidebar.dart`، `panel_layout.dart`، `ide_shell.dart` | تمام شد؛ diff خوانده شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T3.4 تست واقعی | `test/integration/c_bytes_real_test.dart` | نوشته شد؛ هنوز اجرا نشده |
 | Haiku (زیرعامل) | T3.3 موتور C/C++ | `c_debugger.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | Haiku (زیرعامل) | T3.3 موتور Python | `python_debugger.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | Haiku (زیرعامل) | T3.3 موتور Dart | `dart_debugger.dart`، `vm_service_client.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
@@ -36,6 +41,7 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| Haiku (۶ کار) + DeepSeek + Claude | جلسهٔ I (T3.4): تب Bytes؛ Claude انتظارهای غلط تست واقعی را اصلاح کرد؛ چیدمان عرض ۲۲۰ اصلاح شد | `bytes_*`، `byte_view.dart`، `c_debugger.dart`، سایدبار، `TASKS.md`، `AGENTS.md` | `analyze`، کل تست‌ها، تست‌های واقعی، اسکرین‌شات `build/panel_shots/t34_*` |
 | Haiku (۲ زیرعامل) + Claude | دکمهٔ مبدل به شکل نشانگر در ردیف تب‌های پایین؛ کوتاه‌کردن تست اعداد و حذف تست عکس Watch | `base_converter_gauge.dart`، `retro_toolbar.dart`، `panel_layout.dart`، تست‌ها | `analyze` و کل تست‌ها؛ اسکرین‌شات مرور شد |
 | Claude | پایان جلسهٔ H: دو ایراد بررسی انتساب (`u8'a'` و `=>` در Dart) اصلاح شد؛ `analyze` تمیز، ۱۱۳۲ موفق و ۲۱ رد‌شده، تست واقعی C/Python/Dart و Animate موفق | `watch_expression.dart` و تستش | بله |
 | Haiku (۴ زیرعامل موازی) | T3.3: موتورهای C/C++، Python، Dart و تب Watch | دیباگرها، `vm_service_client.dart`، `watch_panel.dart`، `panel_layout.dart`، `ide_shell.dart` | گزارش‌ها و بخشی از diff (شل و پنل) مرور شد؛ تست‌ها اجرا شد |

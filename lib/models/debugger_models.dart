@@ -95,6 +95,45 @@ class WatchResult {
   }
 }
 
+/// How many bytes the Bytes view shows per page.
+const int kMemoryPageSize = 64;
+
+/// A block of raw memory read at a debugger stop for the Bytes view.
+///
+/// [address] is the address of the first byte in [bytes], with [offset]
+/// already applied. [bytes] may be shorter than [kMemoryPageSize] when the
+/// engine could read only part of the range. [error] carries the refusal
+/// reason or the engine's read error; then [bytes] stays empty.
+class MemoryBytes {
+  /// The expression exactly as the user entered it (trimmed).
+  final String expression;
+
+  /// The byte offset the user asked for, relative to [expression].
+  final int offset;
+
+  /// The address of the first byte in [bytes], or null when unknown.
+  final int? address;
+
+  /// The bytes read, in address order.
+  final List<int> bytes;
+
+  /// Why the read was refused or failed, or null.
+  final String? error;
+
+  const MemoryBytes({
+    required this.expression,
+    this.offset = 0,
+    this.address,
+    this.bytes = const <int>[],
+    this.error,
+  });
+
+  @override
+  String toString() =>
+      'MemoryBytes($expression+$offset, ${bytes.length} bytes'
+      '${error != null ? ', error=$error' : ''})';
+}
+
 /// What a function returned, shown by the Live Values panel as
 /// `add() → 21`.
 class ReturnValue {

@@ -2780,3 +2780,26 @@ T1.6 (the stop snapshot is lost after output without a newline).
   (taken before the `0x` ligature fix). Removed the screenshot-only Watch test and shortened
   `number_format_test.dart` (36 tests to 13).
 - **Open:** the user's look in the app.
+
+### Session I: T3.4 Bytes view
+- **Done:** a Bytes tab in the debugger sidebar for C/C++ (not ARM64, Python or Dart): variable,
+  expression or `0x` address; 64 bytes as offset, hex, ASCII; previous/next; word size 1/2/4
+  little endian; bytes changed since the last stop marked; labelled Mac memory; assignments
+  refused; read with `process.ReadMemory` in the lldb helper.
+- **Checked:** `flutter analyze` clean, `flutter test` 1108 passed / 22 skipped, real bytes test
+  `test/integration/c_bytes_real_test.dart` (`BORLAND_REAL_BYTES_TEST=1`), real C watch test and
+  real animate test passed. Not committed.
+- **Open:** hand check of the Bytes tab in the app.
+- **Next:** session J (T4.1, T4.2).
+
+### Later ideas (asked by the user, 2026-12-30; only after phase 6, not approved for work)
+- **Typing sparkles:** tiny stars scatter around the caret while typing, like a magic wand.
+- **Typing shake:** the screen shakes while writing code; faster typing shakes more.
+- Both are **off by default**, each with its own on/off switch. No new package expected.
+- **Shake sounds:** with the shake, matching sounds (thunder, gunshot, and the like), scaled to
+  how strong the shake is. Sounds must be original or freely licensed; playback like
+  `TuxSoundService` (`afplay`, no audio package).
+- **"Hooti!" cheer:** after a good result (a clean build, or a run that passes after a failure),
+  a man in a black shirt slides in from the right toward the middle, shouts "Hooti!" and leaves.
+  In the spirit of old fighting games, but an original character and original sound (no Mortal
+  Kombat art, audio or real person's likeness). Optional, off by default.

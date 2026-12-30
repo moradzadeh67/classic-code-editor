@@ -33,6 +33,7 @@ import '../../services/session_service.dart';
 import '../../services/tab_language_server_sync.dart';
 import '../../services/diagnostics_source.dart';
 import '../../services/watch_service.dart';
+import '../../services/bytes_service.dart';
 import '../../services/tux_activity_tracker.dart';
 import '../../services/tux_sound_service.dart';
 import '../../services/tux_status_service.dart';
@@ -101,6 +102,10 @@ class _IDEShellState extends State<IDEShell> {
   /// The Watch tab's expressions. Kept for the whole run and attached to the
   /// active debugger, which changes with the tab's language.
   final WatchService _watchService = WatchService();
+
+  /// The Bytes tab's request in the debugger sidebar. Kept for the whole run
+  /// and attached to the active debugger, like the Watch expressions.
+  final BytesService _bytesService = BytesService();
 
   /// Forwards every language debugger's output into the shared Console stream.
   final List<StreamSubscription<String>> _debuggerOutputSubscriptions = [];
@@ -210,10 +215,14 @@ class _IDEShellState extends State<IDEShell> {
     _tuxTracker.attachRunnerOutput(_dartRunnerService.outputStream);
     _analyzerService.addListener(_reportTuxDiagnostics);
     _debuggerManager.addListener(_attachWatch);
+    _debuggerManager.addListener(_attachBytes);
     // After the first frame: attaching pushes the list to the debugger, which
     // must not happen while the tree is being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _attachWatch();
+      if (mounted) {
+        _attachWatch();
+        _attachBytes();
+      }
     });
     _lspManager.addListener(_followTuxLspService);
     _followTuxLspService();
@@ -270,7 +279,9 @@ class _IDEShellState extends State<IDEShell> {
     _debugAnimator.dispose();
     _liveValues.dispose();
     _debuggerManager.removeListener(_attachWatch);
+    _debuggerManager.removeListener(_attachBytes);
     _watchService.dispose();
+    _bytesService.dispose();
     for (final debugger in _debuggerManager.factory.all) {
       debugger.removeListener(_dartRunnerService.refreshInputAvailability);
       debugger.removeListener(_onDebugSessionChanged);
@@ -299,6 +310,11 @@ class _IDEShellState extends State<IDEShell> {
 
   /// Gives the Watch expressions to the active debugger.
   void _attachWatch() => _watchService.attach(_debuggerManager.activeDebugger);
+
+  /// Gives the Bytes request to the active debugger. Attaching clears its
+  /// bytes, so this runs only when the active debugger changes, like
+  /// [_attachWatch].
+  void _attachBytes() => _bytesService.attach(_debuggerManager.activeDebugger);
 
   /// Moves the Tux diagnostics listener to the server of the focused file.
   void _followTuxLspService() {
@@ -1015,6 +1031,7 @@ class _IDEShellState extends State<IDEShell> {
                               onCaretChanged: _onCaretChanged,
                               liveValues: _liveValues,
                               watchService: _watchService,
+                              bytesService: _bytesService,
                             ),
                           ),
                           // The margin keeps the bar a full rectangle inside the

@@ -53,6 +53,11 @@ class AsmDebugger extends CDebugger {
   @override
   bool get supportsWatch => false;
 
+  /// Registers and instructions have no C-style memory expression, so the
+  /// Bytes view is not offered. Nothing is sent to the helper for it.
+  @override
+  bool get supportsBytes => false;
+
   Arm64AsmMap? _asmMap;
   int? _baseAddress;
   int? _entryLine;
