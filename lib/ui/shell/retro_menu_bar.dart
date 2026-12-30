@@ -449,7 +449,12 @@ class RetroMenuBar extends StatelessWidget {
                         fileService!.fileContent;
                     if (content.isNotEmpty) {
                       debugPrint('Run menu clicked, executing code...');
-                      dartRunnerService!.runCode(path, content);
+                      dartRunnerService!.runCode(
+                        path,
+                        content,
+                        preferredLanguage:
+                            fileService!.activeTab?.languageOverride ?? 'Auto',
+                      );
                     }
                   }
                 } else if (value == 'animate') {

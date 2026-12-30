@@ -11,7 +11,11 @@ import 'call_stack_panel.dart';
 class DebuggerSidebar extends StatefulWidget {
   final BaseDebugger debugger;
 
-  const DebuggerSidebar({super.key, required this.debugger});
+  /// Sidebar width in logical pixels, dragged wider or narrower by its
+  /// splitter; PanelLayout may pass a smaller value when room is short.
+  final double width;
+
+  const DebuggerSidebar({super.key, required this.debugger, this.width = 240});
 
   @override
   State<DebuggerSidebar> createState() => _DebuggerSidebarState();
@@ -28,7 +32,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
         final uiColors = ThemeService.instance.uiColors;
 
         return Container(
-          width: 240,
+          width: widget.width,
           decoration: RetroBorder.panel(
             backgroundColor: uiColors['panel'],
             raised: true,

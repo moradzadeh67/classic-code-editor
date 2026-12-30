@@ -901,13 +901,33 @@ def _location(entity):
     }
 
 
+def _format_pointer(value, summary):
+    # A char* shows its text next to the address; NULL stays NULL and every
+    # other pointer shows only the address, without leading zeros. A pointer
+    # lldb could not read (GetValue() is None) keeps the old fallback.
+    text = value.GetValue()
+    if text is None:
+        return summary or ""
+    try:
+        address = value.GetValueAsUnsigned()
+        if address == 0:
+            return "NULL"
+        if summary and summary.startswith('"'):
+            return "%s (0x%x)" % (summary, address)
+        return "0x%x" % address
+    except Exception:
+        return text or summary or ""
+
+
 def _format(value, depth=0):
     # Structs and arrays have no value of their own, only children: show them
     # as {x = 1, y = 2} / {10, 20, 30}. Pointers show their address (or the
     # string a char* points at) instead of being followed.
     summary = value.GetSummary()
     count = value.GetNumChildren()
-    if value.GetType().IsPointerType() or count == 0 or depth > 2:
+    if value.GetType().IsPointerType():
+        return _format_pointer(value, summary)
+    if count == 0 or depth > 2:
         return value.GetValue() or summary or ""
     if summary:
         return summary

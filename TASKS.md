@@ -2633,3 +2633,19 @@ commit with the files in `CHANGES_FOR_GIT.txt`).
 (`boldBracketsAt`); other sizes unchanged. At the user's request this and all the
 pending work above was committed, pushed to `origin/main` and installed in
 `/Applications`. **Open:** hand check in the installed app.
+
+### Embedded debugging, Live Values and readable panels (planned 2026-12-30)
+**Status:** 📋 PLANNED, no code changed yet. Tasks, order and traps:
+`docs/EMBEDDED_DEBUG_PLAN.md`. Phase 6 (chip simulator) is a design only; it will come from
+joining with `embedded_lab`.
+**Next:** session A, task T1.1 (gutter numbers one row off after a wrapped line).
+
+### Session B of the embedded debug plan (2026-12-30, done by DeepSeek, reviewed by Claude)
+**Done:** T1.2 `char *` shows its text (checked by hand), T1.3 Run menu keeps the tab's
+language, T1.4 the debugger splitter resizes the sidebar. `flutter analyze` clean,
+`flutter test` 1047 passed / 18 skipped, real animate test 5 passed. Committed and pushed.
+**Checked by hand:** T1.4 (the gutter stayed in step while lines wrapped).
+**Open:** hand check of T1.3 (menu); T1.1 (not reproduced yet, no code changed);
+T1.5 (breakpoint dot and diagnostic square do not fit the gutter strip);
+T1.6 (the stop snapshot is lost after output without a newline).
+**Next:** hand check, then session C (T2.1, T2.2).

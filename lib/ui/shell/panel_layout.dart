@@ -154,6 +154,7 @@ class PanelLayout extends StatefulWidget {
 
 class PanelLayoutState extends State<PanelLayout> {
   double _explorerWidth = 200;
+  double _debuggerWidth = 240;
   double _consoleHeight = 240;
 
   /// Where the splitters are, for [DrawnDividerPainter].
@@ -305,6 +306,35 @@ class PanelLayoutState extends State<PanelLayout> {
     });
   }
 
+  void _onDebuggerResize(double delta) {
+    setState(() {
+      _debuggerWidth = (_debuggerWidth + delta).clamp(200, 480);
+    });
+  }
+
+  /// Narrowest the editor gets while the debugger sidebar is shown.
+  static const double _minEditorWidth = 160;
+
+  /// The sidebar width that fits the row: the dragged [_debuggerWidth], cut
+  /// down when the explorer, margins and splitters leave less room than the
+  /// editor's minimum (a small window with the File Explorer open).
+  double _fitDebuggerWidth(BoxConstraints constraints) {
+    final colors = ThemeService.instance.colors;
+    final explorer = widget.showFileExplorer
+        ? _explorerExtent +
+              colors.columnMargin +
+              colors.splitterWidth +
+              (colors.columnMarginAfter ?? colors.columnMargin)
+        : widget.onToggleExplorer != null
+        ? _explorerStripWidth + 2
+        : 0.0;
+    final chrome =
+        colors.columnMargin + colors.splitterWidth + colors.columnMargin;
+    final available =
+        constraints.maxWidth - explorer - chrome - _minEditorWidth;
+    return math.min(_debuggerWidth, math.max(0.0, available));
+  }
+
   void _onConsoleResize(double delta) {
     setState(() {
       // Keep a floor that still fits the tab strip, the "Console" header and
@@ -379,81 +409,87 @@ class PanelLayoutState extends State<PanelLayout> {
       child: Column(
         children: [
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!widget.showFileExplorer &&
-                    widget.onToggleExplorer != null) ...[
-                  SizedBox(
-                    width: _explorerStripWidth,
-                    child: _buildExplorerStrip(),
-                  ),
-                  const SizedBox(width: 2),
-                ],
-                if (widget.showFileExplorer) ...[
-                  SizedBox(
-                    width: _explorerExtent,
-                    child: FileExplorerPanel(
-                      service: widget.explorerService,
-                      activeFilePath: widget.activeFilePath,
-                      onOpenFile: widget.onOpenFile,
-                      onOpenFolder: widget.onOpenFolder,
-                      onOpenPath: widget.onOpenFolderPath,
-                      onPathMoved: widget.onExplorerPathMoved,
-                      onBeforeDelete: widget.onExplorerBeforeDelete,
-                      onCollapse: widget.onToggleExplorer,
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!widget.showFileExplorer &&
+                      widget.onToggleExplorer != null) ...[
+                    SizedBox(
+                      width: _explorerStripWidth,
+                      child: _buildExplorerStrip(),
                     ),
-                  ),
-                  SizedBox(width: ThemeService.instance.colors.columnMargin),
-                  VerticalSplitter(
-                    key: _explorerSplitterKey,
-                    onDragUpdate: _onExplorerResize,
-                  ),
-                  SizedBox(
-                    width:
-                        ThemeService.instance.colors.columnMarginAfter ??
-                        ThemeService.instance.colors.columnMargin,
-                  ),
-                ],
-                if (showDebugger) ...[
-                  DebuggerSidebar(debugger: widget.debugger!),
-                  SizedBox(width: ThemeService.instance.colors.columnMargin),
-                  VerticalSplitter(
-                    key: _debuggerSplitterKey,
-                    onDragUpdate: (delta) {},
-                  ),
-                  SizedBox(width: ThemeService.instance.colors.columnMargin),
-                ],
-                // Editor area with TabBar above CodeEditorPanel
-                Expanded(
-                  // Same sunken frame as the File Explorer, so the editor starts
-                  // at the very top and spans the full height like that panel.
-                  child: Container(
-                    decoration: RetroBorder.panel(
-                      backgroundColor: ThemeService.instance.uiColors['panel'],
-                      flat: ThemeService.instance.colors.frame.chalk,
+                    const SizedBox(width: 2),
+                  ],
+                  if (widget.showFileExplorer) ...[
+                    SizedBox(
+                      width: _explorerExtent,
+                      child: FileExplorerPanel(
+                        service: widget.explorerService,
+                        activeFilePath: widget.activeFilePath,
+                        onOpenFile: widget.onOpenFile,
+                        onOpenFolder: widget.onOpenFolder,
+                        onOpenPath: widget.onOpenFolderPath,
+                        onPathMoved: widget.onExplorerPathMoved,
+                        onBeforeDelete: widget.onExplorerBeforeDelete,
+                        onCollapse: widget.onToggleExplorer,
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TabBarWidget(fileService: widget.fileService),
-                        Expanded(
-                          child: CodeEditorPanel(
-                            key: widget.editorKey,
-                            fileService: widget.fileService,
-                            lspService: widget.lspService,
-                            debugger: widget.debugger,
-                            controller: widget.codeEditorController,
-                            languageOverride:
-                                widget.fileService.activeLanguageOverride,
-                            onCaretChanged: widget.onCaretChanged,
+                    SizedBox(width: ThemeService.instance.colors.columnMargin),
+                    VerticalSplitter(
+                      key: _explorerSplitterKey,
+                      onDragUpdate: _onExplorerResize,
+                    ),
+                    SizedBox(
+                      width:
+                          ThemeService.instance.colors.columnMarginAfter ??
+                          ThemeService.instance.colors.columnMargin,
+                    ),
+                  ],
+                  if (showDebugger) ...[
+                    DebuggerSidebar(
+                      debugger: widget.debugger!,
+                      width: _fitDebuggerWidth(constraints),
+                    ),
+                    SizedBox(width: ThemeService.instance.colors.columnMargin),
+                    VerticalSplitter(
+                      key: _debuggerSplitterKey,
+                      onDragUpdate: _onDebuggerResize,
+                    ),
+                    SizedBox(width: ThemeService.instance.colors.columnMargin),
+                  ],
+                  // Editor area with TabBar above CodeEditorPanel
+                  Expanded(
+                    // Same sunken frame as the File Explorer, so the editor starts
+                    // at the very top and spans the full height like that panel.
+                    child: Container(
+                      decoration: RetroBorder.panel(
+                        backgroundColor:
+                            ThemeService.instance.uiColors['panel'],
+                        flat: ThemeService.instance.colors.frame.chalk,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TabBarWidget(fileService: widget.fileService),
+                          Expanded(
+                            child: CodeEditorPanel(
+                              key: widget.editorKey,
+                              fileService: widget.fileService,
+                              lspService: widget.lspService,
+                              debugger: widget.debugger,
+                              controller: widget.codeEditorController,
+                              languageOverride:
+                                  widget.fileService.activeLanguageOverride,
+                              onCaretChanged: widget.onCaretChanged,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           if (showBottom) ...[

@@ -11,6 +11,7 @@ import '../../models/debugger_models.dart';
 import '../../services/base_debugger.dart';
 import '../../services/theme_service.dart';
 import '../../services/dart_runner_service.dart';
+import '../../services/debug_service.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/file_service.dart';
 import '../../services/git_controller.dart';
@@ -595,6 +596,12 @@ class _IDEShellState extends State<IDEShell> {
 
   Future<void> _handleRun() async {
     _flushPendingDocumentChange();
+    // Keep the toolbar's Watch extraction now that every Run entry point goes
+    // through here.
+    final content = _fileService.activeTab?.content ?? '';
+    if (content.isNotEmpty) {
+      DebugService.instance.parseAndExtractVariables(content);
+    }
     // runActiveFile awaits [_dartRunnerService.beforeRun] (the save below).
     _dartRunnerService.runActiveFile(_fileService);
   }
@@ -920,6 +927,7 @@ class _IDEShellState extends State<IDEShell> {
                           onToggleFileExplorer: _toggleFileExplorer,
                           onToggleConsole: _toggleConsole,
                           onToggleDiagnostics: _toggleDiagnostics,
+                          onRun: _handleRun,
                           fileService: _fileService,
                           analyzerService: _analyzerService,
                           dartRunnerService: _dartRunnerService,
@@ -940,6 +948,7 @@ class _IDEShellState extends State<IDEShell> {
                         // NOTE: deliberately NOT `const` so their build() re-runs when
                         // the theme changes.
                         RetroToolbar(
+                          onRun: _handleRun,
                           onUndo: () => _runEditorCommand(EditorCommand.undo),
                           onRedo: () => _runEditorCommand(EditorCommand.redo),
                           onCut: () => _runEditorCommand(EditorCommand.cut),
