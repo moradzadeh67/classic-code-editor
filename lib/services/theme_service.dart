@@ -223,6 +223,12 @@ class ThemeColorsData {
   final double tabSpacing;
   final double tabTop;
 
+  /// Extra room between the strip's left edge and the first tab, and between
+  /// the "+" button (its shadow included) and the strip's right border. Both
+  /// add to the strip's own 2 px; 0 keeps the classic spacing.
+  final double tabStripLeft;
+  final double tabStripRight;
+
   /// Room right of the strip beside the File Explorer, where it differs from
   /// [columnMargin], and between the upper panels and the strip below them.
   final double? columnMarginAfter;
@@ -271,6 +277,22 @@ class ThemeColorsData {
   final Color gaugeScreen;
   final Color gaugeDigits;
   final Color gaugeDim;
+
+  /// Debugger sidebar: its ground (sub-tab row and lists), the DEBUGGER title
+  /// band with its lettering, and the fill of its text fields. Each one falls
+  /// back to the panel colors when null.
+  final Color? debuggerPanel;
+
+  /// Debugger sidebar frame and tab row only, not the panels inside it; null
+  /// takes [debuggerPanel].
+  final Color? debuggerFrame;
+
+  /// Title bars of the panels inside the debugger sidebar; null takes
+  /// [highlight].
+  final Color? debuggerTitle;
+  final Color? debuggerHeader;
+  final Color? debuggerHeaderText;
+  final Color? debuggerField;
 
   const ThemeColorsData({
     required this.background,
@@ -333,6 +355,8 @@ class ThemeColorsData {
     this.tabGap = 0,
     this.tabSpacing = 3,
     this.tabTop = 2,
+    this.tabStripLeft = 0,
+    this.tabStripRight = 0,
     this.columnMarginAfter,
     this.rowMarginAbove = 2,
     this.chrome,
@@ -352,6 +376,12 @@ class ThemeColorsData {
     this.gaugeScreen = const Color(0xFF000000),
     this.gaugeDigits = const Color(0xFF00FF41),
     this.gaugeDim = const Color(0xFF0B3316),
+    this.debuggerPanel,
+    this.debuggerFrame,
+    this.debuggerTitle,
+    this.debuggerHeader,
+    this.debuggerHeaderText,
+    this.debuggerField,
   });
 
   Map<String, Color> toMap() => {
@@ -665,6 +695,7 @@ class ThemeService extends ChangeNotifier {
           tabStripColor: Color(0xFFBAD5FF),
           explorer: Color(0xFFBAD5FF),
           innerFill: Color(0xFFBAD5FF),
+          debuggerFrame: Color(0xFFBAD5FF),
           gridColor: Color(0x293B6EA5),
           dotColor: Color(0x2B000000),
         );
@@ -714,6 +745,11 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x73000000),
           chrome: Color(0xFFE1EBE8),
           innerFill: Color(0xFFCAEBE3),
+          // The debugger sidebar's frame takes the Console's pale blue; the
+          // lists inside it take the editor's paper white.
+          debuggerFrame: Color(0xFFCAEBE3),
+          debuggerPanel: Color(0xFFF3F3F1),
+          debuggerField: Color(0xFFFFFFFF),
           tabStripColor: Color(0xFFCAEBE3),
           consoleTextBump: 1,
           headingFont: 'LigaComicMono',
@@ -743,10 +779,10 @@ class ThemeService extends ChangeNotifier {
           text: Color(0xFF000000),
           error: Color(0xFFEF4444),
           secondaryText: Color(0xFF525252),
-          panelError: Color(0xFFC02020),
+          panelError: Color(0xFFA01818),
           menuActive: Color(0xFFFFE500),
           menuActiveText: Color(0xFF000000),
-          editorBackground: Color(0xFFDCE7FA),
+          editorBackground: Color(0xFFD1DBEE),
           editorText: Color(0xFF000000),
           editorSelection: Color(0xFFFFE500),
           textSelection: Color(0xFF99E6FF),
@@ -775,6 +811,11 @@ class ThemeService extends ChangeNotifier {
           consoleHeader: Color(0xFF4338CA),
           consoleHeaderText: Color(0xFFFFFFFF),
           consoleHeaderShadow: Color(0xFFFFE500),
+          debuggerPanel: Color(0xFFD1DBEE),
+          debuggerTitle: Color(0xFFFFE500),
+          debuggerHeader: Color(0xFF4338CA),
+          debuggerHeaderText: Color(0xFFFFFFFF),
+          debuggerField: Color(0xFFFFFFFF),
           solidShadows: true,
           tabGap: 6,
           // The whole window sits 3 px clear of its left edge.
@@ -890,6 +931,8 @@ class ThemeService extends ChangeNotifier {
           tabTop: 5,
           tabGap: 6,
           tabSpacing: 4,
+          tabStripLeft: 3,
+          tabStripRight: 3,
           columnMargin: 4,
           columnMarginAfter: 6,
           rowMarginAbove: 4,

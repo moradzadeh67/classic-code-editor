@@ -54,8 +54,10 @@ class TabBarWidget extends StatelessWidget {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  // The first tab stands clear of the frame.
-                  padding: const EdgeInsets.only(left: 2),
+                  // The first tab stands clear of the frame (Quest adds more).
+                  padding: EdgeInsets.only(
+                    left: 2 + ThemeService.instance.colors.tabStripLeft,
+                  ),
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
@@ -73,7 +75,8 @@ class TabBarWidget extends StatelessWidget {
                 // frame's top line.
                 padding: EdgeInsets.only(
                   left: 2,
-                  right: 2,
+                  // Quest adds room so the "+" clears the right border.
+                  right: 2 + ThemeService.instance.colors.tabStripRight,
                   top: ThemeService.instance.colors.stitchedLeather != null
                       ? ThemeService.instance.colors.tabTop
                       : 0,

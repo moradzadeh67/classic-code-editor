@@ -20,11 +20,37 @@ abstract final class PanelText {
   /// Color behind a panel title.
   static Color get titleBarFill => ThemeService.instance.colors.highlight;
 
+  /// Color behind the title of a panel inside the debugger sidebar.
+  static Color get debuggerTitleFill =>
+      ThemeService.instance.colors.debuggerTitle ?? titleBarFill;
+
   /// Panel title lettering.
   static Color get titleColor => ThemeService.instance.colors.text;
 
   /// List rows, labels and buttons.
   static Color get bodyColor => ThemeService.instance.colors.text;
+
+  /// The debugger sidebar's frame and tab row.
+  static Color get debuggerFrame =>
+      ThemeService.instance.colors.debuggerFrame ?? debuggerBackground;
+
+  /// Ground of the lists inside the debugger sidebar; the panel color when the
+  /// theme has none.
+  static Color get debuggerBackground =>
+      ThemeService.instance.colors.debuggerPanel ??
+      ThemeService.instance.colors.panel;
+
+  /// Fill of the debugger's text fields, white in Neon Concrete.
+  static Color get debuggerField =>
+      ThemeService.instance.colors.debuggerField ??
+      ThemeService.instance.colors.panel;
+
+  /// Band behind the DEBUGGER title and its lettering; the panel title band
+  /// and color when the theme has none.
+  static Color get debuggerHeader =>
+      ThemeService.instance.colors.debuggerHeader ?? titleBarFill;
+  static Color get debuggerHeaderText =>
+      ThemeService.instance.colors.debuggerHeaderText ?? titleColor;
 
   /// Dimmer text for hints and secondary information.
   static Color get secondaryColor => ThemeService.instance.colors.secondaryText;

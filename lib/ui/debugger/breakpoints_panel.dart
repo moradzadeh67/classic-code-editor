@@ -16,18 +16,19 @@ class BreakpointsPanel extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([debugger, ThemeService.instance]),
       builder: (context, _) {
-        final uiColors = ThemeService.instance.uiColors;
         final breakpoints = debugger.breakpoints;
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.sunken(
+            backgroundColor: PanelText.debuggerBackground,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
                 height: PanelText.titleBarHeight,
                 padding: const EdgeInsets.only(left: 8, right: 4),
-                color: PanelText.titleBarFill,
+                color: PanelText.debuggerTitleFill,
                 child: Row(
                   children: [
                     Expanded(

@@ -71,13 +71,14 @@ class _BytesPanelState extends State<BytesPanel> {
         EditorSettingsService.instance,
       ]),
       builder: (context, _) {
-        final ui = ThemeService.instance.uiColors;
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: ui['panel']),
+          decoration: RetroBorder.sunken(
+            backgroundColor: PanelText.debuggerBackground,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _inputRow(ui),
+              _inputRow(),
               _controlRow(),
               _labelRow(),
               Expanded(child: _body()),
@@ -88,11 +89,13 @@ class _BytesPanelState extends State<BytesPanel> {
     );
   }
 
-  Widget _inputRow(Map<String, Color> ui) {
+  Widget _inputRow() {
     return Padding(
       padding: const EdgeInsets.all(4),
       child: Container(
-        decoration: RetroBorder.sunken(backgroundColor: ui['panel']),
+        decoration: RetroBorder.sunken(
+          backgroundColor: PanelText.debuggerField,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: TextField(
           key: const ValueKey<String>('bytes-expression'),

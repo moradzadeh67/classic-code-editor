@@ -21,19 +21,20 @@ class CallStackPanel extends StatelessWidget {
         EditorSettingsService.instance,
       ]),
       builder: (context, _) {
-        final uiColors = ThemeService.instance.uiColors;
         final isActive = debugger.state != DebugState.inactive;
         final callStack = debugger.callStack;
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.sunken(
+            backgroundColor: PanelText.debuggerBackground,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
                 height: PanelText.titleBarHeight,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                color: PanelText.titleBarFill,
+                color: PanelText.debuggerTitleFill,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Call Stack',

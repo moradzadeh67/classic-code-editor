@@ -149,12 +149,10 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
     return ListenableBuilder(
       listenable: ThemeService.instance,
       builder: (context, _) {
-        final uiColors = ThemeService.instance.uiColors;
-
         return Container(
           width: widget.width,
           decoration: RetroBorder.panel(
-            backgroundColor: uiColors['panel'],
+            backgroundColor: PanelText.debuggerFrame,
             raised: true,
           ),
           child: Column(
@@ -164,19 +162,21 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
               Container(
                 height: PanelText.titleBarHeight,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                color: PanelText.titleBarFill,
+                color: PanelText.debuggerHeader,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'DEBUGGER',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: PanelText.title,
+                  style: PanelText.title.copyWith(
+                    color: PanelText.debuggerHeaderText,
+                  ),
                 ),
               ),
               // Sub-tabs for Debugger panels
               Container(
                 padding: const EdgeInsets.all(4),
-                color: uiColors['panel'],
+                color: PanelText.debuggerFrame,
                 child: Row(
                   children: [
                     for (var i = 0; i < tabs.length; i++) ...[

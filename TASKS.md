@@ -2792,6 +2792,11 @@ T1.6 (the stop snapshot is lost after output without a newline).
 - **Open:** hand check of the Bytes tab in the app.
 - **Next:** session J (T4.1, T4.2).
 
+### Next small task (asked by the user, 2026-12-30)
+- **Pin the window:** a button with only a pin icon that keeps the app window on top of other
+  apps (pressed = pinned). Place it next to the Theme button on the toolbar. No new package
+  expected (a small native macOS channel).
+
 ### Later ideas (asked by the user, 2026-12-30; only after phase 6, not approved for work)
 - **Typing sparkles:** tiny stars scatter around the caret while typing, like a magic wand.
 - **Typing shake:** the screen shakes while writing code; faster typing shakes more.
@@ -2803,3 +2808,16 @@ T1.6 (the stop snapshot is lost after output without a newline).
   a man in a black shirt slides in from the right toward the middle, shouts "Hooti!" and leaves.
   In the spirit of old fighting games, but an original character and original sound (no Mortal
   Kombat art, audio or real person's likeness). Optional, off by default.
+
+### Theme tweaks after session I (asked by the user)
+- **Done:** Neon Concrete: editor, Console and input line 5% darker (`#D1DBEE`); the debugger
+  sidebar has the Console's indigo header and light blue fill. Hand Drawn: the debugger fill is
+  the Console's pale blue (`#CAEBE3`). Quest: 3 px more before the first editor tab and after "+".
+- **Checked:** `flutter analyze` clean, `flutter test` 1108 passed / 22 skipped.
+- **Bytes hand check:** the dump works in the app; the changed-byte mark is still to be seen.
+  It only shows for bytes that were already on screen at the previous stop.
+- Sketchbook: the debugger's outer frame and tab row use the Console and explorer blue
+  (`#BAD5FF`); the panel inside keeps its own color.
+- Hand Drawn: inside the debugger's panels the ground is the editor's white (`#F3F3F1`); the
+  yellow title bars and the blue outer frame stay.
+- Neon Concrete: the title bar of the debugger's panels (Call Stack and the like) is yellow.

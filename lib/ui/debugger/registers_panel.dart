@@ -56,19 +56,20 @@ class RegistersPanel extends StatelessWidget {
         EditorSettingsService.instance,
       ]),
       builder: (context, _) {
-        final uiColors = ThemeService.instance.uiColors;
         final isActive = debugger.state != DebugState.inactive;
         final registers = debugger.variables;
 
         return Container(
-          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.sunken(
+            backgroundColor: PanelText.debuggerBackground,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
                 height: PanelText.titleBarHeight,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                color: PanelText.titleBarFill,
+                color: PanelText.debuggerTitleFill,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Registers',
