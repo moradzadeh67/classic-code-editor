@@ -10,13 +10,12 @@ enum Overrun {
   bottomLeftDown,
 }
 
-/// Which corners of which bottom tab were drawn a little too far. Only six in
+/// Which corners of which bottom tab were drawn a little too far. Only five in
 /// all, so that it looks done by hand rather than patterned.
 const Map<String, List<(Overrun, double)>> kTabOverruns = {
   'Console': [(Overrun.topRightAlong, 8)],
   'Diagnostics': [(Overrun.bottomRightDown, 4)],
   'Terminal': [(Overrun.bottomLeftAlong, 5.5)],
-  'Watch': [(Overrun.topLeftAlong, 5)],
   'Source Control': [(Overrun.topRightUp, 4), (Overrun.bottomLeftDown, 4)],
 };
 

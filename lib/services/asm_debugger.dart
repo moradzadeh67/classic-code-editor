@@ -352,12 +352,19 @@ class AsmDebugger extends CDebugger {
 
   @override
   void handleStdoutLine(String line) {
-    if (line.startsWith(CDebugger.snapshotMarker)) {
-      final jsonPayload = line.substring(CDebugger.snapshotMarker.length);
-      _handleAsmSnapshot(jsonPayload);
+    final marker = line.indexOf(CDebugger.snapshotMarker);
+    if (marker != -1) {
+      if (marker > 0) _handleOutputLine(line.substring(0, marker));
+      _handleAsmSnapshot(
+        line.substring(marker + CDebugger.snapshotMarker.length),
+      );
       return;
     }
+    _handleOutputLine(line);
+  }
 
+  /// Handles one ordinary lldb stdout line (everything but the stop marker).
+  void _handleOutputLine(String line) {
     final breakpointId = CDebugger.parseBreakpointId(line);
     if (breakpointId != null) {
       if (awaitingEntryBreakpointId) {

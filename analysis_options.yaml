@@ -16,8 +16,6 @@ analyzer:
     # `tool/` holds developer-only scratch scripts that report results to the
     # console on purpose, so `avoid_print` does not apply there.
     - tool/**
-    - web/**
-    - android/**
     - windows/**
 
 linter:

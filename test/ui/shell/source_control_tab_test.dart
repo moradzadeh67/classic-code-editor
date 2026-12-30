@@ -129,7 +129,7 @@ void main() {
     expect(find.byKey(const Key('git-branch-header')), findsOneWidget);
   });
 
-  testWidgets('selectBottomTab(4) selects Source Control from outside', (
+  testWidgets('selectBottomTab(BottomTab.sourceControl) selects Source Control from outside', (
     tester,
   ) async {
     final key = GlobalKey<PanelLayoutState>();
@@ -161,7 +161,7 @@ void main() {
     );
     await tester.pump();
 
-    key.currentState!.selectBottomTab(4);
+    key.currentState!.selectBottomTab(BottomTab.sourceControl);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('source-control-panel')), findsOneWidget);

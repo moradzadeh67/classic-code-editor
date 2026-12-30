@@ -377,11 +377,17 @@ class CDebugger extends BaseDebugger {
   void handleStdoutLine(String line) => _onStdoutLine(line);
 
   void _onStdoutLine(String line) {
-    if (line.startsWith(snapshotMarker)) {
-      _handleSnapshot(line.substring(snapshotMarker.length));
+    final marker = line.indexOf(snapshotMarker);
+    if (marker != -1) {
+      if (marker > 0) _handleOutputLine(line.substring(0, marker));
+      _handleSnapshot(line.substring(marker + snapshotMarker.length));
       return;
     }
+    _handleOutputLine(line);
+  }
 
+  /// Handles one ordinary lldb stdout line (everything but the stop marker).
+  void _handleOutputLine(String line) {
     final breakpointId = parseBreakpointId(line);
     if (breakpointId != null) {
       if (_awaitingEntryBreakpointId) {

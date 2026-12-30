@@ -154,10 +154,16 @@ class PythonDebugger extends BaseDebugger {
   void handleStdoutLine(String line) => _onStdoutLine(line);
 
   void _onStdoutLine(String line) {
-    if (line.startsWith(pauseMarker)) {
-      _handlePause(line.substring(pauseMarker.length));
+    final marker = line.indexOf(pauseMarker);
+    if (marker != -1) {
+      if (marker > 0) _handleOutputLine(line.substring(0, marker));
+      _handlePause(line.substring(marker + pauseMarker.length));
       return;
     }
+    _handleOutputLine(line);
+  }
+
+  void _handleOutputLine(String line) {
     if (line.trim().isEmpty) return;
     emitOutput(line);
   }

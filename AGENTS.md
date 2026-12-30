@@ -266,12 +266,10 @@ lib/
 │   │   ├── retro_border.dart        (raised/sunken/flat, BorderRadius.zero)
 │   │   ├── retro_button.dart        (fixed 22px, Arial 12/w500)
 │   │   ├── notebook_paper.dart      (ruled-paper editor background)
-│   │   ├── retro_panel.dart
 │   │   ├── retro_theme.dart         (ThemeData + global TextTheme)
 │   │   ├── syntax_colors.dart       (per-theme syntax palette)
 │   │   ├── language_logo.dart       (per-language icon + vector fallback)
-│   │   ├── retro_about_dialog.dart  (showRetroAboutDialog — 3 tabs)
-│   │   └── retro_watch_window.dart  (variables watch window)
+│   │   └── retro_about_dialog.dart  (showRetroAboutDialog — 3 tabs)
 │   │
 │   ├── shell/ ← IDE shell
 │   │   ├── ide_shell.dart           (layout + theme-aware rebuild root)
@@ -323,7 +321,6 @@ lib/
 │   ├── unsaved_buffer_workspace.dart (temp workspace for untitled buffers)
 │   ├── terminal_service.dart        (shell commands)
 │   ├── editor_settings_service.dart (font-size persistence + ChangeNotifier)
-│   ├── debug_service.dart           (live variable watcher)
 │   ├── base_debugger.dart           (abstract debugger contract + output stream)
 │   ├── dart_debugger.dart           (Dart VM Service debugger)
 │   ├── python_debugger.dart         (Python sys.settrace debugger)
@@ -358,7 +355,6 @@ lib/
     ├── completion_edit_applier.dart (apply completion TextEdits to a buffer)
     ├── dart_snippets.dart           (built-in snippets: Dart/Flutter + `main` per language)
     ├── snippet_expander.dart        (LSP snippet syntax → text + caret)
-    ├── dart_highlighter.dart
     ├── json_rpc_client.dart
     ├── line_edit.dart               (pure: duplicate / move / delete lines, caret jumps)
     ├── bracket_match.dart           (pure: the bracket pair at the caret)

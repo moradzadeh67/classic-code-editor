@@ -527,7 +527,6 @@ lib/
 │   ├── c_debugger.dart              → C/C++ debugger (clang + lldb)
 │   ├── dart_debugger.dart           → Dart debugger (VM Service)
 │   ├── dart_runner_service.dart     → Execute Dart code
-│   ├── debug_service.dart           → Live variable watcher
 │   ├── debugger_environment.dart    → Test seam (real-process gate)
 │   ├── debugger_factory.dart        → Language → debugger dispatch
 │   ├── debugger_manager.dart        → Active debugger follows the active tab
@@ -561,7 +560,6 @@ lib/
     ├── toggle_comment.dart          → Toggle line comment (pure)
     ├── python_indent_repair.dart    → Fix slightly wrong Python indentation (pure)
     ├── completion_filter.dart
-    ├── dart_highlighter.dart
     ├── json_rpc_client.dart
     ├── multi_language_highlighter.dart
     └── vm_service_client.dart

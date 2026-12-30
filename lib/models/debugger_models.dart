@@ -72,14 +72,3 @@ class StackFrame {
 
 /// The current state of the debugger.
 enum DebugState { inactive, running, paused, stopped }
-
-/// Represents an event from the debugger.
-class DebugEvent {
-  final String type;
-  final String message;
-
-  DebugEvent({required this.type, required this.message});
-
-  @override
-  String toString() => 'DebugEvent($type: $message)';
-}

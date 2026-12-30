@@ -11,7 +11,6 @@ import '../../models/debugger_models.dart';
 import '../../services/base_debugger.dart';
 import '../../services/theme_service.dart';
 import '../../services/dart_runner_service.dart';
-import '../../services/debug_service.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/file_service.dart';
 import '../../services/git_controller.dart';
@@ -117,7 +116,7 @@ class _IDEShellState extends State<IDEShell> {
       _showConsole = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _panelLayoutKey.currentState?.selectBottomTab(4);
+      _panelLayoutKey.currentState?.selectBottomTab(BottomTab.sourceControl);
     });
   }
 
@@ -473,7 +472,7 @@ class _IDEShellState extends State<IDEShell> {
       return;
     }
     setState(() => _showConsole = true);
-    layout?.selectBottomTab(1);
+    layout?.selectBottomTab(BottomTab.diagnostics);
   }
 
   /// A collapsed panel may have held the focus, and the shell's shortcuts only
@@ -596,12 +595,6 @@ class _IDEShellState extends State<IDEShell> {
 
   Future<void> _handleRun() async {
     _flushPendingDocumentChange();
-    // Keep the toolbar's Watch extraction now that every Run entry point goes
-    // through here.
-    final content = _fileService.activeTab?.content ?? '';
-    if (content.isNotEmpty) {
-      DebugService.instance.parseAndExtractVariables(content);
-    }
     // runActiveFile awaits [_dartRunnerService.beforeRun] (the save below).
     _dartRunnerService.runActiveFile(_fileService);
   }

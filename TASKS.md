@@ -2649,3 +2649,19 @@ language, T1.4 the debugger splitter resizes the sidebar. `flutter analyze` clea
 T1.5 (breakpoint dot and diagnostic square do not fit the gutter strip);
 T1.6 (the stop snapshot is lost after output without a newline).
 **Next:** hand check, then session C (T2.1, T2.2).
+
+### T1.6: stop snapshot lost after output without a newline (2026-12-30)
+- **Done:** the C, ARM64 and Python debuggers find the stop marker anywhere in a line; the text
+  before it is handled as ordinary output. `flutter analyze` clean; a temporary protocol probe
+  (deleted) passed for C and Python.
+- **Open:** hand check in the app; full `flutter test` and the real animate test at the end of
+  the session. T1.7: a prompt without a newline stays hidden until the next newline.
+- **Next:** session C (`docs/prompts/session_c_deepseek.md`).
+
+### T2.1 and T2.2: cleanup and removal of the fake Watch (2026-12-30)
+- **Done:** unused files (24 MB) and dead code moved to `~/.Trash/classic_code_editor_cleanup`;
+  the Watch tab and `DebugService` removed; bottom tabs are the `BottomTab` enum. T1.6 was also
+  checked with real lldb. `flutter analyze` clean, `flutter test` 1043 passed / 18 skipped, real
+  animate test 5 passed, `flutter build macos` passed.
+- **Open:** T1.1, T1.5, T1.7, hand check of T1.3.
+- **Next:** session D (T2.3, T2.4).

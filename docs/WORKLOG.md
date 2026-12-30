@@ -20,6 +20,9 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| DeepSeek v4.1 Flash (از طریق `opencode run`) + Claude | جلسهٔ C تمام شد؛ جابه‌جایی فایل‌ها به سطل زباله با Claude | کانفیگ، `lib/ui/shell/`، `debugger_models.dart`، `AGENTS.md`، `README.md` | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۳ تست موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، build موفق |
+| DeepSeek | T1.6: نشانهٔ توقف وسط سطر هم پذیرفته می‌شود | `c_debugger.dart`، `asm_debugger.dart`، `python_debugger.dart` | diff خوانده شد، `analyze` تمیز، آزمایش موقت C و Python درست؛ تست دستی و کل تست‌ها مانده |
+| Claude | پرامت T1.6 و جلسهٔ C برای DeepSeek (اول T1.6؛ جلسهٔ C بعد از بررسی آن) | `docs/prompts/t1_6_deepseek.md`، `session_c_deepseek.md` | کد تغییر نکرده |
 | Claude | T1.1: ادیتور تنها با Monaco 16، عرض ۲۶۰ تا ۷۶۰: خطا دیده نشد (بدون سایدبار و نشست دیباگ) | اسکریپت موقت، پاک شد | بله |
 | DeepSeek Flash | T1.2 متن `char *`، T1.3 منوی Run | `c_debugger.dart`، `ide_shell.dart`، `retro_menu_bar.dart` | diff خوانده شد، `analyze` تمیز؛ دستی و تست‌ها اجرا نشده |
 | Haiku | T1.1: علت را ثابت نکرد و «سطر خالی» قبلی را پس گرفت (اندازه‌گیری غلط) | فقط فایل‌های موقت، پاک شدند | `git status` بررسی شد |

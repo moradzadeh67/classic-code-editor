@@ -35,7 +35,6 @@ import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_theme.dart';
-import '../retro/retro_watch_window.dart';
 import '../retro/language_logo.dart';
 import '../tux/tux_status_monitor.dart';
 import 'retro_menu_item.dart';
@@ -60,6 +59,9 @@ const Key kLanguageDropdownKey = ValueKey<String>('language-dropdown');
 const Key kLanguageDropdownLabelKey = ValueKey<String>(
   'language-dropdown-label',
 );
+
+/// The tabs of the bottom panel, in display order.
+enum BottomTab { console, diagnostics, terminal, sourceControl }
 
 /// Every value the language dropdown offers, in display order.
 const List<String> kLanguageOptions = [
@@ -162,17 +164,17 @@ class PanelLayoutState extends State<PanelLayout> {
   final GlobalKey _explorerSplitterKey = GlobalKey();
   final GlobalKey _debuggerSplitterKey = GlobalKey();
   final GlobalKey _consoleSplitterKey = GlobalKey();
-  int _activeBottomTab =
-      0; // 0: Console, 1: Diagnostics, 2: Terminal, 3: Watch, 4: Source Control
+  BottomTab _activeBottomTab = BottomTab.console;
 
   /// Whether the Diagnostics tab is the selected bottom tab.
-  bool get isDiagnosticsTabSelected => _activeBottomTab == 1;
+  bool get isDiagnosticsTabSelected =>
+      _activeBottomTab == BottomTab.diagnostics;
 
-  /// Switches the active bottom tab to [index].
-  void selectBottomTab(int index) {
+  /// Switches the active bottom tab to [tab].
+  void selectBottomTab(BottomTab tab) {
     if (mounted) {
       setState(() {
-        _activeBottomTab = index;
+        _activeBottomTab = tab;
       });
     }
   }
@@ -677,28 +679,28 @@ class PanelLayoutState extends State<PanelLayout> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      _buildTabButton('Console', _activeBottomTab == 0, () {
-                        setState(() => _activeBottomTab = 0);
-                      }),
+                      _buildTabButton(
+                        'Console',
+                        _activeBottomTab == BottomTab.console,
+                        () => selectBottomTab(BottomTab.console),
+                      ),
                       SizedBox(width: tabGap),
-                      _buildTabButton('Diagnostics', _activeBottomTab == 1, () {
-                        setState(() => _activeBottomTab = 1);
-                      }),
+                      _buildTabButton(
+                        'Diagnostics',
+                        _activeBottomTab == BottomTab.diagnostics,
+                        () => selectBottomTab(BottomTab.diagnostics),
+                      ),
                       SizedBox(width: tabGap),
-                      _buildTabButton('Terminal', _activeBottomTab == 2, () {
-                        setState(() => _activeBottomTab = 2);
-                      }),
-                      SizedBox(width: tabGap),
-                      _buildTabButton('Watch', _activeBottomTab == 3, () {
-                        setState(() => _activeBottomTab = 3);
-                      }),
+                      _buildTabButton(
+                        'Terminal',
+                        _activeBottomTab == BottomTab.terminal,
+                        () => selectBottomTab(BottomTab.terminal),
+                      ),
                       SizedBox(width: tabGap),
                       _buildTabButton(
                         'Source Control',
-                        _activeBottomTab == 4,
-                        () {
-                          setState(() => _activeBottomTab = 4);
-                        },
+                        _activeBottomTab == BottomTab.sourceControl,
+                        () => selectBottomTab(BottomTab.sourceControl),
                       ),
                     ],
                   ),
@@ -771,27 +773,28 @@ class PanelLayoutState extends State<PanelLayout> {
     return Column(
       children: [
         Expanded(
-          child: _activeBottomTab == 0
-              ? ConsolePanel(dartRunnerService: widget.dartRunnerService)
-              : _activeBottomTab == 1
-              ? DiagnosticsPanel(
-                  diagnostics: diagnosticsView.diagnostics,
-                  isAnalyzing: diagnosticsView.isAnalyzing,
-                  sourceLabel: diagnosticsView.sourceLabel,
-                )
-              : _activeBottomTab == 2
-              ? TerminalPanel(terminalService: widget.terminalService)
-              : _activeBottomTab == 3
-              ? const RetroWatchWindow()
-              : widget.gitController != null
-              ? SourceControlPanel(
-                  gitController: widget.gitController!,
-                  dartRunnerService: widget.dartRunnerService,
-                  fileService: widget.fileService,
-                  explorerService: widget.explorerService,
-                  onOpenFile: widget.onOpenFile,
-                )
-              : const SizedBox.shrink(),
+          child: switch (_activeBottomTab) {
+            BottomTab.console => ConsolePanel(
+              dartRunnerService: widget.dartRunnerService,
+            ),
+            BottomTab.diagnostics => DiagnosticsPanel(
+              diagnostics: diagnosticsView.diagnostics,
+              isAnalyzing: diagnosticsView.isAnalyzing,
+              sourceLabel: diagnosticsView.sourceLabel,
+            ),
+            BottomTab.terminal => TerminalPanel(
+              terminalService: widget.terminalService,
+            ),
+            BottomTab.sourceControl => widget.gitController != null
+                ? SourceControlPanel(
+                    gitController: widget.gitController!,
+                    dartRunnerService: widget.dartRunnerService,
+                    fileService: widget.fileService,
+                    explorerService: widget.explorerService,
+                    onOpenFile: widget.onOpenFile,
+                  )
+                : const SizedBox.shrink(),
+          },
         ),
       ],
     );

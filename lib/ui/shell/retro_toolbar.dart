@@ -6,7 +6,6 @@ import '../../services/analyzer_service.dart';
 import '../../services/theme_service.dart';
 import '../../services/base_debugger.dart';
 import '../../services/debug_animator.dart';
-import '../../services/debug_service.dart';
 import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
 import '../retro/retro_border.dart';
@@ -93,7 +92,6 @@ class RetroToolbar extends StatelessWidget {
             return;
           }
           debugPrint('Run button clicked, executing code...');
-          DebugService.instance.parseAndExtractVariables(content);
           // The active tab's own selection, so another tab's dropdown value
           // can never leak into this buffer.
           dartRunnerService?.runCode(
