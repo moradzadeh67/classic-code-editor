@@ -8,6 +8,7 @@ import '../../models/language_config.dart';
 import '../../services/dart_runner_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/diagnostics_source.dart';
+import '../../services/watch_service.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/tux_status_service.dart';
 import '../../services/lsp_service.dart';
@@ -23,6 +24,7 @@ import '../terminal/terminal_panel.dart';
 import '../debugger/debugger_sidebar.dart';
 import '../debugger/live_values_controller.dart';
 import '../debugger/live_values_panel.dart';
+import '../debugger/watch_panel.dart';
 import '../explorer/file_explorer_panel.dart';
 import '../player/player_strip.dart';
 import '../player/player_view.dart';
@@ -37,6 +39,7 @@ import '../retro/retro_button.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_theme.dart';
 import '../retro/language_logo.dart';
+import 'base_converter_gauge.dart';
 import '../tux/tux_status_monitor.dart';
 import 'retro_menu_item.dart';
 import 'vertical_splitter.dart';
@@ -55,6 +58,9 @@ const Key kBottomExpandKey = ValueKey<String>('bottom-expand');
 const Key kExplorerExpandFootKey = ValueKey<String>('explorer-expand-foot');
 const Key kBottomExpandLeftKey = ValueKey<String>('bottom-expand-left');
 
+/// Key of the bottom tab row (the 44 px header above the Console area).
+const Key kBottomTabRowKey = ValueKey<String>('bottom-tab-row');
+
 /// Keys of the compact language selector, for widget tests and tooling.
 const Key kLanguageDropdownKey = ValueKey<String>('language-dropdown');
 const Key kLanguageDropdownLabelKey = ValueKey<String>(
@@ -62,7 +68,7 @@ const Key kLanguageDropdownLabelKey = ValueKey<String>(
 );
 
 /// The tabs of the bottom panel, in display order.
-enum BottomTab { console, diagnostics, terminal, sourceControl }
+enum BottomTab { console, diagnostics, terminal, sourceControl, watch }
 
 /// Every value the language dropdown offers, in display order.
 const List<String> kLanguageOptions = [
@@ -125,6 +131,10 @@ class PanelLayout extends StatefulWidget {
   /// menu and this layout). When null the layout keeps its own.
   final LiveValuesController? liveValues;
 
+  /// The expressions of the Watch tab, owned by the shell. When null the tab
+  /// keeps its own (empty, not attached to any debugger).
+  final WatchService? watchService;
+
   const PanelLayout({
     super.key,
     required this.showFileExplorer,
@@ -149,6 +159,7 @@ class PanelLayout extends StatefulWidget {
     this.editorKey,
     this.onCaretChanged,
     this.liveValues,
+    this.watchService,
   });
 
   @override
@@ -194,6 +205,9 @@ class PanelLayoutState extends State<PanelLayout> {
   }
 
   final PlayerViewController _player = PlayerViewController.instance;
+
+  final WatchService _ownWatch = WatchService();
+  WatchService get _watch => widget.watchService ?? _ownWatch;
 
   void _onPlayerViewChanged() {
     if (mounted) setState(() {});
@@ -257,6 +271,7 @@ class PanelLayoutState extends State<PanelLayout> {
     _live.attach(null);
     _player.removeListener(_onPlayerViewChanged);
     _ownLiveValues.dispose();
+    _ownWatch.dispose();
     super.dispose();
   }
 
@@ -350,7 +365,9 @@ class PanelLayoutState extends State<PanelLayout> {
         ? _explorerStripWidth + 2
         : 0.0;
     final chrome =
-        colors.columnMargin + colors.splitterWidth + colors.columnMargin;
+        colors.columnMargin +
+        colors.splitterWidth +
+        (colors.columnMarginAfter ?? colors.columnMargin);
     final available =
         constraints.maxWidth - explorer - chrome - _minEditorWidth;
     return math.min(_debuggerWidth, math.max(0.0, available));
@@ -484,7 +501,9 @@ class PanelLayoutState extends State<PanelLayout> {
                         onDragUpdate: _onDebuggerResize,
                       ),
                       SizedBox(
-                        width: ThemeService.instance.colors.columnMargin,
+                        width:
+                            ThemeService.instance.colors.columnMarginAfter ??
+                            ThemeService.instance.colors.columnMargin,
                       ),
                     ],
                     // Editor area with TabBar above CodeEditorPanel
@@ -691,6 +710,7 @@ class PanelLayoutState extends State<PanelLayout> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
+          key: kBottomTabRowKey,
           height: 44,
           color: RetroColors.chrome,
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -731,10 +751,20 @@ class PanelLayoutState extends State<PanelLayout> {
                         _activeBottomTab == BottomTab.sourceControl,
                         () => selectBottomTab(BottomTab.sourceControl),
                       ),
+                      SizedBox(width: tabGap),
+                      _buildTabButton(
+                        'Watch',
+                        _activeBottomTab == BottomTab.watch,
+                        () => selectBottomTab(BottomTab.watch),
+                      ),
                     ],
                   ),
                 ),
               ),
+              // Pinned outside the scroll view: the Base Converter gauge stays
+              // visible however many tabs the strip holds.
+              const SizedBox(width: 6),
+              BaseConverterGauge(),
               // The area stays while the visualizer sits in it, so there is
               // nothing to collapse then.
               if (widget.onToggleConsole != null &&
@@ -837,6 +867,10 @@ class PanelLayoutState extends State<PanelLayout> {
                       explorerService: widget.explorerService,
                       onOpenFile: widget.onOpenFile,
                     )
+                  : const SizedBox.shrink(),
+            BottomTab.watch =>
+              widget.debugger != null
+                  ? WatchPanel(debugger: widget.debugger!, watch: _watch)
                   : const SizedBox.shrink(),
           },
         ),

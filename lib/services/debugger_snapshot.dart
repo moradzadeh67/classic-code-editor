@@ -26,11 +26,16 @@ class DebugSnapshot {
     required this.variables,
     required this.stack,
     this.returned,
+    this.watches,
   });
 
   /// The function that returned just before this stop, if the runtime told us
   /// (`"returned": {"function": ..., "value": ...}`).
   final ReturnValue? returned;
+
+  /// Evaluated watch expressions, or null when the payload has no `watches`
+  /// key (which stays different from a present but empty list).
+  final List<WatchResult>? watches;
 
   final String filePath;
   final int line;
@@ -40,6 +45,42 @@ class DebugSnapshot {
 
   /// Matches a decimal integer: optional minus, digits, nothing else.
   static final RegExp _decimalInteger = RegExp(r'^-?\d+$');
+
+  /// Parses the optional `watches` array from a decoded payload.
+  ///
+  /// Returns null when [decoded] is not a map or has no `watches` key. An entry
+  /// without a string `expr` is skipped, and a malformed optional field drops
+  /// only that field.
+  static List<WatchResult>? parseWatches(Object? decoded) {
+    if (decoded is! Map || !decoded.containsKey('watches')) return null;
+    final rawWatches = decoded['watches'];
+    final watches = <WatchResult>[];
+    if (rawWatches is List) {
+      for (final entry in rawWatches) {
+        if (entry is! Map) continue;
+        final expression = entry['expr'];
+        if (expression is! String) continue;
+        final value = entry['value'];
+        final type = entry['type'];
+        final raw = entry['raw'];
+        final size = entry['size'];
+        final signed = entry['signed'];
+        final error = entry['error'];
+        watches.add(
+          WatchResult(
+            expression: expression,
+            value: value is String ? value : '',
+            type: type is String ? type : '',
+            raw: raw is String && _decimalInteger.hasMatch(raw) ? raw : null,
+            size: size is int && size > 0 ? size : null,
+            signed: signed is bool ? signed : null,
+            error: error is String ? error : null,
+          ),
+        );
+      }
+    }
+    return watches;
+  }
 
   /// Decodes a snapshot payload; returns `null` when it is missing or malformed
   /// so callers can report it gracefully instead of throwing in a callback.
@@ -113,6 +154,7 @@ class DebugSnapshot {
         variables: variables,
         stack: stack,
         returned: returned,
+        watches: parseWatches(decoded),
       );
     } catch (e) {
       debugPrint('[DebugSnapshot] Malformed payload: $e');

@@ -8,7 +8,7 @@ void main() {
       final m = EditorMetrics.standard;
       expect(m.fontSize, 13);
       expect(m.lineHeight, 19);
-      expect(m.gutterWidth, 58);
+      expect(m.gutterWidth, 61); // strip (26) + three digits + padding
       expect(m.markerSlotWidth, 22);
       expect(m.markerFontSize, 12);
       expect(m.lineNumberFontSize, 13);

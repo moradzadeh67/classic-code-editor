@@ -52,6 +52,49 @@ class Variable {
   }
 }
 
+/// The result of one watch expression at a debugger stop.
+///
+/// [value] and [type] stay empty until the engine answers; [error] carries
+/// either the refusal reason or the engine's evaluation error.
+class WatchResult {
+  /// The expression exactly as the user entered it.
+  final String expression;
+
+  /// Display text of the evaluated value.
+  final String value;
+
+  /// Type reported by the engine, when it knows one.
+  final String type;
+
+  /// The exact integer value as a decimal string, when the engine provided one.
+  final String? raw;
+
+  /// Byte size of the integer type, when the engine knows it.
+  final int? size;
+
+  /// Whether [raw] is a signed two's complement integer, when known.
+  final bool? signed;
+
+  /// Why the expression was refused or failed to evaluate, or null.
+  final String? error;
+
+  const WatchResult({
+    required this.expression,
+    this.value = '',
+    this.type = '',
+    this.raw,
+    this.size,
+    this.signed,
+    this.error,
+  });
+
+  @override
+  String toString() {
+    final suffix = error != null ? ' error=$error' : ' = "$value"';
+    return 'WatchResult($expression$suffix)';
+  }
+}
+
 /// What a function returned, shown by the Live Values panel as
 /// `add() → 21`.
 class ReturnValue {

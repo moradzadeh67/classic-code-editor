@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/watch_expression.dart';
 
 /// Shared base class for every language-specific debugger.
 ///
@@ -81,6 +83,102 @@ abstract class BaseDebugger extends ChangeNotifier {
   /// When true the debugger sidebar offers a Registers tab and makes it the
   /// default, and Live Values does not open by itself at session start.
   bool get showsRegisters => false;
+
+  /// Whether this debugger can evaluate watch expressions at a stop.
+  ///
+  /// Debuggers without an expression engine (for example ARM64 assembly) keep
+  /// the default false.
+  bool get supportsWatch => false;
+
+  /// The expression syntax [watchRefusal] checks for this debugger.
+  WatchLanguage get watchLanguage => WatchLanguage.c;
+
+  List<String> _watchExpressions = const <String>[];
+  List<WatchResult> _watchResults = const <WatchResult>[];
+
+  /// The watch expressions last given to [setWatchExpressions], in order.
+  List<String> get watchExpressions => List.unmodifiable(_watchExpressions);
+
+  /// One result per expression in [watchExpressions], in the same order.
+  List<WatchResult> get watchResults => List.unmodifiable(_watchResults);
+
+  /// Replaces the watch expressions and prepares empty results for them.
+  ///
+  /// A refused expression carries its refusal in [WatchResult.error]; the
+  /// others stay empty until the engine answers. Subclasses are notified
+  /// through [onWatchExpressionsChanged] so they can update the engine.
+  void setWatchExpressions(List<String> expressions) {
+    _watchExpressions = List<String>.of(expressions);
+    _watchResults = _emptyWatchResults();
+    onWatchExpressionsChanged();
+    notifyListeners();
+  }
+
+  /// Called after [setWatchExpressions] stored the new list and results.
+  ///
+  /// The default does nothing; concrete debuggers override it to send
+  /// [encodeWatches] to their runtime.
+  @protected
+  void onWatchExpressionsChanged() {}
+
+  /// The allowed watch expressions as JSON, UTF-8 encoded and then written as
+  /// lower-case hexadecimal.
+  ///
+  /// Refused expressions are left out so they never reach the debugger.
+  @protected
+  String encodeWatches() {
+    final allowed = <String>[];
+    for (final expression in _watchExpressions) {
+      if (watchRefusal(expression, watchLanguage) == null) {
+        allowed.add(expression);
+      }
+    }
+    final bytes = utf8.encode(jsonEncode(allowed));
+    final buffer = StringBuffer();
+    for (final byte in bytes) {
+      buffer.write(byte.toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
+  }
+
+  /// Publishes the results returned by the engine.
+  ///
+  /// [watchResults] is rebuilt in [watchExpressions] order, matching entries
+  /// by expression text; refused expressions keep their refusal and expressions
+  /// the engine did not answer for stay empty. Does not notify listeners.
+  @protected
+  void publishWatchResults(List<WatchResult> fromEngine) {
+    final byExpression = <String, WatchResult>{
+      for (final result in fromEngine) result.expression: result,
+    };
+    _watchResults = <WatchResult>[];
+    for (final expression in _watchExpressions) {
+      final refusal = watchRefusal(expression, watchLanguage);
+      if (refusal != null) {
+        _watchResults.add(WatchResult(expression: expression, error: refusal));
+      } else {
+        _watchResults.add(
+          byExpression[expression] ?? WatchResult(expression: expression),
+        );
+      }
+    }
+  }
+
+  /// Clears every watch result back to its empty state, keeping refusals.
+  ///
+  /// Does not notify listeners.
+  @protected
+  void clearWatchResults() {
+    _watchResults = _emptyWatchResults();
+  }
+
+  List<WatchResult> _emptyWatchResults() => <WatchResult>[
+    for (final expression in _watchExpressions)
+      WatchResult(
+        expression: expression,
+        error: watchRefusal(expression, watchLanguage),
+      ),
+  ];
 
   // Abstract methods that each language debugger must implement
   Future<void> startDebugging(String filePath, {String? content});

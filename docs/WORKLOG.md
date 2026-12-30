@@ -7,6 +7,12 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| Haiku (زیرعامل) | T3.3 موتور C/C++ | `c_debugger.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T3.3 موتور Python | `python_debugger.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T3.3 موتور Dart | `dart_debugger.dart`، `vm_service_client.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T3.3 تب Watch | `watch_panel.dart`، `panel_layout.dart`، `ide_shell.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T3.3 مرحلهٔ ۱ (جلسهٔ H) | `debugger_models.dart`، `base_debugger.dart`، `debugger_snapshot.dart`، `watch_expression.dart`، `watch_service.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T1.5 | `code_editor_panel.dart`، `editor_metrics.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek 1214 (OpenRouter) | تابع‌های T3.2/T3.5 | `utils/number_format.dart` و تستش | تمام شد؛ در بازبینی مستقل بررسی شد (ایرادی نبود)، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T3.1 (جلسهٔ G) | `debugger_models.dart`، `debugger_snapshot.dart`، `c_debugger.dart`، `python_debugger.dart`، `dart_debugger.dart`، `dart_value_format.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T3.2 (جلسهٔ G) | `debugger/live_values_*`، `editor_settings_service.dart` | تمام شد؛ بررسی شد، فایل‌ها آزادند |
@@ -30,6 +36,11 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| Haiku (۲ زیرعامل) + Claude | دکمهٔ مبدل به شکل نشانگر در ردیف تب‌های پایین؛ کوتاه‌کردن تست اعداد و حذف تست عکس Watch | `base_converter_gauge.dart`، `retro_toolbar.dart`، `panel_layout.dart`، تست‌ها | `analyze` و کل تست‌ها؛ اسکرین‌شات مرور شد |
+| Claude | پایان جلسهٔ H: دو ایراد بررسی انتساب (`u8'a'` و `=>` در Dart) اصلاح شد؛ `analyze` تمیز، ۱۱۳۲ موفق و ۲۱ رد‌شده، تست واقعی C/Python/Dart و Animate موفق | `watch_expression.dart` و تستش | بله |
+| Haiku (۴ زیرعامل موازی) | T3.3: موتورهای C/C++، Python، Dart و تب Watch | دیباگرها، `vm_service_client.dart`، `watch_panel.dart`، `panel_layout.dart`، `ide_shell.dart` | گزارش‌ها و بخشی از diff (شل و پنل) مرور شد؛ تست‌ها اجرا شد |
+| Haiku (زیرعامل) | T1.5: عرض ستون و فلش روی نقطه | `code_editor_panel.dart`، `editor_metrics.dart` و دو تست | diff نسخهٔ اول و یک اسکرین‌شات دیده شد؛ تست‌ها اجرا شد |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.3 مرحلهٔ ۱: قرارداد، مدل، بررسی انتساب، `WatchService` | `base_debugger.dart`، `watch_expression.dart`، `watch_service.dart` | diff خوانده شد |
 | Claude | پایان جلسهٔ G: `analyze` تمیز، ۱۰۹۲ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق | — | بله |
 | DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.5: پنجرهٔ مبدل مبنا، منوی Tools و دکمهٔ `0x`؛ نوار ابزار در پنجرهٔ باریک اسکرول می‌شود | `base_converter_dialog.dart`، `retro_toolbar.dart`، `retro_menu_bar.dart` | diff خوانده شد؛ اسکرین‌شات‌های `build/panel_shots/t35_*` |
 | DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.2: کلید DEC/HEX/BIN و نمای بیت | `debugger/live_values_*`، `editor_settings_service.dart` | diff خوانده شد؛ `analyze` تمیز، اسکرین‌شات‌های `build/panel_shots/t32_*` |

@@ -8,10 +8,7 @@ import '../../services/base_debugger.dart';
 import '../../services/debug_animator.dart';
 import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
-import '../retro/base_converter_dialog.dart';
-import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
-import '../retro/retro_button.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_toolbar_icons.dart';
 import '../debugger/live_values_controller.dart';
@@ -40,8 +37,6 @@ class RetroToolbar extends StatelessWidget {
   /// only Animate); null hides the button.
   final LiveValuesController? liveValues;
 
-  /// Tools > Base Converter...; defaults to opening the retro base converter.
-  final VoidCallback? onBaseConverter;
   final FileService? fileService;
   final AnalyzerService? analyzerService;
   final DartRunnerService? dartRunnerService;
@@ -62,7 +57,6 @@ class RetroToolbar extends StatelessWidget {
     this.debugger,
     this.animator,
     this.liveValues,
-    this.onBaseConverter,
     this.fileService,
     this.analyzerService,
     this.dartRunnerService,
@@ -115,8 +109,6 @@ class RetroToolbar extends StatelessWidget {
           dartRunnerService?.stopExecution();
           debugger?.stopDebugging();
         };
-    final baseConverterCallback =
-        onBaseConverter ?? () => showBaseConverterDialog(context);
 
     // 28px tall ≈ Delphi 6 toolbar (22px buttons + borders/padding). No
     // vertical padding; the 2px border leaves a 24px content region.
@@ -130,8 +122,10 @@ class RetroToolbar extends StatelessWidget {
       builder: (context, _) {
         final isDebugging = debugger?.state != DebugState.inactive;
         final animating = animator?.isAnimating ?? false;
-        // A pencil theme spreads its buttons a little more.
-        final extra = ThemeService.instance.colors.frame.pencilFill ? 3.0 : 0.0;
+        // A pencil or chalk theme spreads its buttons a little more: their
+        // hand-drawn frames and shadows would otherwise run together.
+        final frame = ThemeService.instance.colors.frame;
+        final extra = frame.pencilFill || frame.chalk ? 3.0 : 0.0;
         final animateButton =
             animator != null && debugger != null && debugger!.supportsAnimation
             ? <Widget>[
@@ -223,19 +217,6 @@ class RetroToolbar extends StatelessWidget {
                         iconType: RetroToolbarIconType.analyze,
                         tooltip: 'Analyze Code',
                         onPressed: analyzeCallback,
-                      ),
-                      SizedBox(width: 3 + extra),
-                      Tooltip(
-                        message: 'Base Converter',
-                        child: RetroButton(
-                          key: const ValueKey<String>('toolbar-baseConverter'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          onPressed: baseConverterCallback,
-                          child: Text('0x', style: PanelText.body),
-                        ),
                       ),
                       SizedBox(width: 5 + extra),
                       _buildSeparator(),

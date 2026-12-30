@@ -69,7 +69,15 @@ class TabBarWidget extends StatelessWidget {
               // tabs overflow, and it goes through the same `createNewFile`
               // path as File > New (one code path, no duplicate logic).
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                // In Quest the "+" comes down with the tabs, clear of the
+                // frame's top line.
+                padding: EdgeInsets.only(
+                  left: 2,
+                  right: 2,
+                  top: ThemeService.instance.colors.stitchedLeather != null
+                      ? ThemeService.instance.colors.tabTop
+                      : 0,
+                ),
                 child: Tooltip(
                   message: 'New File',
                   child: RetroButton(

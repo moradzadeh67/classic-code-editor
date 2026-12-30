@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/watch_expression.dart';
 import 'base_debugger.dart';
 import 'tool_path_resolver.dart';
 import 'debugger_environment.dart';
@@ -48,6 +49,10 @@ class CDebugger extends BaseDebugger {
 
   /// Prefix the lldb helper uses for its structured stop notifications.
   static const String snapshotMarker = '@@BORLAND_SNAP ';
+
+  /// Prefix of the line `borland_watch` prints when the watch results are
+  /// evaluated while the program is stopped.
+  static const String watchMarker = '@@BORLAND_WATCH ';
 
   /// Compilers and debugger used for a session (overridable for tests).
   final String clangPath;
@@ -105,6 +110,11 @@ class CDebugger extends BaseDebugger {
   final List<int> _lldbBreakpointIds = [];
   bool _disposed = false;
   bool _exitHandled = false;
+
+  /// True once the configure unit (which imports the helper and sends the
+  /// watch list) has been queued. A watch change before that point is covered
+  /// by the configure unit, and must not reach lldb before the helper exists.
+  bool _watchEngineReady = false;
 
   /// lldb's `LLDB_INVALID_LINE_NUMBER`. Stops with no debug information report
   /// this instead of a real line, and such a stop happens at the dynamic-loader
@@ -323,8 +333,11 @@ class CDebugger extends BaseDebugger {
     final commands = <String>[
       'command script import "${scriptFile.path}"',
       'command script add -f borland_lldb.borland_snapshot borland_snapshot',
+      'command script add -f borland_lldb.borland_watch borland_watch',
       'target stop-hook add -o borland_snapshot',
       ..._resyncCommands(),
+      // The watch list set before the session; evaluated at the first stop.
+      'borland_watch ${encodeWatches()}',
     ];
     // Stop at `main` so pressing Debug pauses immediately, the same way the
     // Dart VM (`--pause-isolates-on-start`) and the Python tracer do. Without
@@ -341,6 +354,7 @@ class CDebugger extends BaseDebugger {
     // `run` must never be sent twice, so the setup unit is not retried; the
     // gate and the ack still apply to every command.
     enqueueLldbUnit('configure', commands, retryOnTimeout: false);
+    _watchEngineReady = true;
   }
 
   void _watchStreams(Process process) {
@@ -383,7 +397,33 @@ class CDebugger extends BaseDebugger {
       _handleSnapshot(line.substring(marker + snapshotMarker.length));
       return;
     }
+    // Protocol lines are consumed here, so they never reach the Console (and
+    // so never reach the Animate filter either).
+    final watchAt = line.indexOf(watchMarker);
+    if (watchAt != -1) {
+      if (watchAt > 0) _handleOutputLine(line.substring(0, watchAt));
+      _handleWatchResults(line.substring(watchAt + watchMarker.length));
+      return;
+    }
     _handleOutputLine(line);
+  }
+
+  /// Publishes the watch results of one `@@BORLAND_WATCH` payload.
+  void _handleWatchResults(String jsonPayload) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(jsonPayload);
+    } on FormatException {
+      emitOutput('[C debugger received a malformed watch payload]');
+      return;
+    }
+    final watches = DebugSnapshot.parseWatches(decoded);
+    if (watches == null) {
+      emitOutput('[C debugger received a malformed watch payload]');
+      return;
+    }
+    publishWatchResults(watches);
+    notifyListeners();
   }
 
   /// Handles one ordinary lldb stdout line (everything but the stop marker).
@@ -503,6 +543,7 @@ class CDebugger extends BaseDebugger {
     // Sticky: the last returned value stays visible until another function
     // returns (the next line usually is not a return).
     if (snapshot.returned != null) lastReturn = snapshot.returned;
+    publishWatchResults(snapshot.watches ?? const <WatchResult>[]);
     currentPausedLine = snapshot.line;
     state = DebugState.paused;
     emitOutput(
@@ -510,6 +551,22 @@ class CDebugger extends BaseDebugger {
       ' (${snapshot.reason})]',
     );
     notifyListeners();
+  }
+
+  @override
+  bool get supportsWatch => true;
+
+  @override
+  WatchLanguage get watchLanguage => WatchLanguage.c;
+
+  /// Sends the new list to the helper while a session is running. While it is
+  /// paused, `borland_watch` prints the results at once; otherwise they arrive
+  /// with the next stop.
+  @override
+  void onWatchExpressionsChanged() {
+    // ARM64 (a subclass) has no expression engine and no helper.
+    if (!supportsWatch || !_watchEngineReady) return;
+    enqueueLldbUnit('watch', <String>['borland_watch ${encodeWatches()}']);
   }
 
   @override
@@ -743,6 +800,10 @@ class CDebugger extends BaseDebugger {
     // process that is gone, so a later `breakpoint delete <id>` on a fresh
     // session only produces "No breakpoints exist to be deleted".
     _lldbBreakpointIds.clear();
+    // The watch values belong to the stop that just ended: blank them, never
+    // leave the last stop's numbers in the Watch panel.
+    _watchEngineReady = false;
+    clearWatchResults();
     if (!_disposed) notifyListeners();
   }
 
@@ -1060,6 +1121,76 @@ def _returned(target, thread, frame, depth):
     return {"function": _plain_name(previous), "value": text}
 
 
+# The watch expressions last sent by the IDE through `borland_watch`.
+_watches = []
+_WATCH_TIMEOUT_US = 200000
+
+
+def _short_error(text):
+    # lldb reports `error: <text>` followed by notes (the ISO C++ note, for one).
+    # Only the first error line is shown, without its `error:` prefix.
+    lines = (text or "").splitlines()
+    for line in lines:
+        at = line.find("error:")
+        if at != -1:
+            return line[at + len("error:"):].strip()
+    for line in lines:
+        if line.strip():
+            return line.strip()
+    return "not available"
+
+
+def _evaluate_watch(frame, expression):
+    # No JIT, no breakpoints, no persistent $-variables, a short timeout and
+    # unwinding on error: a watch must never run code or stop the program.
+    options = lldb.SBExpressionOptions()
+    options.SetAllowJIT(False)
+    options.SetIgnoreBreakpoints(True)
+    options.SetSuppressPersistentResult(True)
+    options.SetTimeoutInMicroSeconds(_WATCH_TIMEOUT_US)
+    options.SetUnwindOnError(True)
+    try:
+        value = frame.EvaluateExpression(expression, options)
+        error = value.GetError()
+        if error.Fail() or not value.IsValid():
+            return {"expr": expression, "error": _short_error(error.GetCString())}
+        entry = {
+            "expr": expression,
+            "value": _format(value),
+            "type": value.GetTypeName() or "",
+        }
+        entry.update(_raw_fields(value))
+        return entry
+    except Exception as exc:
+        return {"expr": expression, "error": str(exc) or "not available"}
+
+
+def _watch_results(frame):
+    return [_evaluate_watch(frame, expression) for expression in _watches]
+
+
+def borland_watch(debugger, command, result, internal_dict):
+    # `borland_watch <hex>`: the hex is the UTF-8 JSON array of expressions, so
+    # quotes and spaces never reach the lldb command line.
+    global _watches
+    try:
+        decoded = json.loads(bytes.fromhex(command.strip()).decode("utf-8") or "[]")
+        _watches = [item for item in decoded if isinstance(item, str)]
+    except (ValueError, TypeError):
+        _watches = []
+    target = debugger.GetSelectedTarget()
+    process = target.GetProcess() if target else None
+    if process is None or process.GetState() != lldb.eStateStopped:
+        return
+    thread = process.GetSelectedThread()
+    frame = thread.GetSelectedFrame() if thread is not None else None
+    if frame is None:
+        return
+    payload = {"watches": _watch_results(frame)}
+    sys.stdout.write("@@BORLAND_WATCH " + json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
 def borland_snapshot(debugger, command, result, internal_dict):
     target = debugger.GetSelectedTarget()
     process = target.GetProcess() if target else None
@@ -1106,6 +1237,7 @@ def borland_snapshot(debugger, command, result, internal_dict):
     location = _location(frame) if frame is not None else {"file": "", "line": 0}
     depth = thread.GetNumFrames()
     returned = None
+    watches = []
     if frame is not None:
         try:
             returned = _returned(target, thread, frame, depth)
@@ -1113,12 +1245,15 @@ def borland_snapshot(debugger, command, result, internal_dict):
             returned = None
         _previous["depth"] = depth
         _previous["function"] = frame.GetFunctionName()
+        # Evaluated after the return register was read (see `_returned`).
+        watches = _watch_results(frame)
     payload = {
         "file": location["file"],
         "line": location["line"],
         "reason": str(thread.GetStopReason()),
         "vars": variables,
         "stack": stack,
+        "watches": watches,
     }
     if returned is not None:
         payload["returned"] = returned

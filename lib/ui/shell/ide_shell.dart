@@ -23,6 +23,7 @@ import '../../services/unsaved_buffer_workspace.dart';
 import '../../services/debug_animator.dart';
 import '../debugger/live_values_controller.dart';
 import '../debugger/live_values_dock.dart';
+import '../debugger/watch_panel.dart';
 import '../../services/debugger_manager.dart';
 import '../../utils/app_shortcuts.dart';
 import '../../utils/line_edit.dart';
@@ -31,6 +32,7 @@ import '../../services/editor_settings_service.dart';
 import '../../services/session_service.dart';
 import '../../services/tab_language_server_sync.dart';
 import '../../services/diagnostics_source.dart';
+import '../../services/watch_service.dart';
 import '../../services/tux_activity_tracker.dart';
 import '../../services/tux_sound_service.dart';
 import '../../services/tux_status_service.dart';
@@ -95,6 +97,10 @@ class _IDEShellState extends State<IDEShell> {
   /// Open/closed state of the Live Values pane, shared by the toolbar button,
   /// the View menu and the panel layout.
   final LiveValuesController _liveValues = LiveValuesController();
+
+  /// The Watch tab's expressions. Kept for the whole run and attached to the
+  /// active debugger, which changes with the tab's language.
+  final WatchService _watchService = WatchService();
 
   /// Forwards every language debugger's output into the shared Console stream.
   final List<StreamSubscription<String>> _debuggerOutputSubscriptions = [];
@@ -203,6 +209,12 @@ class _IDEShellState extends State<IDEShell> {
     // Tux follows every run, the active document's diagnostics and typing.
     _tuxTracker.attachRunnerOutput(_dartRunnerService.outputStream);
     _analyzerService.addListener(_reportTuxDiagnostics);
+    _debuggerManager.addListener(_attachWatch);
+    // After the first frame: attaching pushes the list to the debugger, which
+    // must not happen while the tree is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _attachWatch();
+    });
     _lspManager.addListener(_followTuxLspService);
     _followTuxLspService();
     // macOS routes Cmd+Q and the red window button through the engine's
@@ -257,6 +269,8 @@ class _IDEShellState extends State<IDEShell> {
     }
     _debugAnimator.dispose();
     _liveValues.dispose();
+    _debuggerManager.removeListener(_attachWatch);
+    _watchService.dispose();
     for (final debugger in _debuggerManager.factory.all) {
       debugger.removeListener(_dartRunnerService.refreshInputAvailability);
       debugger.removeListener(_onDebugSessionChanged);
@@ -282,6 +296,9 @@ class _IDEShellState extends State<IDEShell> {
     }
     _runnerWasRunning = running;
   }
+
+  /// Gives the Watch expressions to the active debugger.
+  void _attachWatch() => _watchService.attach(_debuggerManager.activeDebugger);
 
   /// Moves the Tux diagnostics listener to the server of the focused file.
   void _followTuxLspService() {
@@ -768,6 +785,12 @@ class _IDEShellState extends State<IDEShell> {
       // reach this listener because they bubble up from the focused editor.
       focusNode: _shellFocusNode,
       onKeyEvent: (KeyEvent event) {
+        // A key typed in a Watch field belongs to that field: Cmd+S, Cmd+Z, F5
+        // and the rest must not act on the editor while an expression is typed.
+        if (FocusManager.instance.primaryFocus?.debugLabel ==
+            kWatchFieldLabel) {
+          return;
+        }
         if (event is KeyDownEvent) {
           final isControlOrMeta =
               HardwareKeyboard.instance.isControlPressed ||
@@ -991,6 +1014,7 @@ class _IDEShellState extends State<IDEShell> {
                               editorKey: _editorKey,
                               onCaretChanged: _onCaretChanged,
                               liveValues: _liveValues,
+                              watchService: _watchService,
                             ),
                           ),
                           // The margin keeps the bar a full rectangle inside the

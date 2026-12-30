@@ -4,6 +4,33 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+/// The outcome of one [VmServiceClient.callResult] request.
+///
+/// Either [result] holds the reply's `result` object, or [errorMessage] says
+/// why there is none: the service's JSON-RPC error message, or a local reason
+/// such as a timeout. [errorDetails] carries the service's `data.details` text
+/// when it sent one (for example a compile error dump).
+class VmCallResult {
+  const VmCallResult._({this.result, this.errorMessage, this.errorDetails});
+
+  /// A successful reply carrying [result].
+  factory VmCallResult.success(Map<String, dynamic> result) =>
+      VmCallResult._(result: result);
+
+  /// A failed request described by [message], optionally with [details].
+  factory VmCallResult.failure(String message, {String? details}) =>
+      VmCallResult._(errorMessage: message, errorDetails: details);
+
+  /// The `result` object of a successful reply, or null on failure.
+  final Map<String, dynamic>? result;
+
+  /// Why the request produced no result, or null on success.
+  final String? errorMessage;
+
+  /// The service's `error.data.details` text, or null when it sent none.
+  final String? errorDetails;
+}
+
 /// A minimal JSON-RPC 2.0 client for the Dart VM Service protocol, speaking
 /// over a `dart:io` [WebSocket].
 ///
@@ -21,7 +48,7 @@ class VmServiceClient {
   final WebSocket _socket;
   final Uri _uri;
 
-  final Map<int, Completer<Map<String, dynamic>?>> _pending = {};
+  final Map<int, Completer<VmCallResult>> _pending = {};
   final StreamController<Map<String, dynamic>> _events =
       StreamController<Map<String, dynamic>>.broadcast();
 
@@ -91,10 +118,14 @@ class VmServiceClient {
       final error = decoded['error'];
       if (error != null) {
         debugPrint('VmServiceClient: request $id failed: $error');
-        completer.complete(null);
+        completer.complete(_errorOf(error));
       } else {
         final result = decoded['result'];
-        completer.complete(result is Map<String, dynamic> ? result : null);
+        completer.complete(
+          result is Map<String, dynamic>
+              ? VmCallResult.success(result)
+              : VmCallResult.failure('The service sent no result.'),
+        );
       }
       return;
     }
@@ -114,16 +145,32 @@ class VmServiceClient {
   /// Sends a JSON-RPC [method] with optional [params] and awaits its result.
   ///
   /// Completes with `null` if the service reports an error or does not answer
-  /// within [timeout].
+  /// within [timeout]. Use [callResult] to learn why.
   Future<Map<String, dynamic>?> call(
     String method, [
     Map<String, dynamic>? params,
     Duration timeout = const Duration(seconds: 15),
+  ]) async {
+    final reply = await callResult(method, params, timeout);
+    return reply.result;
+  }
+
+  /// Like [call], but completes with a [VmCallResult] that also says why the
+  /// request failed: the service's error message and `data.details`, or a
+  /// local reason such as a timeout or a closed connection.
+  Future<VmCallResult> callResult(
+    String method, [
+    Map<String, dynamic>? params,
+    Duration timeout = const Duration(seconds: 15),
   ]) {
-    if (_closed) return Future<Map<String, dynamic>?>.value();
+    if (_closed) {
+      return Future<VmCallResult>.value(
+        VmCallResult.failure('The VM Service connection is closed.'),
+      );
+    }
 
     final id = _nextId++;
-    final completer = Completer<Map<String, dynamic>?>();
+    final completer = Completer<VmCallResult>();
     _pending[id] = completer;
 
     final message = <String, dynamic>{
@@ -138,8 +185,22 @@ class VmServiceClient {
       timeout,
       onTimeout: () {
         _pending.remove(id);
-        return null;
+        return VmCallResult.failure(
+          'No answer from the VM Service within ${timeout.inMilliseconds} ms.',
+        );
       },
+    );
+  }
+
+  /// Reads the message and `data.details` of a JSON-RPC `error` object.
+  static VmCallResult _errorOf(Object error) {
+    if (error is! Map) return VmCallResult.failure(error.toString());
+    final message = error['message'];
+    final data = error['data'];
+    final details = data is Map ? data['details'] : null;
+    return VmCallResult.failure(
+      message is String ? message : 'The service reported an error.',
+      details: details is String ? details : null,
     );
   }
 
@@ -147,7 +208,11 @@ class VmServiceClient {
     if (_closed) return;
     debugPrint('VmServiceClient: $error');
     for (final completer in _pending.values) {
-      if (!completer.isCompleted) completer.complete(null);
+      if (!completer.isCompleted) {
+        completer.complete(
+          VmCallResult.failure('The VM Service connection closed.'),
+        );
+      }
     }
     _pending.clear();
     if (!_events.isClosed) _events.close();
@@ -158,7 +223,9 @@ class VmServiceClient {
     if (_closed) return;
     _closed = true;
     for (final completer in _pending.values) {
-      if (!completer.isCompleted) completer.complete(null);
+      if (!completer.isCompleted) {
+        completer.complete(VmCallResult.failure('The client was disposed.'));
+      }
     }
     _pending.clear();
     try {

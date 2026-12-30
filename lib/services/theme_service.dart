@@ -266,6 +266,12 @@ class ThemeColorsData {
   /// A 3 px line right under the splitter above the Console; none when null.
   final Color? rowSplitterUnderline;
 
+  /// Base Converter gauge in the bottom tab row: the black screen, the lit
+  /// green digits and the unlit ghost segments behind them.
+  final Color gaugeScreen;
+  final Color gaugeDigits;
+  final Color gaugeDim;
+
   const ThemeColorsData({
     required this.background,
     required this.panel,
@@ -343,6 +349,9 @@ class ThemeColorsData {
     this.rowSplitterUnderline,
     this.explorerHeader,
     this.explorerHeaderText,
+    this.gaugeScreen = const Color(0xFF000000),
+    this.gaugeDigits = const Color(0xFF00FF41),
+    this.gaugeDim = const Color(0xFF0B3316),
   });
 
   Map<String, Color> toMap() => {
@@ -768,6 +777,8 @@ class ThemeService extends ChangeNotifier {
           consoleHeaderShadow: Color(0xFFFFE500),
           solidShadows: true,
           tabGap: 6,
+          // The whole window sits 3 px clear of its left edge.
+          leftInset: 3,
           statusCells: [
             Color(0xFF4ADE80),
             Color(0xFFFFFFFF),
@@ -876,6 +887,7 @@ class ThemeService extends ChangeNotifier {
           lineHighlightBorder: Color(0x731F4D32),
           headingFont: 'FiraCode',
           paper: true,
+          tabTop: 5,
           tabGap: 6,
           tabSpacing: 4,
           columnMargin: 4,

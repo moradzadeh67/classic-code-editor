@@ -49,6 +49,10 @@ class AsmDebugger extends CDebugger {
   @override
   bool get showsRegisters => true;
 
+  /// Assembly statements are not expressions, so Watch is not offered.
+  @override
+  bool get supportsWatch => false;
+
   Arm64AsmMap? _asmMap;
   int? _baseAddress;
   int? _entryLine;

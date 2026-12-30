@@ -495,6 +495,33 @@ String _displayText(
   return _signAndMagnitude(value, base);
 }
 
+/// The HEX or BIN text of an integer given as the decimal string [raw], in the
+/// same format Live Values uses. [bytes] is the declared size when the engine
+/// knows it; otherwise the smallest size that holds the value is used. Returns
+/// null when [raw] is not an integer. Shared with the Watch panel.
+String? formatIntegerRaw(
+  String raw, {
+  int? bytes,
+  bool? signed,
+  required NumberBase base,
+}) {
+  final value = BigInt.tryParse(raw.trim());
+  if (value == null) return null;
+  final isSigned = signed ?? value < BigInt.zero;
+  final size =
+      _integerSizeForBytes(bytes) ?? _smallestSize(value, signed: isSigned);
+  if (size != null) {
+    final formatted = formatInteger(
+      value,
+      size: size,
+      signed: isSigned,
+      base: base,
+    );
+    if (formatted.isValid) return formatted.value;
+  }
+  return _signAndMagnitude(value, base);
+}
+
 /// A number that does not fit 64 bits: sign and magnitude, never cut.
 String _signAndMagnitude(BigInt value, NumberBase base) {
   final negative = value.isNegative;

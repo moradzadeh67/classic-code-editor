@@ -127,7 +127,9 @@ void main() {
             other.lineHeightFactor,
             closeTo(menlo.lineHeightFactor / family.glyphScale, 1e-9),
           );
-          expect(other.gutterWidth, menlo.gutterWidth);
+          // The digits are drawn at the face's own size: CMU Typewriter (glyph
+          // scale 1.2) needs wider digits, so its gutter is up to 5 px wider.
+          expect(other.gutterWidth, closeTo(menlo.gutterWidth, 6));
           expect(other.markerSlotWidth, menlo.markerSlotWidth);
           expect(other.markerFontSize, menlo.markerFontSize);
           expect(

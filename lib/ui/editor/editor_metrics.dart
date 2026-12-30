@@ -74,6 +74,49 @@ class EditorMetrics {
   /// directly and it is never bundled.
   static const String fallbackFamily = 'Menlo';
 
+  /// Gap between the breakpoint dot and the diagnostic square in the strip.
+  static const double markerGap = 4;
+
+  /// Side of the diagnostic square. Must equal `kGutterMarkerSize` in
+  /// `code_editor_panel.dart`.
+  static const double diagnosticSquareSize = 8;
+
+  /// Advance of one line-number digit, as a share of its font size (the
+  /// monospace digits of the bundled and system faces are about 0.6 em).
+  static const double _digitAdvance = 0.62;
+
+  /// Clear space between the numbers and the gutter's right edge.
+  static const double _numbersRightPadding = 10;
+
+  /// Diameter of the breakpoint dot: 70% of a row.
+  static double markerDiameterFor(double lineHeight) => lineHeight * 0.7;
+
+  /// Side of the slot that holds the paused arrow and the breakpoint dot: the
+  /// arrow is drawn on top of the dot, centred, so the slot is as big as the
+  /// larger of the two.
+  static double markerSlotExtentFor(double markerFont, double lineHeight) {
+    final dot = markerDiameterFor(lineHeight);
+    return markerFont > dot ? markerFont : dot;
+  }
+
+  /// Width of the breakpoint strip: the arrow/dot slot, the gap and the
+  /// diagnostic square, side by side.
+  static double stripWidthFor(double markerFont, double lineHeight) =>
+      (markerSlotExtentFor(markerFont, lineHeight) +
+              markerGap +
+              diagnosticSquareSize)
+          .ceilToDouble();
+
+  /// The arrow/dot slot's side at this size.
+  double get markerSlotExtent =>
+      markerSlotExtentFor(markerFontSize, lineHeight);
+
+  /// The dot's diameter at this size.
+  double get markerDiameter => markerDiameterFor(lineHeight);
+
+  /// The breakpoint strip's width at this size.
+  double get stripWidth => stripWidthFor(markerFontSize, lineHeight);
+
   factory EditorMetrics.forFontSize(
     double fontSize, {
     EditorFontFamily family = EditorFontFamily.defaultFamily,
@@ -87,10 +130,20 @@ class EditorMetrics {
     // of the code size to the full size: four digits are 4 x 1.2 px wider at
     // 13, so the markers keep the room they had.
     final gutterW = (58 * fontSize / 13).roundToDouble();
-    final gutterWidthValue = gutterW > 58 ? gutterW : 58.0;
     final markerSlotW = (22 * fontSize / 13).roundToDouble();
     final markerSlotWidthValue = markerSlotW > 22 ? markerSlotW : 22.0;
     final markerFont = (12 * fontSize / 13).roundToDouble().clamp(10.0, 30.0);
+    // The strip must hold the paused arrow, the breakpoint dot and the
+    // diagnostic square at their own size (drawn unscaled). The numbers keep
+    // room for three digits and their 10 px right padding, so the gutter grows
+    // only when the strip needs more than the old width leaves.
+    final stripW = stripWidthFor(markerFont, lineHeight);
+    final numbersW = 3 * _digitAdvance * glyphSize + _numbersRightPadding;
+    final fittedGutterW = (stripW + numbersW).ceilToDouble();
+    final gutterBase = gutterW > 58 ? gutterW : 58.0;
+    final gutterWidthValue = fittedGutterW > gutterBase
+        ? fittedGutterW
+        : gutterBase;
     // Line numbers are drawn at the code's own size, so a digit is as tall as
     // the code beside it at every zoom level (at 11/13 they looked shrunken
     // next to large code). Their row height and baseline still come from the

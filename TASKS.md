@@ -2748,3 +2748,35 @@ T1.6 (the stop snapshot is lost after output without a newline).
   converter). T1.1, T1.5, T1.7, hand check of T1.3. Two older test files are not
   `dart format` clean (`panel_text_contrast_test.dart`, `source_control_tab_test.dart`).
 - **Next:** session H (T3.3, the real Watch).
+
+### T3.3: a real Watch (session H)
+- **Done:** a Watch tab in the bottom area; expressions are evaluated at every stop for C/C++
+  (lldb, JIT off), Python (`eval` in the frame) and Dart (`evaluateInFrame`); ARM64 says it is
+  not available. Assignments, `++`/`--` and comments are refused before anything is sent
+  (`utils/watch_expression.dart`). The list lives in memory only.
+- **Known limits:** Python and Dart expressions can call functions; `print()` in a Python watch
+  shows in the Console; all Dart watches share a 1 s budget per stop.
+
+### T1.5: gutter markers
+- **Done:** the strip holds the markers unscaled; the paused arrow is drawn over the breakpoint
+  dot. The gutter is 61 px at size 13 (was 58).
+- **Session H closed:** `flutter analyze` clean, `flutter test` 1132 passed / 21 skipped, real
+  C, Python, Dart watch tests and the real animate test passed. Not committed.
+- **Open:** the user's hand check (Watch tab, arrow over the dot, session G items). T1.1, T1.7,
+  hand check of T1.3.
+- **Next:** session I (T3.4, bytes view).
+
+### Theme spacing tweaks (after session H, asked by the user)
+- **Done:** Neon Concrete: the whole window sits 3 px from the left edge (`leftInset: 3`).
+  Quest: editor tabs and "+" sit lower (`tabTop: 5`), and the debugger/editor splitter uses the
+  same right margin as the explorer splitter. Chalkboard: toolbar gaps are 3 px wider.
+- **Checked:** `flutter analyze` clean, `flutter test` 1132 passed / 21 skipped. Not committed.
+- **Open:** the user's look in the restarted app.
+
+### Base converter gauge and test trim (asked by the user)
+- **Done:** the toolbar's `0x` button is gone; `ui/shell/base_converter_gauge.dart` (a dashboard
+  gauge, colors `gaugeScreen`/`gaugeDigits`/`gaugeDim`) is pinned at the end of the bottom tab
+  row. Tools menu unchanged. Screenshots at 800 px for nine themes: `build/panel_shots/gauge_*`
+  (taken before the `0x` ligature fix). Removed the screenshot-only Watch test and shortened
+  `number_format_test.dart` (36 tests to 13).
+- **Open:** the user's look in the app.

@@ -189,10 +189,23 @@ const StrutStyle editorStrutStyle = StrutStyle(
 const double gutterWidth = 52.0;
 const double gutterGap = 9.0;
 
+/// The colour of [a] or [b] with the higher contrast against [background].
+Color _higherContrast(Color background, Color a, Color b) =>
+    _contrastRatio(background, a) >= _contrastRatio(background, b) ? a : b;
+
+/// WCAG contrast ratio between two colours (1 to 21).
+double _contrastRatio(Color x, Color y) {
+  final lx = x.computeLuminance();
+  final ly = y.computeLuminance();
+  final hi = lx > ly ? lx : ly;
+  final lo = lx > ly ? ly : lx;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /// Width of the gutter's breakpoint strip, the darker column left of the
-/// numbers, for a gutter [gutterWidth] wide (16 px at the default size).
-double gutterStripWidth(double gutterWidth) =>
-    (gutterWidth * 16 / 58).roundToDouble();
+/// numbers: wide enough for the paused arrow, the breakpoint dot and the
+/// diagnostic square at their own size (see [EditorMetrics.stripWidth]).
+double gutterStripWidth(EditorMetrics metrics) => metrics.stripWidth;
 
 /// Font size of the gutter's line numbers.
 const double lineNumberFontSize = 11.0;
@@ -3052,9 +3065,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                           top: 0,
                                           bottom: 0,
                                           left: 0,
-                                          width: gutterStripWidth(
-                                            metrics.gutterWidth,
-                                          ),
+                                          width: gutterStripWidth(metrics),
                                           child: ColoredBox(
                                             color: _ruled
                                                 ? Colors.transparent
@@ -3119,7 +3130,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                               // (a 12px glyph draws a ~7px dot), kept inside
                                               // one row so it never overlaps its neighbours.
                                               final markerDiameter =
-                                                  _metrics.lineHeight * 0.7;
+                                                  _metrics.markerDiameter;
                                               final lineDiagnostics =
                                                   diagnosticsByLine[lineNumber];
                                               final markerColor =
@@ -3175,7 +3186,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                       // marker, shrunk to fit together.
                                                       SizedBox(
                                                         width: gutterStripWidth(
-                                                          metrics.gutterWidth,
+                                                          metrics,
                                                         ),
                                                         child: !hasMarker
                                                             ? null
@@ -3188,36 +3199,49 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                                         MainAxisSize
                                                                             .min,
                                                                     children: [
-                                                                      // The paused-line arrow
-                                                                      // and the breakpoint
-                                                                      // bullet are drawn
-                                                                      // together, so pausing on
-                                                                      // a breakpoint never
-                                                                      // hides the fact that it
-                                                                      // is a breakpoint.
-                                                                      if (isPausedLine)
-                                                                        Text(
-                                                                          '▶',
-                                                                          style: TextStyle(
-                                                                            color:
-                                                                                colors.frame.isBrutalist
-                                                                                ? colors.text
-                                                                                : colors.selection,
-                                                                            fontSize:
-                                                                                _metrics.markerFontSize,
-                                                                          ),
-                                                                        ),
-                                                                      if (hasBp)
-                                                                        Container(
+                                                                      // The paused arrow is drawn on top
+                                                                      // of the breakpoint dot in one slot,
+                                                                      // so pausing on a breakpoint shows
+                                                                      // both and the strip stays narrow.
+                                                                      if (hasBp ||
+                                                                          isPausedLine)
+                                                                        SizedBox(
                                                                           width:
-                                                                              markerDiameter,
+                                                                              _metrics.markerSlotExtent,
                                                                           height:
-                                                                              markerDiameter,
-                                                                          decoration: BoxDecoration(
-                                                                            color:
-                                                                                colors.error,
-                                                                            shape:
-                                                                                BoxShape.circle,
+                                                                              _metrics.markerSlotExtent,
+                                                                          child: Stack(
+                                                                            alignment:
+                                                                                Alignment.center,
+                                                                            clipBehavior:
+                                                                                Clip.none,
+                                                                            children: [
+                                                                              if (hasBp)
+                                                                                Container(
+                                                                                  width: markerDiameter,
+                                                                                  height: markerDiameter,
+                                                                                  decoration: BoxDecoration(color: colors.error, shape: BoxShape.circle),
+                                                                                ),
+                                                                              if (isPausedLine)
+                                                                                Text(
+                                                                                  '▶',
+                                                                                  style: TextStyle(
+                                                                                    // On a breakpoint the arrow
+                                                                                    // takes whichever theme colour
+                                                                                    // reads better on the dot.
+                                                                                    color: hasBp
+                                                                                        ? _higherContrast(colors.error, colors.text, colors.editorBackground)
+                                                                                        : colors.frame.isBrutalist
+                                                                                        ? colors.text
+                                                                                        : colors.selection,
+                                                                                    fontSize: _metrics.markerFontSize,
+                                                                                    // One line box, so the arrow
+                                                                                    // never makes the strip's row
+                                                                                    // taller than a grid row.
+                                                                                    height: 1,
+                                                                                  ),
+                                                                                ),
+                                                                            ],
                                                                           ),
                                                                         ),
                                                                       // Diagnostic marker:
@@ -3233,7 +3257,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                                           padding: EdgeInsets.only(
                                                                             left:
                                                                                 hasBp || isPausedLine
-                                                                                ? 4
+                                                                                ? EditorMetrics.markerGap
                                                                                 : 0,
                                                                           ),
                                                                           child: MouseRegion(

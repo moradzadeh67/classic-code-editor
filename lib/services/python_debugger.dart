@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/watch_expression.dart';
 import 'base_debugger.dart';
 import 'tool_path_resolver.dart';
 import 'debugger_environment.dart';
@@ -18,8 +19,9 @@ import 'debugger_snapshot.dart';
 /// pauses on breakpoints or while single-stepping, and speaks a tiny
 /// line-oriented protocol with the IDE over stdin/stdout:
 ///
-///     driver -> IDE : @@BORLAND_PAUSED <json>   (paused, with locals & stack)
-///     IDE -> driver : BPS <csv> | CONT | STEP | OUT | QUIT
+///     driver -> IDE : @@BORLAND_PAUSED <json>   (paused, with locals, stack & watches)
+///     driver -> IDE : @@BORLAND_WATCH <json>    (answer to WATCH, never shown)
+///     IDE -> driver : BPS <csv> | WATCH <hex> | CONT | STEP | OUT | QUIT
 ///
 /// Everything crossing the boundary is JSON, so no value has to be quoted by
 /// hand, and program output is forwarded verbatim to [output].
@@ -35,6 +37,9 @@ class PythonDebugger extends BaseDebugger {
   /// Prefix the driver uses for its structured pause notifications.
   static const String pauseMarker = '@@BORLAND_PAUSED ';
 
+  /// Prefix the driver uses for the answer to a `WATCH` command.
+  static const String watchMarker = '@@BORLAND_WATCH ';
+
   /// Python 3 executable used to run the tracer driver (overridable for tests).
   final String executablePath;
   Process? _process;
@@ -42,6 +47,17 @@ class PythonDebugger extends BaseDebugger {
   StreamSubscription<String>? _stdoutSubscription;
   StreamSubscription<String>? _stderrSubscription;
   bool _disposed = false;
+
+  /// Set when the watch list changed while the program was running. The
+  /// driver can only be told while it waits at a pause, so the list is sent at
+  /// the next pause instead.
+  bool _watchDirty = false;
+
+  @override
+  bool get supportsWatch => true;
+
+  @override
+  WatchLanguage get watchLanguage => WatchLanguage.python;
 
   /// The path the caller supplied, used to match gutter breakpoints.
   String? _sourcePath;
@@ -80,9 +96,18 @@ class PythonDebugger extends BaseDebugger {
       );
       await breakpointFile.writeAsString(_encodeBreakpoints());
 
+      // Watches set before the session starts travel as the fourth argument
+      // and are evaluated at the entry pause.
+      _watchDirty = false;
       final process = await Process.start(
         executablePath,
-        <String>['-u', driverFile.path, target, breakpointFile.path],
+        <String>[
+          '-u',
+          driverFile.path,
+          target,
+          breakpointFile.path,
+          encodeWatches(),
+        ],
         workingDirectory: File(target).parent.path,
         environment: await ToolPathResolver.instance.processEnvironment(),
         includeParentEnvironment: true,
@@ -154,6 +179,12 @@ class PythonDebugger extends BaseDebugger {
   void handleStdoutLine(String line) => _onStdoutLine(line);
 
   void _onStdoutLine(String line) {
+    final watchAt = line.indexOf(watchMarker);
+    if (watchAt != -1) {
+      if (watchAt > 0) _handleOutputLine(line.substring(0, watchAt));
+      _handleWatchLine(line.substring(watchAt + watchMarker.length));
+      return;
+    }
     final marker = line.indexOf(pauseMarker);
     if (marker != -1) {
       if (marker > 0) _handleOutputLine(line.substring(0, marker));
@@ -183,11 +214,43 @@ class PythonDebugger extends BaseDebugger {
       ..addAll(snapshot.variables);
     currentPausedLine = snapshot.line;
     state = DebugState.paused;
+    if (_watchDirty) {
+      // The driver still holds the old list; the answer to this WATCH replaces
+      // the results that the payload would have shown.
+      _watchDirty = false;
+      _writeCommand('WATCH ${encodeWatches()}');
+    } else if (snapshot.watches != null) {
+      publishWatchResults(snapshot.watches!);
+    }
     emitOutput(
       '[Paused at ${_basename(snapshot.filePath)}:${snapshot.line}'
       ' (${snapshot.reason})]',
     );
     notifyListeners();
+  }
+
+  /// Handles the driver's answer to a `WATCH` command. It never reaches the
+  /// Console: only the watch results change.
+  void _handleWatchLine(String jsonPayload) {
+    final List<WatchResult>? watches;
+    try {
+      watches = DebugSnapshot.parseWatches(jsonDecode(jsonPayload));
+    } on FormatException catch (e) {
+      debugPrint('[PythonDebugger] Malformed watch payload: $e');
+      return;
+    }
+    if (watches == null) return;
+    publishWatchResults(watches);
+    notifyListeners();
+  }
+
+  @override
+  void onWatchExpressionsChanged() {
+    if (state == DebugState.paused && _process != null) {
+      _writeCommand('WATCH ${encodeWatches()}');
+    } else if (state == DebugState.running) {
+      _watchDirty = true;
+    }
   }
 
   @override
@@ -281,6 +344,8 @@ class PythonDebugger extends BaseDebugger {
         currentPausedLine = null;
         variables.clear();
         callStack.clear();
+        _watchDirty = false;
+        clearWatchResults();
         emitOutput('[Python debugging session ended (exit code $code)]');
         if (!_disposed) notifyListeners();
       }),
@@ -312,6 +377,8 @@ class PythonDebugger extends BaseDebugger {
     currentPausedLine = null;
     variables.clear();
     callStack.clear();
+    _watchDirty = false;
+    clearWatchResults();
     if (wasActive) emitOutput('[Python debugging stopped]');
     if (!_disposed) notifyListeners();
   }
@@ -355,10 +422,12 @@ import os
 import sys
 
 PAUSE_MARKER = "@@BORLAND_PAUSED "
+WATCH_MARKER = "@@BORLAND_WATCH "
 
 _TARGET = None
 _DRIVER_FILE = os.path.abspath(__file__)
 _breakpoints = set()
+_watches = []
 _step_mode = "none"
 _step_depth = 0
 _entered = False
@@ -366,6 +435,76 @@ _entered = False
 
 def _emit(payload):
     sys.stdout.write(PAUSE_MARKER + json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
+def _decode_watches(hex_text):
+    # The hex is UTF-8 JSON. _read_command upper-cases stdin lines, and
+    # bytes.fromhex accepts either case.
+    try:
+        decoded = json.loads(bytes.fromhex(hex_text).decode("utf-8"))
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(decoded, list):
+        return []
+    return [item for item in decoded if isinstance(item, str)]
+
+
+def _describe(value, limit=200):
+    try:
+        text = repr(value)
+    except Exception:
+        text = "<unrepresentable>"
+    if len(text) > limit:
+        text = text[: limit - 3] + "..."
+    entry = {
+        "value": text,
+        "type": type(value).__name__,
+    }
+    if isinstance(value, bool):
+        entry["raw"] = "1" if value else "0"
+        entry["signed"] = False
+    elif isinstance(value, int):
+        # Python ints have no size and unlimited precision; keep the exact
+        # decimal string even when the printed repr is truncated.
+        try:
+            entry["raw"] = str(value)
+            entry["signed"] = True
+        except ValueError:
+            pass
+    return entry
+
+
+def _evaluate_watches(frame, limit=200):
+    # Tracing is switched off while the expressions run, so a call into the
+    # script cannot pause the program from inside a watch.
+    results = []
+    tracer = sys.gettrace()
+    sys.settrace(None)
+    try:
+        for expr in _watches:
+            try:
+                value = eval(expr, frame.f_globals, frame.f_locals)
+            except BaseException as error:
+                try:
+                    message = "%s: %s" % (type(error).__name__, error)
+                except Exception:
+                    message = type(error).__name__
+                if len(message) > limit:
+                    message = message[: limit - 3] + "..."
+                results.append({"expr": expr, "error": message})
+                continue
+            entry = {"expr": expr}
+            entry.update(_describe(value, limit))
+            results.append(entry)
+    finally:
+        sys.settrace(tracer)
+    return results
+
+
+def _emit_watches(frame):
+    payload = {"watches": _evaluate_watches(frame)}
+    sys.stdout.write(WATCH_MARKER + json.dumps(payload) + "\n")
     sys.stdout.flush()
 
 
@@ -394,28 +533,8 @@ def _collect_variables(frame, limit=200):
         value = frame.f_locals[name]
         if callable(value) or isinstance(value, type):
             continue
-        try:
-            text = repr(value)
-        except Exception:
-            text = "<unrepresentable>"
-        if len(text) > limit:
-            text = text[: limit - 3] + "..."
-        entry = {
-            "name": name,
-            "value": text,
-            "type": type(value).__name__,
-        }
-        if isinstance(value, bool):
-            entry["raw"] = "1" if value else "0"
-            entry["signed"] = False
-        elif isinstance(value, int):
-            # Python ints have no size and unlimited precision; keep the exact
-            # decimal string even when the printed repr is truncated.
-            try:
-                entry["raw"] = str(value)
-                entry["signed"] = True
-            except ValueError:
-                pass
+        entry = {"name": name}
+        entry.update(_describe(value, limit))
         result.append(entry)
     return result
 
@@ -447,13 +566,14 @@ def _depth(frame):
 
 
 def _pause(frame, reason):
-    global _step_mode, _step_depth
+    global _step_mode, _step_depth, _watches
     _emit({
         "file": _TARGET,
         "line": frame.f_lineno,
         "reason": reason,
         "vars": _collect_variables(frame),
         "stack": _collect_stack(frame),
+        "watches": _evaluate_watches(frame),
     })
     while True:
         command = _read_command()
@@ -471,6 +591,10 @@ def _pause(frame, reason):
             return
         if command.startswith("BPS "):
             _load_breakpoints(command[4:])
+            continue
+        if command.startswith("WATCH "):
+            _watches = _decode_watches(command[6:].strip())
+            _emit_watches(frame)
             continue
 
 
@@ -493,7 +617,7 @@ def _trace(frame, event, arg):
 
 
 def main():
-    global _TARGET
+    global _TARGET, _watches
     if len(sys.argv) < 2:
         sys.stderr.write("borland debug driver: missing target script\n")
         return
@@ -504,6 +628,8 @@ def main():
                 _load_breakpoints(handle.read().strip())
         except OSError:
             pass
+    if len(sys.argv) > 3:
+        _watches = _decode_watches(sys.argv[3])
     try:
         with open(_TARGET, "r") as handle:
             source = handle.read()

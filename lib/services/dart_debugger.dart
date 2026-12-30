@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' hide StackFrame;
 import '../models/debugger_models.dart';
 import '../utils/dart_value_format.dart';
 import '../utils/vm_service_client.dart';
+import '../utils/watch_expression.dart';
 import 'base_debugger.dart';
 import 'tool_path_resolver.dart';
 import 'debugger_environment.dart';
@@ -21,9 +22,24 @@ typedef DartGetObject = Future<Map<String, dynamic>?> Function(
   int? count,
 });
 
+/// Signature of the VM Service `evaluateInFrame` call used by watch
+/// expressions. The frame is always the top one, the frame whose variables are
+/// shown.
+typedef DartEvaluateInFrame = Future<VmCallResult> Function(
+  String isolateId,
+  String expression,
+);
+
 /// How long a pause waits for variable contents before publishing what is
 /// already there.
 const Duration _kDartValueFetchTimeout = Duration(milliseconds: 300);
+
+/// How long a pause waits for the watch expressions. Expressions still pending
+/// at the deadline show "no answer" and the pause is published without them.
+const Duration _kDartWatchTimeout = Duration(seconds: 1);
+
+/// Longest error line shown for a watch expression, in characters.
+const int _kDartWatchErrorMaxLength = 160;
 
 /// A debugger for Dart programs, driven by the official Dart VM Service
 /// protocol.
@@ -41,17 +57,36 @@ class DartDebugger extends BaseDebugger {
   DartDebugger({
     String executablePath = 'dart',
     @visibleForTesting DartGetObject? getObject,
+    @visibleForTesting DartEvaluateInFrame? evaluateInFrame,
   }) : _dartExecutable = executablePath,
-       _injectedGetObject = getObject;
+       _injectedGetObject = getObject,
+       _injectedEvaluate = evaluateInFrame;
 
   final String _dartExecutable;
 
   /// Test seam replacing the real VM Service `getObject` call.
   final DartGetObject? _injectedGetObject;
 
+  /// Test seam replacing the real VM Service `evaluateInFrame` call.
+  final DartEvaluateInFrame? _injectedEvaluate;
+
   /// Sequence number of the newest stop. Answers and fetches belonging to an
   /// older stop are dropped once this moves on.
   int _stopSequence = 0;
+
+  /// Sequence number of the newest watch evaluation. An evaluation answering
+  /// after a newer one started, or for an older list of expressions, is
+  /// dropped so it never overwrites the newer result.
+  int _watchSequence = 0;
+
+  @override
+  bool get supportsWatch => true;
+
+  @override
+  WatchLanguage get watchLanguage => WatchLanguage.dart;
+
+  @override
+  void onWatchExpressionsChanged() => _refreshWatches();
 
   /// Fetch in flight for the current stop, if any.
   _ActiveFetch? _activeFetch;
@@ -432,6 +467,7 @@ class DartDebugger extends BaseDebugger {
       case 'PauseExit':
       case 'IsolateExit':
         _invalidateStops();
+        _clearWatches();
         state = DebugState.inactive;
         currentPausedLine = null;
         variables.clear();
@@ -500,29 +536,211 @@ class DartDebugger extends BaseDebugger {
       return;
     }
 
+    // The watch expressions run alongside the variable contents, so the pause
+    // waits for the slower of the two and only one notification is sent.
+    final watchSequence = ++_watchSequence;
+    final expressions = watchExpressions;
+    final watchesFuture = _canEvaluate
+        ? _evaluateWatches(isolateId, expressions)
+        : Future<List<WatchResult>>.value(const <WatchResult>[]);
+
     final fetchable = parsed.variables
         .where((slot) => slot.objectId != null)
         .toList();
-    if (fetchable.isEmpty) {
-      if (_disposed || stopId != _stopSequence) return;
-      _publishParsedStop(parsed);
+    if (fetchable.isNotEmpty) {
+      final active = _ActiveFetch();
+      _activeFetch = active;
+      active.remaining = fetchable.length;
+      active.timer = Timer(_kDartValueFetchTimeout, active.complete);
+      for (final slot in fetchable) {
+        unawaited(_fetchSlot(slot, isolateId, stopId, active));
+      }
+
+      await active.settled.future;
+      active.timer?.cancel();
+      if (identical(_activeFetch, active)) _activeFetch = null;
+    }
+
+    final watches = await watchesFuture;
+    if (_disposed || stopId != _stopSequence) return;
+    // A newer evaluation owns the watch results; keep its answers.
+    _publishParsedStop(
+      parsed,
+      watches: watchSequence == _watchSequence ? watches : null,
+    );
+    // Expressions edited while this pause was being evaluated.
+    if (!listEquals(expressions, watchExpressions)) _refreshWatches();
+  }
+
+  /// Whether this debugger can send expressions to the isolate right now.
+  bool get _canEvaluate => _injectedEvaluate != null || _client != null;
+
+  /// Re-evaluates the watch expressions against the paused top frame and
+  /// publishes them. Does nothing unless the isolate is paused.
+  void _refreshWatches() {
+    final isolateId = _isolateId;
+    if (_disposed ||
+        state != DebugState.paused ||
+        isolateId == null ||
+        !_canEvaluate) {
       return;
     }
-
-    final active = _ActiveFetch();
-    _activeFetch = active;
-    active.remaining = fetchable.length;
-    active.timer = Timer(_kDartValueFetchTimeout, active.complete);
-    for (final slot in fetchable) {
-      unawaited(_fetchSlot(slot, isolateId, stopId, active));
-    }
-
-    await active.settled.future;
-    active.timer?.cancel();
-    if (identical(_activeFetch, active)) _activeFetch = null;
-    if (_disposed || stopId != _stopSequence) return;
-    _publishParsedStop(parsed);
+    final stopId = _stopSequence;
+    final sequence = ++_watchSequence;
+    final expressions = watchExpressions;
+    unawaited(
+      _evaluateWatches(isolateId, expressions).then((results) {
+        if (_disposed ||
+            stopId != _stopSequence ||
+            sequence != _watchSequence) {
+          return;
+        }
+        publishWatchResults(results);
+        notifyListeners();
+      }),
+    );
   }
+
+  /// Drops the watch results and makes any evaluation still running stale.
+  void _clearWatches() {
+    _watchSequence++;
+    clearWatchResults();
+  }
+
+  /// Evaluates [expressions] in the top frame, all at once, and returns one
+  /// result per expression in the same order.
+  ///
+  /// Refused expressions are never sent. Expressions still pending when
+  /// [_kDartWatchTimeout] elapses get a "no answer" error; their late answers
+  /// are ignored. Never throws.
+  Future<List<WatchResult>> _evaluateWatches(
+    String isolateId,
+    List<String> expressions,
+  ) async {
+    final answers = List<WatchResult?>.filled(expressions.length, null);
+    final pending = <Future<void>>[];
+    for (var i = 0; i < expressions.length; i++) {
+      final expression = expressions[i];
+      final refusal = watchRefusal(expression, watchLanguage);
+      if (refusal != null) {
+        answers[i] = WatchResult(expression: expression, error: refusal);
+        continue;
+      }
+      pending.add(
+        _evaluateWatch(isolateId, expression).then((result) {
+          answers[i] = result;
+        }),
+      );
+    }
+    await Future.wait(pending)
+        .timeout(_kDartWatchTimeout, onTimeout: () => const <void>[]);
+    return <WatchResult>[
+      for (var i = 0; i < expressions.length; i++)
+        answers[i] ??
+            WatchResult(
+              expression: expressions[i],
+              error: 'No answer from the program in time.',
+            ),
+    ];
+  }
+
+  /// Evaluates one allowed [expression] and formats its value the way the
+  /// variables are shown. A failing expression yields its error only. Never
+  /// throws.
+  Future<WatchResult> _evaluateWatch(
+    String isolateId,
+    String expression,
+  ) async {
+    try {
+      final reply = await _evaluateInFrame(isolateId, expression);
+      final ref = reply.result;
+      if (ref == null) {
+        return WatchResult(
+          expression: expression,
+          error: shortWatchError(reply.errorDetails ?? reply.errorMessage),
+        );
+      }
+      // A runtime exception comes back as an error object, not a value.
+      if (ref['type'] == '@Error' || ref['type'] == 'Error') {
+        return WatchResult(
+          expression: expression,
+          error: shortWatchError(ref['message'] as String?),
+        );
+      }
+
+      final kind = ref['kind'] as String?;
+      final type = dartTypeName(
+        dartRefName(ref['class']) ?? (kind ?? 'dynamic'),
+      );
+      final className = dartTypeName(
+        dartRefName(ref['class']) ?? (kind ?? '…'),
+      );
+      var value = formatDartRef(ref);
+      final id = ref['id'];
+      if (needsDartObjectFetch(ref) && id is String) {
+        final object = await _fetchObject(
+          isolateId,
+          id,
+          count: isDartCollectionRef(ref) ? kDartMaxEntries : null,
+        );
+        value = formatDartObject(object, fallbackClassName: className) ?? value;
+      }
+      final raw = dartIntRaw(ref);
+      return WatchResult(
+        expression: expression,
+        value: value,
+        type: type,
+        raw: raw,
+        signed: raw != null ? true : null,
+      );
+    } catch (e) {
+      debugPrint('[DartDebugger] watch "$expression" failed: $e');
+      return WatchResult(expression: expression, error: 'Evaluation failed.');
+    }
+  }
+
+  Future<VmCallResult> _evaluateInFrame(String isolateId, String expression) {
+    final injected = _injectedEvaluate;
+    if (injected != null) return injected(isolateId, expression);
+    final client = _client;
+    if (client == null) {
+      return Future<VmCallResult>.value(
+        VmCallResult.failure('No VM Service connection.'),
+      );
+    }
+    return client.callResult('evaluateInFrame', <String, dynamic>{
+      'isolateId': isolateId,
+      'frameIndex': 0,
+      'expression': expression,
+      'disableBreakpoints': true,
+    }, _kDartWatchTimeout);
+  }
+
+  /// The one line of a compile or runtime error that a watch shows: the first
+  /// line naming an `XxxError:` or `XxxException:`, else the first non-empty
+  /// line, cut to [_kDartWatchErrorMaxLength] characters.
+  @visibleForTesting
+  static String shortWatchError(String? text) {
+    final lines = (text ?? '')
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return 'Evaluation failed.';
+    final line = lines
+        .firstWhere(
+          (candidate) => _watchErrorLine.hasMatch(candidate),
+          orElse: () => lines.first,
+        )
+        .replaceFirst(_watchErrorLocation, '');
+    if (line.length <= _kDartWatchErrorMaxLength) return line;
+    return '${line.substring(0, _kDartWatchErrorMaxLength - 3)}...';
+  }
+
+  static final RegExp _watchErrorLine = RegExp(r'\w*(?:Error|Exception):');
+
+  /// The `file:line:column: ` prefix the compiler puts before a message.
+  static final RegExp _watchErrorLocation = RegExp(r'^\S+:\d+:\d+:\s*');
 
   /// Fetches one variable's object content. Never throws and never prevents
   /// the pause from being published.
@@ -591,6 +809,7 @@ class DartDebugger extends BaseDebugger {
   @visibleForTesting
   void applyStackSnapshot(Map<String, dynamic>? stack) {
     _invalidateStops();
+    _clearWatches();
     final parsed = _parseStack(stack);
     if (parsed == null) {
       _publishNoPause();
@@ -608,6 +827,7 @@ class DartDebugger extends BaseDebugger {
     Map<String, dynamic>? stack, {
     String isolateId = 'isolates/1',
   }) async {
+    _isolateId = isolateId;
     final stopId = _beginStop();
     await _fetchAndPublish(stack, isolateId, stopId);
   }
@@ -671,6 +891,7 @@ class DartDebugger extends BaseDebugger {
     // No usable user frame: never fabricate a pause. Stay running and make
     // sure no stale gutter arrow survives.
     debugPrint('[DartDebugger] Ignoring stack with no user frame');
+    _clearWatches();
     callStack.clear();
     variables.clear();
     currentPausedLine = null;
@@ -678,7 +899,10 @@ class DartDebugger extends BaseDebugger {
     notifyListeners();
   }
 
-  void _publishParsedStop(_ParsedStack parsed) {
+  /// Publishes a pause. [watches] are the evaluated expressions, or null to
+  /// keep the watch results already shown.
+  void _publishParsedStop(_ParsedStack parsed, {List<WatchResult>? watches}) {
+    if (watches != null) publishWatchResults(watches);
     callStack
       ..clear()
       ..addAll(parsed.userFrames);
@@ -933,6 +1157,7 @@ class DartDebugger extends BaseDebugger {
     await _cleanupTemp();
 
     final wasActive = state != DebugState.inactive;
+    _clearWatches();
     state = DebugState.inactive;
     currentPausedLine = null;
     variables.clear();

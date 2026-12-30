@@ -277,6 +277,7 @@ lib/
 │   │   ├── ide_shell.dart           (layout + theme-aware rebuild root)
 │   │   ├── retro_menu_bar.dart      (24px, File/Edit/View/Run/Tools/Help)
 │   │   ├── retro_toolbar.dart       (28px, New/Open/Save/Run/Stop, Theme ▾)
+│   │   ├── base_converter_gauge.dart (bottom tab row, pinned after the tabs: 0xA5 gauge, opens the base converter)
 │   │   ├── theme_menu.dart          (theme list: toolbar button and View > Theme...)
 │   │   ├── retro_status_bar.dart    (30px)
 │   │   ├── panel_layout.dart        (explorer + editor + bottom panel)
@@ -304,7 +305,8 @@ lib/
 │   ├── console/ ← ConsolePanel (program + debug output)
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
-│   ├── debugger/ ← registers / call stack / breakpoints panels, live_values_panel + live_values_dock (docked or floating)
+│   ├── debugger/ ← registers / call stack / breakpoints panels, live_values_panel + live_values_dock (docked or floating),
+│   │                watch_panel (the Watch tab)
 │   ├── tux/ ← tux_status_monitor.dart (44px strip under the bottom tabs: framed message left, 40px Tux right)
 │   └── explorer/ ← File explorer panel
 │
@@ -330,6 +332,7 @@ lib/
 │   ├── asm_debugger.dart            (ARM64 assembly debugger: registers + step-inst)
 │   ├── debugger_factory.dart        (language → debugger dispatch)
 │   ├── debugger_manager.dart        (active debugger follows the active tab)
+│   ├── watch_service.dart           (Watch expressions, in memory)
 │   ├── debug_animator.dart          (Run > Animate: timed Step Into, not for ARM64)
 │   ├── debugger_snapshot.dart       (shared stop-payload decoder)
 │   ├── debugger_environment.dart    (FLUTTER_TEST real-process gate)
@@ -361,6 +364,7 @@ lib/
     ├── line_edit.dart               (pure: duplicate / move / delete lines, caret jumps)
     ├── bracket_match.dart           (pure: the bracket pair at the caret)
     ├── multi_language_highlighter.dart
+    ├── watch_expression.dart        (pure: refuses watches that could assign)
     ├── toggle_comment.dart          (pure: line comments per language)
     ├── python_indent_repair.dart    (pure: fixes slightly wrong Python indentation before black retries)
     └── vm_service_client.dart
