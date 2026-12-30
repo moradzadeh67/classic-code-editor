@@ -108,7 +108,9 @@ class DashedRulesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final offset = scroll.hasClients ? scroll.offset : 0.0;
+    // While a list is being rebuilt the old one stays attached until the end
+    // of the frame, and `offset` asserts on two; the newest one is on screen.
+    final offset = scroll.hasClients ? scroll.positions.last.pixels : 0.0;
     final pen = Paint()
       ..color = color
       ..strokeWidth = 1.3

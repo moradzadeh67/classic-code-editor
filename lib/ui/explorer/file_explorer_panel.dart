@@ -346,30 +346,33 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
         backgroundColor: color,
         flat: colors.frame.chalk,
       ),
-      child: notebook
-          ? CustomPaint(
-              painter: SpiralBindingPainter(
+      // Always a CustomPaint: a different widget here after a theme change
+      // would build a second list on the same scroll controller.
+      child: CustomPaint(
+        painter: notebook
+            ? SpiralBindingPainter(
                 paper: paper,
                 desk: Color.lerp(paper, colors.shadow, 0.22)!,
                 ink: colors.frame.ink,
                 margin: colors.marginColor ?? colors.error,
-              ),
-              child: padded,
-            )
-          : padded,
+              )
+            : null,
+        child: padded,
+      ),
     );
   }
 
   /// The tree, over its dashed rules where the theme has them.
   Widget _ruled(Widget list) {
     final colors = ThemeService.instance.colors;
-    if (!colors.notebookDetails) return list;
     return CustomPaint(
-      painter: DashedRulesPainter(
-        color: colors.ruleColor ?? colors.shadow,
-        rowHeight: _kRowHeight,
-        scroll: _scroll,
-      ),
+      painter: colors.notebookDetails
+          ? DashedRulesPainter(
+              color: colors.ruleColor ?? colors.shadow,
+              rowHeight: _kRowHeight,
+              scroll: _scroll,
+            )
+          : null,
       child: list,
     );
   }
