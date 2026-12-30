@@ -7,6 +7,10 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek v4.1 Flash | T4.1 مدل و parser (جلسهٔ J) | `chip_profile.dart`، `chip_output_parser.dart` و تستش | تمام شد (بار اول `Model unavailable`، بار دوم موفق)؛ بررسی شد |
+| Haiku (زیرعامل) | T4.1 سرویس ساخت | `chip_memory_service.dart` | تمام شد؛ Claude چهار ایراد را اصلاح کرد |
+| Haiku (زیرعامل) | T4.2 تب Memory | `memory_panel.dart`، `panel_layout.dart`، `ide_shell.dart`، `editor_settings_service.dart` | تمام شد (دو Haiku)؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | دکمهٔ پین | `window_pin_service.dart`، نوار ابزار، `MainFlutterWindow.swift` | تمام شد؛ diff خوانده و build شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.4 بازبینی پنل، قرارداد و تست (فقط‌خواندنی) | هیچ | تمام شد؛ ایرادی پیدا نکرد |
 | Haiku (زیرعامل) | T3.4 قرارداد (جلسهٔ I) | `debugger_models.dart`، `base_debugger.dart`، `bytes_service.dart` | تمام شد؛ diff خوانده شد، فایل‌ها آزادند |
 | Haiku (زیرعامل) | T3.4 موتور lldb | `c_debugger.dart`، `debugger_snapshot.dart`، `asm_debugger.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
@@ -41,6 +45,8 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| DeepSeek + Haiku + Claude | جلسهٔ J: T4.1، T4.2 و ATmega32 | `chip_*`، `memory_*`، `panel_layout.dart`، تنظیمات | `analyze`، کل تست‌ها، تست واقعی سه تراشه، build، اسکرین‌شات `t42_*`؛ تست دستی مانده |
+| Haiku + Claude | دکمهٔ پین پنجره | `window_pin_service.dart`، نوار ابزار، Swift، `TASKS.md` | `analyze`، تست‌های نوار ابزار، build؛ تست دستی مانده |
 | Haiku (۶ کار) + DeepSeek + Claude | جلسهٔ I (T3.4): تب Bytes؛ Claude انتظارهای غلط تست واقعی را اصلاح کرد؛ چیدمان عرض ۲۲۰ اصلاح شد | `bytes_*`، `byte_view.dart`، `c_debugger.dart`، سایدبار، `TASKS.md`، `AGENTS.md` | `analyze`، کل تست‌ها، تست‌های واقعی، اسکرین‌شات `build/panel_shots/t34_*` |
 | Haiku (۲ زیرعامل) + Claude | دکمهٔ مبدل به شکل نشانگر در ردیف تب‌های پایین؛ کوتاه‌کردن تست اعداد و حذف تست عکس Watch | `base_converter_gauge.dart`، `retro_toolbar.dart`، `panel_layout.dart`، تست‌ها | `analyze` و کل تست‌ها؛ اسکرین‌شات مرور شد |
 | Claude | پایان جلسهٔ H: دو ایراد بررسی انتساب (`u8'a'` و `=>` در Dart) اصلاح شد؛ `analyze` تمیز، ۱۱۳۲ موفق و ۲۱ رد‌شده، تست واقعی C/Python/Dart و Animate موفق | `watch_expression.dart` و تستش | بله |

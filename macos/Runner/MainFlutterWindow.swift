@@ -5,6 +5,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var musicChannel: MusicPlayerChannel?
+  private var pinChannel: WindowPinChannel?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -18,7 +19,45 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     let music = MusicPlayerChannel(messenger: flutterViewController.engine.binaryMessenger)
     musicChannel = music
+    let pin = WindowPinChannel(
+      messenger: flutterViewController.engine.binaryMessenger, window: self)
+    pinChannel = pin
     super.awakeFromNib()
+  }
+}
+
+/// The toolbar's pin button (`lib/services/window_pin_service.dart`): keeps the
+/// window above other apps. Only the window reference is weak; the window owns
+/// this channel's lifetime through `MainFlutterWindow`.
+final class WindowPinChannel: NSObject {
+  private let channel: FlutterMethodChannel
+  private weak var window: NSWindow?
+
+  init(messenger: FlutterBinaryMessenger, window: NSWindow) {
+    channel = FlutterMethodChannel(name: "classic_code_editor/window", binaryMessenger: messenger)
+    self.window = window
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "setPinned":
+      guard let pinned = call.arguments as? Bool else {
+        result(FlutterError(code: "bad_arguments", message: "setPinned needs a bool", details: nil))
+        return
+      }
+      guard let window = window else {
+        result(FlutterError(code: "no_window", message: "the window is gone", details: nil))
+        return
+      }
+      window.level = pinned ? .floating : .normal
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
   }
 }
 

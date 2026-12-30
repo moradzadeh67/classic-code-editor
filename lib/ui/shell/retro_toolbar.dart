@@ -4,6 +4,7 @@ import '../../services/dart_runner_service.dart';
 import '../../services/file_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/theme_service.dart';
+import '../../services/window_pin_service.dart';
 import '../../services/base_debugger.dart';
 import '../../services/debug_animator.dart';
 import '../../models/debugger_models.dart';
@@ -118,6 +119,7 @@ class RetroToolbar extends StatelessWidget {
         ?animator,
         ?liveValues,
         ThemeService.instance,
+        WindowPinService.instance,
       ]),
       builder: (context, _) {
         final isDebugging = debugger?.state != DebugState.inactive;
@@ -343,11 +345,27 @@ class RetroToolbar extends StatelessWidget {
                   ),
                 ),
               ),
+              SizedBox(width: 3 + extra),
+              _pinButton(),
               _themeButton(),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Keeps the window above other apps. Sunken while the window is pinned.
+  Widget _pinButton() {
+    final pinned = WindowPinService.instance.isPinned;
+    return Tooltip(
+      message: pinned ? 'Unpin Window' : 'Pin Window on Top',
+      child: RetroToolbarButton(
+        key: const ValueKey<String>('toolbar-pin'),
+        isPressed: pinned,
+        onPressed: WindowPinService.instance.toggle,
+        child: RetroToolbarIcon(RetroToolbarIconType.pin),
+      ),
     );
   }
 
@@ -481,10 +499,18 @@ class RetroToolbar extends StatelessWidget {
 /// A classic 3D toolbar button: always raised, its own separate frame, sunken
 /// while it is pressed.
 class RetroToolbarButton extends StatefulWidget {
-  const RetroToolbarButton({super.key, required this.child, this.onPressed});
+  const RetroToolbarButton({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.isPressed = false,
+  });
 
   final Widget child;
   final VoidCallback? onPressed;
+
+  /// Holds the button sunken while its state is on (a pin that is set).
+  final bool isPressed;
 
   @override
   State<RetroToolbarButton> createState() => _RetroToolbarButtonState();
@@ -495,7 +521,7 @@ class _RetroToolbarButtonState extends State<RetroToolbarButton>
         SingleTickerProviderStateMixin<RetroToolbarButton>,
         RetroPressMixin<RetroToolbarButton> {
   @override
-  bool get latchedDown => false;
+  bool get latchedDown => widget.isPressed;
 
   @override
   Widget build(BuildContext context) {

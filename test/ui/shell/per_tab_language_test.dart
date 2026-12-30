@@ -6,6 +6,8 @@ import 'package:classic_code_editor/services/file_service.dart';
 import 'package:classic_code_editor/services/lsp_service.dart';
 import 'package:classic_code_editor/services/terminal_service.dart';
 import 'package:classic_code_editor/ui/retro/language_logo.dart';
+import 'package:classic_code_editor/ui/console/console_panel.dart';
+import 'package:classic_code_editor/ui/memory/memory_panel.dart';
 import 'package:classic_code_editor/ui/shell/panel_layout.dart';
 import 'package:classic_code_editor/utils/multi_language_highlighter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -167,4 +169,33 @@ void main() {
     expect(controller.text, before);
     expect(controller.selection, caret);
   });
+
+  testWidgets(
+    'Memory tab exists only on C/C++ tabs and falls back to Console',
+    (tester) async {
+      fileService.openFilePath('/tmp/chip.c', 'int main(void) { return 0; }');
+      await pumpPanel(tester);
+      expect(find.text('Memory'), findsOneWidget);
+
+      // The tab strip scrolls, so the new tab may start past the pane's edge.
+      await tester.ensureVisible(find.text('Memory'));
+      await tester.pump();
+      await tester.tap(find.text('Memory'));
+      await tester.pump();
+      expect(find.byType(MemoryPanel), findsOneWidget);
+
+      // A Dart tab: the tab disappears and the Console is shown instead.
+      fileService.openFilePath('/tmp/app.dart', 'void main() {}');
+      await tester.pump();
+      expect(find.text('Memory'), findsNothing);
+      expect(find.byType(MemoryPanel), findsNothing);
+      expect(find.byType(ConsolePanel), findsOneWidget);
+
+      // Back to the C tab: Memory is offered again, not selected.
+      fileService.switchTab(0);
+      await tester.pump();
+      expect(find.text('Memory'), findsOneWidget);
+      expect(find.byType(MemoryPanel), findsNothing);
+    },
+  );
 }

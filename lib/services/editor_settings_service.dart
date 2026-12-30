@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../models/chip_profile.dart';
 import '../models/syntax_scheme.dart';
 import '../utils/number_format.dart';
 
@@ -164,6 +165,7 @@ class EditorSettingsService extends ChangeNotifier {
   bool _showTuxMonitor = true;
   bool _tuxSoundMuted = false;
   NumberBase _liveValuesBase = NumberBase.dec;
+  String _chipId = ChipProfile.atmega328p.id;
 
   double get fontSize => _fontSize;
 
@@ -263,6 +265,18 @@ class EditorSettingsService extends ChangeNotifier {
     _save();
   }
 
+  /// The microcontroller the Memory tab measures for (`ChipProfile.id`).
+  String get chipId => _chipId;
+
+  /// Saves the Memory tab's chip. An unknown id is stored as the default chip.
+  void setChipId(String v) {
+    final id = ChipProfile.byId(v).id;
+    if (_chipId == id) return; // notify ONLY on change
+    _chipId = id;
+    notifyListeners();
+    _save();
+  }
+
   Future<void> load() => _load();
 
   static const String _fileName = 'editor_settings.json';
@@ -355,6 +369,14 @@ class EditorSettingsService extends ChangeNotifier {
         notifyListeners();
       }
 
+      // A missing or unknown chip falls back to the default (ATmega328P).
+      final chipValue = data['chipId'];
+      final chip = ChipProfile.byId(chipValue is String ? chipValue : null).id;
+      if (_chipId != chip) {
+        _chipId = chip;
+        notifyListeners();
+      }
+
       // A missing or unknown base falls back to DEC.
       final base = _liveValuesBaseFromId(data['liveValuesBase']);
       if (_liveValuesBase != base) {
@@ -386,6 +408,7 @@ class EditorSettingsService extends ChangeNotifier {
         'showTuxMonitor': _showTuxMonitor,
         'tuxSoundMuted': _tuxSoundMuted,
         'liveValuesBase': _liveValuesBase.name,
+        'chipId': _chipId,
       });
       final cached = _cachedFile;
       if (cached != null) {

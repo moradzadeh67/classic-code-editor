@@ -2797,6 +2797,44 @@ T1.6 (the stop snapshot is lost after output without a newline).
   apps (pressed = pinned). Place it next to the Theme button on the toolbar. No new package
   expected (a small native macOS channel).
 
+### Window pin button (done 2026-12-30; Haiku, reviewed by Claude)
+- **Done:** a pin button left of Theme; sunken while pinned; `WindowPinService` over the native
+  channel `classic_code_editor/window` sets `window.level`. Not saved: the app starts unpinned.
+- **Checked:** `flutter analyze` clean, pin and toolbar tests passed, `flutter build macos
+  --debug` passed. Not committed.
+- **Open:** hand check in the running app (does the window stay above other apps).
+- **Next:** session J, T4.1.
+
+### T4.1: chip profiles and build (done 2026-12-31; DeepSeek parsers, Haiku service, Claude review)
+- **Done:** `chip_profile.dart`, `chip_output_parser.dart`, `chip_memory_service.dart`
+  (ATmega328P links the whole program; STM32F103RB measures the user's object file only).
+  Review fixed: a hang after a timeout, a file without a C extension, `/private` left in paths,
+  a 4 GB linker marker in the symbols.
+- **Checked:** `flutter analyze` clean, parser tests, real test with both compilers
+  (`BORLAND_REAL_CHIP_TEST=1`), a temporary probe for C++, stack files and compile errors.
+  Not committed.
+- **Open for T4.3:** AVR symbols still include runtime names (`__vectors`, `L0`, ...).
+- **Next:** T4.2, the Memory tab.
+
+### T4.2: the Memory tab, and ATmega32 (done 2026-12-31; two Haiku workers, Claude review)
+- **Done:** a `Memory` bottom tab for C and C++ tabs: saved chip choice, `Measure` button, Flash
+  and static RAM bars (warning above 75 %, error above 90 %), old result marked outdated.
+  `memory_controller.dart`, `ui/memory/memory_panel.dart`. ATmega32 added (asked by the user).
+  Review fixed: an edit during a measurement looked current; rounded chip menu; chip name
+  unreadable on dark themes.
+- **Checked:** `flutter analyze` clean, full `flutter test`, real test with both compilers for
+  all three chips, `flutter build macos --debug`, screenshots `build/panel_shots/t42_*`.
+  Not committed.
+- **Open:** hand check in the running app (pin button, Memory tab).
+- **Next:** session K (T4.3, T4.4, T4.5).
+
+### More chips (asked by the user, 2026-12-31)
+- **Done:** ATmega2560 (Arduino Mega), STM32F103C8T6 (Blue Pill) and ESP32 (WROOM-32). The ESP32
+  compiler is taken from the Arduino IDE's `esp32` package; only the user's own code is measured.
+  ESP32 limits are the Arduino defaults (1.25 MB app partition, 320 KB static DRAM).
+- **Checked:** `flutter analyze`, full `flutter test`, real test for all six chips, debug build.
+- **Limit:** plain C/C++ only; a file that includes `Arduino.h` or ESP-IDF headers does not build.
+
 ### Later ideas (asked by the user, 2026-12-30; only after phase 6, not approved for work)
 - **Typing sparkles:** tiny stars scatter around the caret while typing, like a magic wand.
 - **Typing shake:** the screen shakes while writing code; faster typing shakes more.

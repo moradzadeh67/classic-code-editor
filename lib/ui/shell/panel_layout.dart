@@ -9,6 +9,7 @@ import '../../services/dart_runner_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/diagnostics_source.dart';
 import '../../services/watch_service.dart';
+import '../../services/memory_controller.dart';
 import '../../services/bytes_service.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/tux_status_service.dart';
@@ -26,6 +27,7 @@ import '../debugger/debugger_sidebar.dart';
 import '../debugger/live_values_controller.dart';
 import '../debugger/live_values_panel.dart';
 import '../debugger/watch_panel.dart';
+import '../memory/memory_panel.dart';
 import '../explorer/file_explorer_panel.dart';
 import '../player/player_strip.dart';
 import '../player/player_view.dart';
@@ -69,7 +71,7 @@ const Key kLanguageDropdownLabelKey = ValueKey<String>(
 );
 
 /// The tabs of the bottom panel, in display order.
-enum BottomTab { console, diagnostics, terminal, sourceControl, watch }
+enum BottomTab { console, diagnostics, terminal, sourceControl, watch, memory }
 
 /// Every value the language dropdown offers, in display order.
 const List<String> kLanguageOptions = [
@@ -215,6 +217,17 @@ class PanelLayoutState extends State<PanelLayout> {
   final WatchService _ownWatch = WatchService();
   WatchService get _watch => widget.watchService ?? _ownWatch;
 
+  /// State of the Memory tab (C and C++ only), owned here like the Watch tab.
+  final MemoryController _memory = MemoryController();
+
+  /// Whether the active tab is C or C++, the only tabs that get Memory.
+  bool get _memoryTabAvailable {
+    final language = LanguageConfig.resolveTab(widget.fileService.activeTab)
+        .language
+        .highlightLanguage;
+    return language == 'c' || language == 'cpp';
+  }
+
   final BytesService _ownBytes = BytesService();
   BytesService get _bytes => widget.bytesService ?? _ownBytes;
 
@@ -281,6 +294,7 @@ class PanelLayoutState extends State<PanelLayout> {
     _player.removeListener(_onPlayerViewChanged);
     _ownLiveValues.dispose();
     _ownWatch.dispose();
+    _memory.dispose();
     _ownBytes.dispose();
     super.dispose();
   }
@@ -717,6 +731,22 @@ class PanelLayoutState extends State<PanelLayout> {
     final diagnosticsView = _diagnosticsView;
     // Chalk shadows eat into the room between the tabs.
     final tabGap = ThemeService.instance.colors.frame.chalk ? 10.0 : 4.0;
+    final memoryAvailable = _memoryTabAvailable;
+    // Memory is only for C/C++ tabs: on any other tab the Console is shown.
+    // The selection is kept in the state, not changed during build; it is
+    // reset after the frame so returning to a C tab opens the Console too.
+    final shownTab = _activeBottomTab == BottomTab.memory && !memoryAvailable
+        ? BottomTab.console
+        : _activeBottomTab;
+    if (shownTab != _activeBottomTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _activeBottomTab == BottomTab.memory &&
+            !_memoryTabAvailable) {
+          setState(() => _activeBottomTab = BottomTab.console);
+        }
+      });
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -741,33 +771,41 @@ class PanelLayoutState extends State<PanelLayout> {
                     children: [
                       _buildTabButton(
                         'Console',
-                        _activeBottomTab == BottomTab.console,
+                        shownTab == BottomTab.console,
                         () => selectBottomTab(BottomTab.console),
                       ),
                       SizedBox(width: tabGap),
                       _buildTabButton(
                         'Diagnostics',
-                        _activeBottomTab == BottomTab.diagnostics,
+                        shownTab == BottomTab.diagnostics,
                         () => selectBottomTab(BottomTab.diagnostics),
                       ),
                       SizedBox(width: tabGap),
                       _buildTabButton(
                         'Terminal',
-                        _activeBottomTab == BottomTab.terminal,
+                        shownTab == BottomTab.terminal,
                         () => selectBottomTab(BottomTab.terminal),
                       ),
                       SizedBox(width: tabGap),
                       _buildTabButton(
                         'Source Control',
-                        _activeBottomTab == BottomTab.sourceControl,
+                        shownTab == BottomTab.sourceControl,
                         () => selectBottomTab(BottomTab.sourceControl),
                       ),
                       SizedBox(width: tabGap),
                       _buildTabButton(
                         'Watch',
-                        _activeBottomTab == BottomTab.watch,
+                        shownTab == BottomTab.watch,
                         () => selectBottomTab(BottomTab.watch),
                       ),
+                      if (memoryAvailable) ...[
+                        SizedBox(width: tabGap),
+                        _buildTabButton(
+                          'Memory',
+                          shownTab == BottomTab.memory,
+                          () => selectBottomTab(BottomTab.memory),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -806,7 +844,9 @@ class PanelLayoutState extends State<PanelLayout> {
           TuxStatusMonitor(),
           const SizedBox(height: 2),
         ],
-        Expanded(child: _withLiveValues(_buildBottomBody(diagnosticsView))),
+        Expanded(
+          child: _withLiveValues(_buildBottomBody(diagnosticsView, shownTab)),
+        ),
       ],
     );
   }
@@ -853,11 +893,11 @@ class PanelLayoutState extends State<PanelLayout> {
     );
   }
 
-  Widget _buildBottomBody(DiagnosticsView diagnosticsView) {
+  Widget _buildBottomBody(DiagnosticsView diagnosticsView, BottomTab tab) {
     return Column(
       children: [
         Expanded(
-          child: switch (_activeBottomTab) {
+          child: switch (tab) {
             BottomTab.console => ConsolePanel(
               dartRunnerService: widget.dartRunnerService,
             ),
@@ -883,6 +923,10 @@ class PanelLayoutState extends State<PanelLayout> {
               widget.debugger != null
                   ? WatchPanel(debugger: widget.debugger!, watch: _watch)
                   : const SizedBox.shrink(),
+            BottomTab.memory => MemoryPanel(
+              controller: _memory,
+              fileService: widget.fileService,
+            ),
           },
         ),
       ],
