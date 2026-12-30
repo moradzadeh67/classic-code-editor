@@ -26,6 +26,9 @@ class RetroButton extends StatefulWidget {
   /// Replaces the theme's shadow color, for a button on a colored band.
   final Color? shadowColor;
 
+  /// Replaces the theme's button face, for a button that must stand out.
+  final Color? faceColor;
+
   const RetroButton({
     super.key,
     required this.onPressed,
@@ -35,6 +38,7 @@ class RetroButton extends StatefulWidget {
     this.height,
     this.shadow = false,
     this.shadowColor,
+    this.faceColor,
   });
 
   @override
@@ -72,8 +76,13 @@ class _RetroButtonState extends State<RetroButton>
           constraints: BoxConstraints.tightFor(height: buttonHeight),
           padding: widget.padding,
           decoration: pressDecoration(
-            RetroBorder.raised(shadow: shadow, shadowColor: widget.shadowColor),
+            RetroBorder.raised(
+              backgroundColor: widget.faceColor,
+              shadow: shadow,
+              shadowColor: widget.shadowColor,
+            ),
             RetroBorder.pressed(
+              backgroundColor: widget.faceColor,
               shadow: shadow,
               shadowColor: widget.shadowColor,
             ),

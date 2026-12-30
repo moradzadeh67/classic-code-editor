@@ -34,9 +34,6 @@ enum RetroToolbarIconType {
 
   /// Opens / closes the Live Values pane: rings around a green dot.
   liveValues,
-
-  /// Keeps the window on top of other apps: a red push pin.
-  pin,
 }
 
 /// Classic 16-color palette (plus brown and amber for the clipboard and the
@@ -364,26 +361,6 @@ const List<String> _liveValues = <String>[
   '........ww........',
 ];
 
-/// Pin: a red push head over a gray shaft and a needle.
-const List<String> _pin = <String>[
-  '................',
-  '....kkkkkkkk....',
-  '....kwrrrrdk....',
-  '....krrrrrdk....',
-  '....kddddddk....',
-  '....kkkkkkkk....',
-  '......kggk......',
-  '......kggk......',
-  '......kdgk......',
-  '.......k........',
-  '.......k........',
-  '.......k........',
-  '.......k........',
-  '.......k........',
-  '................',
-  '................',
-];
-
 /// The rows of [type]'s pixel icon (16 rows of 16, 18 of 18 for Live Values),
 /// or null for the vector icons: the two arrows (Undo, Redo,
 /// [_UTurnArrowPainter]) and the Debug bug ([_BugPainter]).
@@ -406,7 +383,6 @@ List<String>? retroToolbarIconRows(RetroToolbarIconType type) => switch (type) {
   RetroToolbarIconType.animate => _animate,
   RetroToolbarIconType.pauseAnimation => _pauseAnimation,
   RetroToolbarIconType.liveValues => _liveValues,
-  RetroToolbarIconType.pin => _pin,
 };
 
 /// Whether [symbol] is a pixel color of the icon palette (`.` is

@@ -769,10 +769,10 @@ class ThemeService extends ChangeNotifier {
         // A neo-brutalist dashboard: ruler-straight black frames and solid
         // blocks of indigo, yellow, cyan and pink.
         return const ThemeColorsData(
-          background: Color(0xFFF5F5F5),
-          panel: Color(0xFFF5F5F5),
+          background: Color(0xFFD4D4D4),
+          panel: Color(0xFFD4D4D4),
           borderDark: Color(0xFF000000),
-          borderLight: Color(0xFFF5F5F5),
+          borderLight: Color(0xFFD4D4D4),
           highlight: Color(0xFFFFFFFF),
           shadow: Color(0xFF555555),
           selection: Color(0xFFFFE500),
@@ -787,7 +787,7 @@ class ThemeService extends ChangeNotifier {
           editorSelection: Color(0xFFFFE500),
           textSelection: Color(0xFF99E6FF),
           editorSelectionText: Color(0xFF000000),
-          editorLineNumberBg: Color(0xFFF5F5F5),
+          editorLineNumberBg: Color(0xFFD4D4D4),
           editorLineNumberText: Color(0xFF000000),
           editorCursor: Color(0xFF000000),
           pausedLine: Color(0xFFFFE500),

@@ -2835,6 +2835,22 @@ T1.6 (the stop snapshot is lost after output without a newline).
 - **Checked:** `flutter analyze`, full `flutter test`, real test for all six chips, debug build.
 - **Limit:** plain C/C++ only; a file that includes `Arduino.h` or ESP-IDF headers does not build.
 
+### Pin button pictures (asked by the user, 2026-12-31; done, not committed)
+- **Done:** 6 px between the pin and Theme; `ui/retro/pin_icon.dart` with the user's pictures
+  (backgrounds removed, `assets/icons/pin_*.png`): pixel pin for the four Windows themes, pencil
+  for Sketchbook and Hand Drawn, chalk for Chalkboard, black for Neon Concrete, green for Quest.
+- **Checked:** analyze and full tests in a temporary copy without session K's unfinished files.
+- **Open:** hand check; where the pictures come from (before a public release); Neon Concrete
+  button colors (the faces are already pure white).
+
+### Memory tab look and Live Values spacing (asked by the user, 2026-12-31; done, not committed)
+- **Done:** taller Measure button (27 px) with bigger bold text and its own color; a frame around
+  the chip picker; per-theme box, track and bar colors (`ui/memory/memory_style.dart`);
+  `RetroButton.faceColor`; 3 px between DEC, HEX and BIN in Live Values.
+- **Checked:** full `flutter test` passed; screenshots of nine themes
+  (`build/panel_shots/memory_all.png`). One analyze warning is in session K's `chip_symbols.dart`.
+- **Note:** `memory_panel.dart` also holds session K's work: commit it together with session K.
+
 ### Later ideas (asked by the user, 2026-12-30; only after phase 6, not approved for work)
 - **Typing sparkles:** tiny stars scatter around the caret while typing, like a magic wand.
 - **Typing shake:** the screen shakes while writing code; faster typing shakes more.
@@ -2865,3 +2881,16 @@ T1.6 (the stop snapshot is lost after output without a newline).
   on the first click (double click still opens); the editor's "Type code here" hint is smaller.
 - **Checked:** `flutter analyze` clean, `flutter test` 1108 passed / 22 skipped.
 - **Open:** the user's look at the press animation in the app.
+
+### Explorer scroll error and Neon Concrete ground (2026-12-31; done)
+- **Done:** "ScrollController attached to multiple scroll views" in the File Explorer: both
+  notebook `CustomPaint`s stay in the tree and `DashedRulesPainter` reads the newest position.
+  Neon Concrete: ground `#F5F5F5` -> `#D4D4D4` (option C, chosen by the user from
+  `build/panel_shots/neon_options.png`, a recolored test shot); the Auto field is white there.
+- **Checked:** `flutter analyze` clean, `flutter test` 1117 passed / 28 skipped (session K's work
+  was still in progress). The error was reproduced by switching to Hand Drawn, not by starting
+  a debug session.
+- **Committed:** this fix, the Neon Concrete ground and Auto field, the pin pictures and the
+  Live Values spacing. **Not committed:** the Memory tab look (shares `memory_panel.dart` with
+  session K) and session K's own work.
+- **Open:** hand check in the running app (Neon Concrete buttons; debug start in Hand Drawn).

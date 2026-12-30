@@ -9,6 +9,7 @@ import '../../services/base_debugger.dart';
 import '../../services/debug_animator.dart';
 import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
+import '../retro/pin_icon.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_toolbar_icons.dart';
@@ -347,6 +348,7 @@ class RetroToolbar extends StatelessWidget {
               ),
               SizedBox(width: 3 + extra),
               _pinButton(),
+              SizedBox(width: 6 + extra),
               _themeButton(),
             ],
           ),
@@ -364,7 +366,7 @@ class RetroToolbar extends StatelessWidget {
         key: const ValueKey<String>('toolbar-pin'),
         isPressed: pinned,
         onPressed: WindowPinService.instance.toggle,
-        child: RetroToolbarIcon(RetroToolbarIconType.pin),
+        child: PinIcon(),
       ),
     );
   }

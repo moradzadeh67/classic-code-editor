@@ -311,7 +311,8 @@ Widget _baseSwitch(NumberBase current) {
         NumberBase.dec,
         NumberBase.hex,
         NumberBase.bin,
-      ])
+      ]) ...[
+        if (base != NumberBase.dec) const SizedBox(width: 3),
         RetroButton(
           key: ValueKey<String>('live-values-base-${base.name}'),
           isPressed: base == current,
@@ -321,6 +322,7 @@ Widget _baseSwitch(NumberBase current) {
               EditorSettingsService.instance.setLiveValuesBase(base),
           child: Text(base.name.toUpperCase(), style: PanelText.body),
         ),
+      ],
     ],
   );
 }

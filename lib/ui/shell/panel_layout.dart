@@ -1011,7 +1011,13 @@ class PanelLayoutState extends State<PanelLayout> {
       child: Container(
         height: 28,
         padding: const EdgeInsets.only(left: 8, right: 4),
-        decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
+        decoration: RetroBorder.sunken(
+          // Neon Concrete's ground is grey: the field is white like its buttons.
+          backgroundColor:
+              ThemeService.instance.currentTheme == ThemeType.neonConcrete
+              ? RetroColors.button
+              : uiColors['panel'],
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
