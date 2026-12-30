@@ -546,7 +546,7 @@ lib/
 ├── ui/                              → Pure Flutter widgets
 │   ├── analyzer/                    → Diagnostics panel
 │   ├── console/                     → Console output
-│   ├── debugger/                    → Variables, call stack, breakpoints panels
+│   ├── debugger/                    → Registers, call stack, breakpoints panels
 │   ├── editor/                      → Code editor, tabs, autocomplete, hover
 │   ├── explorer/                    → (placeholder - the file explorer lives in shell/panel_layout.dart)
 │   ├── retro/                       → Retro design system (+ about & confirm dialogs, logos)

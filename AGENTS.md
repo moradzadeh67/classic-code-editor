@@ -303,7 +303,7 @@ lib/
 │   ├── console/ ← ConsolePanel (program + debug output)
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
-│   ├── debugger/ ← variables / call stack / breakpoints panels, live_values_panel (Animate)
+│   ├── debugger/ ← registers / call stack / breakpoints panels, live_values_panel + live_values_dock (docked or floating)
 │   ├── tux/ ← tux_status_monitor.dart (44px strip under the bottom tabs: framed message left, 40px Tux right)
 │   └── explorer/ ← File explorer panel
 │

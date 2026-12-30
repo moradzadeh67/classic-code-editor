@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:classic_code_editor/models/debugger_models.dart';
 import 'package:classic_code_editor/services/dart_debugger.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,7 +139,7 @@ void main() {
         expect(debugger.state, DebugState.paused);
         expect(debugger.currentPausedLine, 8);
         expect(debugger.variables.single.name, 'greeting');
-        expect(debugger.variables.single.value, 'Hello');
+        expect(debugger.variables.single.value, '"Hello"');
         expect(debugger.variables.single.type, 'String');
         expect(debugger.callStack.single.name, 'main');
         expect(debugger.callStack.single.line, 8);
@@ -342,6 +344,289 @@ void main() {
           ),
           isNull,
         );
+      });
+    });
+
+    // Recorded VM Service JSON snippets: the debugger must format variable
+    // contents deterministically and drop answers belonging to an older stop.
+    group('value expansion from recorded VM Service JSON', () {
+      Map<String, dynamic> intRef(int value) => <String, dynamic>{
+        'type': '@Instance',
+        'kind': 'Int',
+        'class': <String, dynamic>{'name': 'int'},
+        'valueAsString': '$value',
+      };
+
+      Map<String, dynamic> stringRef(String value, {bool truncated = false}) =>
+          <String, dynamic>{
+            'type': '@Instance',
+            'kind': 'String',
+            'class': <String, dynamic>{'name': 'String'},
+            'valueAsString': value,
+            if (truncated) 'valueAsStringIsTruncated': true,
+          };
+
+      Map<String, dynamic> bound(String name, Map<String, dynamic> value) =>
+          <String, dynamic>{'name': name, 'value': value};
+
+      Map<String, dynamic> stackWithVars(List<Map<String, dynamic>> vars) =>
+          <String, dynamic>{
+            'frames': <dynamic>[
+              <String, dynamic>{
+                'function': <String, dynamic>{'name': 'main'},
+                'location': <String, dynamic>{
+                  'line': 12,
+                  'column': 3,
+                  'script': <String, dynamic>{'uri': 'file:///tmp/main.dart'},
+                },
+                'vars': vars,
+              },
+            ],
+          };
+
+      test('formats lists over 16 entries and typed data with count', () async {
+        final calls = <Map<String, Object?>>[];
+        final local = DartDebugger(
+          getObject: (isolateId, objectId, {count}) async {
+            calls.add(<String, Object?>{
+              'isolateId': isolateId,
+              'objectId': objectId,
+              'count': count,
+            });
+            if (objectId == 'objects/list') {
+              return <String, dynamic>{
+                'type': 'Instance',
+                'kind': 'List',
+                'class': <String, dynamic>{'name': 'List<int>'},
+                'id': objectId,
+                'length': 20,
+                'elements': <dynamic>[for (var i = 1; i <= 16; i++) intRef(i)],
+              };
+            }
+            return <String, dynamic>{
+              'type': 'Instance',
+              'kind': 'Uint8List',
+              'class': <String, dynamic>{'name': 'Uint8List'},
+              'id': objectId,
+              'length': 3,
+              // The VM sends typed data as base64 bytes, not elements.
+              'bytes': 'AQID',
+            };
+          },
+        );
+        addTearDown(local.dispose);
+
+        await local.applyStackSnapshotFetched(
+          stackWithVars(<Map<String, dynamic>>[
+            bound('nums', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'List',
+              'class': <String, dynamic>{'name': 'List<int>'},
+              'id': 'objects/list',
+              'length': 20,
+            }),
+            bound('bytes', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'Uint8List',
+              'class': <String, dynamic>{'name': 'Uint8List'},
+              'id': 'objects/bytes',
+              'length': 3,
+            }),
+          ]),
+          isolateId: 'isolates/42',
+        );
+
+        expect(local.state, DebugState.paused);
+        expect(
+          local.variables[0].value,
+          '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, ...]',
+        );
+        expect(local.variables[1].value, '[1, 2, 3]');
+        expect(local.variables[1].type, 'Uint8List');
+        expect(calls, hasLength(2));
+        expect(
+          calls.every((call) => call['isolateId'] == 'isolates/42'),
+          isTrue,
+        );
+        expect(calls.every((call) => call['count'] == 16), isTrue);
+      });
+
+      test('formats maps and own objects one level deep', () async {
+        final local = DartDebugger(
+          getObject: (isolateId, objectId, {count}) async {
+            if (objectId == 'objects/map') {
+              return <String, dynamic>{
+                'type': 'Instance',
+                'kind': 'Map',
+                'class': <String, dynamic>{'name': '_Map<String, Object>'},
+                'id': objectId,
+                'length': 2,
+                'associations': <dynamic>[
+                  <String, dynamic>{'key': stringRef('a'), 'value': intRef(1)},
+                  <String, dynamic>{
+                    'key': stringRef('list'),
+                    'value': <String, dynamic>{
+                      'type': '@Instance',
+                      'kind': 'List',
+                      'class': <String, dynamic>{'name': 'List<int>'},
+                      'id': 'objects/inner',
+                      'length': 2,
+                    },
+                  },
+                ],
+              };
+            }
+            return <String, dynamic>{
+              'type': 'Instance',
+              'kind': 'PlainInstance',
+              'class': <String, dynamic>{'name': 'Point'},
+              'id': objectId,
+              'fields': <dynamic>[
+                <String, dynamic>{
+                  'decl': <String, dynamic>{'name': 'x'},
+                  'value': intRef(1),
+                },
+                <String, dynamic>{
+                  'decl': <String, dynamic>{'name': 'y'},
+                  'value': intRef(2),
+                },
+                <String, dynamic>{
+                  'decl': <String, dynamic>{'name': 'label'},
+                  'value': stringRef('p'),
+                },
+                <String, dynamic>{
+                  'decl': <String, dynamic>{'name': 'other'},
+                  'value': <String, dynamic>{
+                    'type': '@Instance',
+                    'kind': 'PlainInstance',
+                    'class': <String, dynamic>{'name': 'Point'},
+                    'id': 'objects/other',
+                  },
+                },
+              ],
+            };
+          },
+        );
+        addTearDown(local.dispose);
+
+        await local.applyStackSnapshotFetched(
+          stackWithVars(<Map<String, dynamic>>[
+            bound('m', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'Map',
+              'class': <String, dynamic>{'name': '_Map<String, Object>'},
+              'id': 'objects/map',
+              'length': 2,
+            }),
+            bound('p', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'PlainInstance',
+              'class': <String, dynamic>{'name': 'Point'},
+              'id': 'objects/point',
+            }),
+          ]),
+        );
+
+        expect(local.variables[0].value, '{a: 1, list: List<int>}');
+        expect(
+          local.variables[1].value,
+          'Point {x: 1, y: 2, label: "p", other: Point}',
+        );
+      });
+
+      test('quotes and truncates strings and marks sentinels', () {
+        final long = List<String>.filled(250, 'x').join();
+        final expectedLong = '"${List<String>.filled(197, 'x').join()}..."';
+
+        debugger.applyStackSnapshot(
+          stackWithVars(<Map<String, dynamic>>[
+            bound('greeting', stringRef('Hello')),
+            bound('long', stringRef(long)),
+            bound('cutByVm', stringRef('abc', truncated: true)),
+            bound('notReady', <String, dynamic>{
+              'type': 'Sentinel',
+              'kind': 'NotInitialized',
+            }),
+            bound('optimized', <String, dynamic>{
+              'type': '@Sentinel',
+              'kind': 'OptimizedOut',
+            }),
+            bound('count', intRef(42)),
+            bound('flag', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'Bool',
+              'class': <String, dynamic>{'name': 'bool'},
+              'valueAsString': 'true',
+            }),
+            bound('nothing', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'Null',
+              'class': <String, dynamic>{'name': 'Null'},
+              'id': 'objects/null',
+            }),
+          ]),
+        );
+
+        expect(debugger.variables[0].value, '"Hello"');
+        expect(debugger.variables[1].value, expectedLong);
+        expect(debugger.variables[2].value, '"abc..."');
+        expect(debugger.variables[3].value, '(not set yet)');
+        expect(debugger.variables[4].value, '(not set yet)');
+        expect(debugger.variables[5].value, '42');
+        expect(debugger.variables[6].value, 'true');
+        expect(debugger.variables[7].value, 'null');
+      });
+
+      test('drops answers of an older stop after a newer pause', () async {
+        final pending = Completer<Map<String, dynamic>?>();
+        var fetches = 0;
+        final local = DartDebugger(
+          getObject: (isolateId, objectId, {count}) {
+            fetches++;
+            return pending.future;
+          },
+        );
+        addTearDown(local.dispose);
+
+        final first = local.applyStackSnapshotFetched(
+          stackWithVars(<Map<String, dynamic>>[
+            bound('nums', <String, dynamic>{
+              'type': '@Instance',
+              'kind': 'List',
+              'class': <String, dynamic>{'name': 'List<int>'},
+              'id': 'objects/old',
+              'length': 2,
+            }),
+          ]),
+          isolateId: 'isolates/1',
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(fetches, 1);
+        // The pause waits for the value fetch instead of publishing alone.
+        expect(local.state, isNot(DebugState.paused));
+
+        // A newer stop with no expandable values publishes immediately.
+        await local.applyStackSnapshotFetched(
+          stackWithVars(<Map<String, dynamic>>[bound('count', intRef(7))]),
+          isolateId: 'isolates/1',
+        );
+        expect(local.state, DebugState.paused);
+        expect(local.currentPausedLine, 12);
+        expect(local.variables.single.value, '7');
+
+        // The older answer arrives late and must not overwrite the new stop.
+        pending.complete(<String, dynamic>{
+          'type': 'Instance',
+          'kind': 'List',
+          'class': <String, dynamic>{'name': 'List<int>'},
+          'id': 'objects/old',
+          'length': 2,
+          'elements': <dynamic>[intRef(1), intRef(2)],
+        });
+        await first;
+
+        expect(local.variables.single.name, 'count');
+        expect(local.variables.single.value, '7');
       });
     });
   });

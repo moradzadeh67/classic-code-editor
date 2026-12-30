@@ -377,6 +377,14 @@ class ThemeService extends ChangeNotifier {
   static const Color liveValuesBackground = Color(0xFF000000);
   static const Color liveValuesText = Color(0xFF00FF41);
 
+  /// The variable type in the Live Values pane: dimmer than [liveValuesText],
+  /// 7.9:1 on [liveValuesBackground].
+  static const Color liveValuesTypeText = Color(0xFF3CB371);
+
+  /// A value that changed since the previous stop: brighter than
+  /// [liveValuesText], 18.9:1 on [liveValuesBackground].
+  static const Color liveValuesChangedText = Color(0xFFCCFFD9);
+
   /// The Live Values header text (every theme has a light header).
   static const Color liveValuesTitle = Color(0xFF000080);
 

@@ -2675,3 +2675,39 @@ T1.6 (the stop snapshot is lost after output without a newline).
   `build/panel_shots/`.
 - **Open:** the user's look at the screenshots and the app. T1.1, T1.5, T1.7, hand check of T1.3.
 - **Next:** session E (T2.5).
+
+### Chat: put aside for now (decided 2026-12-30)
+- **Decision:** no chat code in the editor until the current work is finished. The chat bot is
+  added later, inside this one editor codebase (no second editor copy in the commits).
+- **Keep possible (nothing to build now):** the chat goes through its own class in `lib/services`;
+  its context comes from what exists (`LanguageRunnerService` output, diagnostics, the active tab
+  in `FileService`); its panel can be one more `BottomTab`; nothing is sent without a user action.
+- **Reference, outside this repo:** `~/Developer/offline_chat` (the Swift chat app, without the
+  editor connection).
+
+## 2026-12-30 — Session E: Live Values docked or floating
+
+- **Done:** T2.5. Live Values opens on every debug session and stays closed after × until the
+  next one. It is docked when the bottom body is wide enough (floating below 560 px, docked
+  again above 600 px), otherwise a draggable, resizable window (`live_values_dock.dart`).
+  Captured values and the window's place live in `LiveValuesController`. `analyze` clean, 1047
+  tests passed (18 skipped), real Animate 5 passed; checked with temporary shell screenshots.
+- **Note:** with the 800 x 600 minimum window it floats only while the music visualizer sits in
+  the bottom area.
+- **Open:** the user's hand check in the app. T1.1, T1.5, T1.7, hand check of T1.3.
+- **Next:** session F (T2.6, T2.7, T2.8).
+
+## 2026-12-30 — Session F: types and changes, Dart values, Registers tab
+
+- **Done:** T2.6, T2.7, T2.8 (DeepSeek V4.1 Flash 1214 via OpenRouter, reviewed by Claude).
+  Live Values rows are `name  value  type` and mark values that changed since the last stop.
+  Dart lists, sets, maps, typed data and objects show their content, with public type names.
+  The `Vars` tab is gone; ARM64 has a `Registers` tab and Live Values does not open by itself
+  there. `flutter analyze` clean, `flutter test` 1052 passed / 18 skipped, real animate test 5
+  passed. The Dart values were also checked once against a real VM (temporary probe, removed).
+- **Open:** the user's hand check in the app (Live Values, a Dart list growing under Animate,
+  Registers on a `.s` file). T1.1, T1.5, T1.7, hand check of T1.3.
+- **New bug, T1.8 (older than this session):** a Dart breakpoint set before Debug starts is
+  rejected by the VM (`Isolate must be runnable`) in `dart_debugger.dart`, because breakpoints
+  are mirrored before the isolate is ready. Seen in the real-VM probe.
+- **Next:** session G (T3.1, T3.2, T3.5). Commit only on the user's order.

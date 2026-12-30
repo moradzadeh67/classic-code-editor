@@ -165,6 +165,8 @@ class PanelLayoutState extends State<PanelLayout> {
   final GlobalKey _explorerSplitterKey = GlobalKey();
   final GlobalKey _debuggerSplitterKey = GlobalKey();
   final GlobalKey _consoleSplitterKey = GlobalKey();
+  final GlobalKey _editorAreaKey = GlobalKey();
+  Rect? _reportedEditorRect;
   BottomTab _activeBottomTab = BottomTab.console;
 
   /// Whether the Diagnostics tab is the selected bottom tab.
@@ -216,6 +218,7 @@ class PanelLayoutState extends State<PanelLayout> {
   void initState() {
     super.initState();
     widget.debugger?.addListener(_onDebuggerChanged);
+    _live.attach(widget.debugger);
     _live.addListener(_onLiveValuesChanged);
     _player.addListener(_onPlayerViewChanged);
     _syncLanguageFromTab();
@@ -229,12 +232,15 @@ class PanelLayoutState extends State<PanelLayout> {
     if (oldWidget.debugger != widget.debugger) {
       oldWidget.debugger?.removeListener(_onDebuggerChanged);
       widget.debugger?.addListener(_onDebuggerChanged);
+      _live.attach(widget.debugger);
     }
     if (oldWidget.liveValues != widget.liveValues) {
-      (oldWidget.liveValues ?? _ownLiveValues).removeListener(
-        _onLiveValuesChanged,
-      );
+      final oldLive = oldWidget.liveValues ?? _ownLiveValues;
+      oldLive.removeListener(_onLiveValuesChanged);
+      oldLive.attach(null);
+      _reportedEditorRect = null;
       _live.addListener(_onLiveValuesChanged);
+      _live.attach(widget.debugger);
     }
     if (oldWidget.fileService != widget.fileService) {
       oldWidget.fileService.removeListener(_onFileChanged);
@@ -248,6 +254,7 @@ class PanelLayoutState extends State<PanelLayout> {
     widget.fileService.removeListener(_onFileChanged);
     widget.debugger?.removeListener(_onDebuggerChanged);
     _live.removeListener(_onLiveValuesChanged);
+    _live.attach(null);
     _player.removeListener(_onPlayerViewChanged);
     _ownLiveValues.dispose();
     super.dispose();
@@ -275,10 +282,21 @@ class PanelLayoutState extends State<PanelLayout> {
   /// only while something is actually being debugged.
   void _onDebuggerChanged() {
     if (!mounted) return;
-    // An Animate session always opens the pane (the user may have closed it
-    // after a previous one).
-    if (_animatedSessionActive) _live.show();
     setState(() {});
+  }
+
+  /// Tells the controller where the editor area is, so a floating Live Values
+  /// window opens at its lower right, away from the paused line.
+  void _reportEditorArea() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _editorAreaKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
+      final rect = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+      if (rect == _reportedEditorRect) return;
+      _reportedEditorRect = rect;
+      _live.setEditorRect(rect);
+    });
   }
 
   /// Width of the collapsed explorer's strip.
@@ -388,7 +406,7 @@ class PanelLayoutState extends State<PanelLayout> {
     final animated = _animatedSessionActive;
     final showBottom =
         widget.showConsole ||
-        _live.isOpen ||
+        (_live.isOpen && _live.isDocked) ||
         _player.place == VisualizerPlace.console;
     // Only an actual debug session earns the sidebar. Breakpoints alone are a
     // gutter concept - clicking one while merely editing used to pop the whole
@@ -413,86 +431,96 @@ class PanelLayoutState extends State<PanelLayout> {
         children: [
           Expanded(
             child: LayoutBuilder(
-              builder: (context, constraints) => Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!widget.showFileExplorer &&
-                      widget.onToggleExplorer != null) ...[
-                    SizedBox(
-                      width: _explorerStripWidth,
-                      child: _buildExplorerStrip(),
-                    ),
-                    const SizedBox(width: 2),
-                  ],
-                  if (widget.showFileExplorer) ...[
-                    SizedBox(
-                      width: _explorerExtent,
-                      child: FileExplorerPanel(
-                        service: widget.explorerService,
-                        activeFilePath: widget.activeFilePath,
-                        onOpenFile: widget.onOpenFile,
-                        onOpenFolder: widget.onOpenFolder,
-                        onOpenPath: widget.onOpenFolderPath,
-                        onPathMoved: widget.onExplorerPathMoved,
-                        onBeforeDelete: widget.onExplorerBeforeDelete,
-                        onCollapse: widget.onToggleExplorer,
+              builder: (context, constraints) {
+                _reportEditorArea();
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!widget.showFileExplorer &&
+                        widget.onToggleExplorer != null) ...[
+                      SizedBox(
+                        width: _explorerStripWidth,
+                        child: _buildExplorerStrip(),
                       ),
-                    ),
-                    SizedBox(width: ThemeService.instance.colors.columnMargin),
-                    VerticalSplitter(
-                      key: _explorerSplitterKey,
-                      onDragUpdate: _onExplorerResize,
-                    ),
-                    SizedBox(
-                      width:
-                          ThemeService.instance.colors.columnMarginAfter ??
-                          ThemeService.instance.colors.columnMargin,
-                    ),
-                  ],
-                  if (showDebugger) ...[
-                    DebuggerSidebar(
-                      debugger: widget.debugger!,
-                      width: _fitDebuggerWidth(constraints),
-                    ),
-                    SizedBox(width: ThemeService.instance.colors.columnMargin),
-                    VerticalSplitter(
-                      key: _debuggerSplitterKey,
-                      onDragUpdate: _onDebuggerResize,
-                    ),
-                    SizedBox(width: ThemeService.instance.colors.columnMargin),
-                  ],
-                  // Editor area with TabBar above CodeEditorPanel
-                  Expanded(
-                    // Same sunken frame as the File Explorer, so the editor starts
-                    // at the very top and spans the full height like that panel.
-                    child: Container(
-                      decoration: RetroBorder.panel(
-                        backgroundColor:
-                            ThemeService.instance.uiColors['panel'],
-                        flat: ThemeService.instance.colors.frame.chalk,
+                      const SizedBox(width: 2),
+                    ],
+                    if (widget.showFileExplorer) ...[
+                      SizedBox(
+                        width: _explorerExtent,
+                        child: FileExplorerPanel(
+                          service: widget.explorerService,
+                          activeFilePath: widget.activeFilePath,
+                          onOpenFile: widget.onOpenFile,
+                          onOpenFolder: widget.onOpenFolder,
+                          onOpenPath: widget.onOpenFolderPath,
+                          onPathMoved: widget.onExplorerPathMoved,
+                          onBeforeDelete: widget.onExplorerBeforeDelete,
+                          onCollapse: widget.onToggleExplorer,
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TabBarWidget(fileService: widget.fileService),
-                          Expanded(
-                            child: CodeEditorPanel(
-                              key: widget.editorKey,
-                              fileService: widget.fileService,
-                              lspService: widget.lspService,
-                              debugger: widget.debugger,
-                              controller: widget.codeEditorController,
-                              languageOverride:
-                                  widget.fileService.activeLanguageOverride,
-                              onCaretChanged: widget.onCaretChanged,
+                      SizedBox(
+                        width: ThemeService.instance.colors.columnMargin,
+                      ),
+                      VerticalSplitter(
+                        key: _explorerSplitterKey,
+                        onDragUpdate: _onExplorerResize,
+                      ),
+                      SizedBox(
+                        width:
+                            ThemeService.instance.colors.columnMarginAfter ??
+                            ThemeService.instance.colors.columnMargin,
+                      ),
+                    ],
+                    if (showDebugger) ...[
+                      DebuggerSidebar(
+                        debugger: widget.debugger!,
+                        width: _fitDebuggerWidth(constraints),
+                      ),
+                      SizedBox(
+                        width: ThemeService.instance.colors.columnMargin,
+                      ),
+                      VerticalSplitter(
+                        key: _debuggerSplitterKey,
+                        onDragUpdate: _onDebuggerResize,
+                      ),
+                      SizedBox(
+                        width: ThemeService.instance.colors.columnMargin,
+                      ),
+                    ],
+                    // Editor area with TabBar above CodeEditorPanel
+                    Expanded(
+                      // Same sunken frame as the File Explorer, so the editor starts
+                      // at the very top and spans the full height like that panel.
+                      child: Container(
+                        key: _editorAreaKey,
+                        decoration: RetroBorder.panel(
+                          backgroundColor:
+                              ThemeService.instance.uiColors['panel'],
+                          flat: ThemeService.instance.colors.frame.chalk,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TabBarWidget(fileService: widget.fileService),
+                            Expanded(
+                              child: CodeEditorPanel(
+                                key: widget.editorKey,
+                                fileService: widget.fileService,
+                                lspService: widget.lspService,
+                                debugger: widget.debugger,
+                                controller: widget.codeEditorController,
+                                languageOverride:
+                                    widget.fileService.activeLanguageOverride,
+                                onCaretChanged: widget.onCaretChanged,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
           if (showBottom) ...[
@@ -743,25 +771,39 @@ class PanelLayoutState extends State<PanelLayout> {
   }
 
   /// Puts the Live Values pane on the right quarter of the bottom area while
-  /// an Animate session runs.
+  /// it is docked. Below 560 px the pane floats instead (see `LiveValuesDock`);
+  /// it goes back to docked only above 600 px, so resizing around the limit
+  /// does not flicker. The effective mode is computed here and stored in the
+  /// controller after the frame, never during build.
   Widget _withLiveValues(Widget body) {
-    final debugger = widget.debugger;
-    if (!_live.isOpen || debugger == null) return body;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth * 0.25).clamp(180.0, 420.0);
+        final width = constraints.maxWidth;
+        final docked = width > 600
+            ? true
+            : width < 560
+            ? false
+            : _live.isDocked;
+        if (_live.isDocked != docked) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _live.setDocked(docked);
+          });
+        }
+        final debugger = widget.debugger;
+        if (!_live.isOpen || debugger == null || !docked) return body;
+        final panelWidth = (width * 0.25).clamp(220.0, 420.0);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: body),
             const SizedBox(width: 2),
             SizedBox(
-              width: width,
+              width: panelWidth,
               child: LiveValuesPanel(
                 key: ObjectKey(debugger),
                 debugger: debugger,
+                controller: _live,
                 onClose: _live.hide,
-                clearGeneration: _live.clearGeneration,
               ),
             ),
           ],
@@ -786,15 +828,16 @@ class PanelLayoutState extends State<PanelLayout> {
             BottomTab.terminal => TerminalPanel(
               terminalService: widget.terminalService,
             ),
-            BottomTab.sourceControl => widget.gitController != null
-                ? SourceControlPanel(
-                    gitController: widget.gitController!,
-                    dartRunnerService: widget.dartRunnerService,
-                    fileService: widget.fileService,
-                    explorerService: widget.explorerService,
-                    onOpenFile: widget.onOpenFile,
-                  )
-                : const SizedBox.shrink(),
+            BottomTab.sourceControl =>
+              widget.gitController != null
+                  ? SourceControlPanel(
+                      gitController: widget.gitController!,
+                      dartRunnerService: widget.dartRunnerService,
+                      fileService: widget.fileService,
+                      explorerService: widget.explorerService,
+                      onOpenFile: widget.onOpenFile,
+                    )
+                  : const SizedBox.shrink(),
           },
         ),
       ],

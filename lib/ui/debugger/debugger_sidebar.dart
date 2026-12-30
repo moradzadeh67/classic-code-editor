@@ -7,7 +7,13 @@ import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 import 'breakpoints_panel.dart';
 import 'call_stack_panel.dart';
-import 'variables_panel.dart';
+import 'registers_panel.dart';
+
+/// The panels the debugger sidebar can show.
+///
+/// Stored as an enum (not an index) so the selection can be validated when the
+/// sidebar is handed another debugger (for example `.s` <-> `.c` tab switch).
+enum _DebuggerTab { stack, breakpoints, registers }
 
 class DebuggerSidebar extends StatefulWidget {
   final BaseDebugger debugger;
@@ -23,10 +29,80 @@ class DebuggerSidebar extends StatefulWidget {
 }
 
 class _DebuggerSidebarState extends State<DebuggerSidebar> {
-  int _selectedTab = 0; // 0: Breakpoints, 1: Variables, 2: Call Stack
+  late _DebuggerTab _selectedTab;
+
+  /// The tab a debugger shows first: Registers for register debuggers, Call
+  /// Stack for every other language.
+  _DebuggerTab get _defaultTab => widget.debugger.showsRegisters
+      ? _DebuggerTab.registers
+      : _DebuggerTab.stack;
+
+  bool _isAvailable(_DebuggerTab tab) => switch (tab) {
+    _DebuggerTab.registers => widget.debugger.showsRegisters,
+    _DebuggerTab.stack || _DebuggerTab.breakpoints => true,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTab = _defaultTab;
+  }
+
+  @override
+  void didUpdateWidget(covariant DebuggerSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A register debugger taking over (or leaving) has another default tab.
+    if (oldWidget.debugger.showsRegisters != widget.debugger.showsRegisters ||
+        !_isAvailable(_selectedTab)) {
+      _selectedTab = _defaultTab;
+    }
+  }
+
+  /// Three tabs do not leave room for the full word at the minimum width.
+  String _shortLabel(_DebuggerTab tab) => switch (tab) {
+    _DebuggerTab.stack => 'Stack',
+    _DebuggerTab.breakpoints =>
+      widget.debugger.showsRegisters ? 'Brks' : 'Breakpoints',
+    _DebuggerTab.registers => 'Regs',
+  };
+
+  String _tooltip(_DebuggerTab tab) => switch (tab) {
+    _DebuggerTab.stack => 'Call Stack',
+    _DebuggerTab.breakpoints => 'Breakpoints',
+    _DebuggerTab.registers => 'Registers',
+  };
+
+  Widget _tabButton(_DebuggerTab tab) {
+    return RetroButton(
+      isPressed: _selectedTab == tab,
+      onPressed: () => setState(() => _selectedTab = tab),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+      child: Tooltip(
+        message: _tooltip(tab),
+        child: Text(
+          _shortLabel(tab),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: PanelText.body,
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedPanel() => switch (_selectedTab) {
+    _DebuggerTab.stack => CallStackPanel(debugger: widget.debugger),
+    _DebuggerTab.breakpoints => BreakpointsPanel(debugger: widget.debugger),
+    _DebuggerTab.registers => RegistersPanel(debugger: widget.debugger),
+  };
 
   @override
   Widget build(BuildContext context) {
+    final tabs = <_DebuggerTab>[
+      _DebuggerTab.stack,
+      _DebuggerTab.breakpoints,
+      if (widget.debugger.showsRegisters) _DebuggerTab.registers,
+    ];
+
     return ListenableBuilder(
       listenable: ThemeService.instance,
       builder: (context, _) {
@@ -60,29 +136,10 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
                 color: uiColors['panel'],
                 child: Row(
                   children: [
-                    Expanded(
-                      child: RetroButton(
-                        isPressed: _selectedTab == 0,
-                        onPressed: () => setState(() => _selectedTab = 0),
-                        child: Text('Bps', style: PanelText.body),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: RetroButton(
-                        isPressed: _selectedTab == 1,
-                        onPressed: () => setState(() => _selectedTab = 1),
-                        child: Text('Vars', style: PanelText.body),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: RetroButton(
-                        isPressed: _selectedTab == 2,
-                        onPressed: () => setState(() => _selectedTab = 2),
-                        child: Text('Stack', style: PanelText.body),
-                      ),
-                    ),
+                    for (var i = 0; i < tabs.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(child: _tabButton(tabs[i])),
+                    ],
                   ],
                 ),
               ),
@@ -90,11 +147,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(4.0),
-                  child: _selectedTab == 0
-                      ? BreakpointsPanel(debugger: widget.debugger)
-                      : _selectedTab == 1
-                      ? VariablesPanel(debugger: widget.debugger)
-                      : CallStackPanel(debugger: widget.debugger),
+                  child: _selectedPanel(),
                 ),
               ),
             ],

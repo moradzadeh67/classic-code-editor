@@ -7,6 +7,10 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek v4.1 Flash | T2.8 (OpenRouter 1214) | `debugger_sidebar.dart`، `registers_panel.dart`، `base_debugger.dart`، `asm_debugger.dart`، `live_values_controller.dart` | تمام شد (OpenRouter 1214)؛ بررسی و تست شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T2.6 (جلسهٔ F) | `live_values_controller.dart`، `live_values_panel.dart`، `theme_service.dart`، تست پنل | تمام شد (OpenRouter 1214)؛ diff خوانده شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T2.7 (موازی) | `dart_debugger.dart`، `dart_value_format.dart`، تست دیباگر Dart | تمام شد (OpenRouter 1214)؛ بررسی و تست شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T2.5 (جلسهٔ E) | `debugger/live_values_*`، `panel_layout.dart`، `ide_shell.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T2.3 (جلسهٔ D) | `panel_text.dart`، `theme_service.dart`، تست کنتراست | تمام شد؛ diff خوانده شد |
 | DeepSeek v4.1 Flash | T2.4 | پنل‌ها (`debugger/`، diagnostics، console، terminal، git، منوی زبان) | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | Claude | کامیت و پوش جلسهٔ B به دستور شما (بدون `windows/`) | — | — |
@@ -22,6 +26,8 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| DeepSeek v4.1 Flash 1214 (OpenRouter) + Claude | جلسهٔ F (T2.6 تا T2.8). Claude دو ایراد بازبینی را اصلاح کرد: لیست‌های typed به شکل `[...]` و نام داخلی نوع‌ها در Dart؛ و تب پیش‌فرض سایدبار هنگام عوض‌شدن زبان | `debugger/`، `dart_debugger.dart`، `dart_value_format.dart`، `theme_service.dart` | diff خوانده شد؛ `analyze` تمیز، ۱۰۵۲ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق |
+| DeepSeek v4.1 Flash + Claude | جلسهٔ E: Live Values چسبیده یا شناور؛ Claude جای پیش‌فرض پنجره در پنجرهٔ کوتاه را اصلاح کرد (روی نوار ابزار می‌افتاد) | `live_values_dock.dart` (تازه)، `live_values_controller.dart`، `live_values_panel.dart`، `panel_layout.dart`، `ide_shell.dart` | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۷ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، اسکرین‌شات‌های `build/panel_shots/t25_*` |
 | DeepSeek v4.1 Flash (`opencode run … </dev/null`) | جلسهٔ D: استاندارد متن پنل‌ها و اعمال آن؛ سه ایراد بازبینی هم اصلاح شد (رنگ وضعیت git، سربرگ Console، عنوان Diagnostics) | `panel_text.dart`، `theme_service.dart`، پنل‌ها | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۴ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، اسکرین‌شات چهار تم |
 | DeepSeek v4.1 Flash (از طریق `opencode run`) + Claude | جلسهٔ C تمام شد؛ جابه‌جایی فایل‌ها به سطل زباله با Claude | کانفیگ، `lib/ui/shell/`، `debugger_models.dart`، `AGENTS.md`، `README.md` | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۳ تست موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، build موفق |
 | DeepSeek | T1.6: نشانهٔ توقف وسط سطر هم پذیرفته می‌شود | `c_debugger.dart`، `asm_debugger.dart`، `python_debugger.dart` | diff خوانده شد، `analyze` تمیز، آزمایش موقت C و Python درست؛ تست دستی و کل تست‌ها مانده |

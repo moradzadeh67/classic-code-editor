@@ -5,10 +5,25 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/dart_value_format.dart';
 import '../utils/vm_service_client.dart';
 import 'base_debugger.dart';
 import 'tool_path_resolver.dart';
 import 'debugger_environment.dart';
+
+/// Signature of the VM Service `getObject` call used to expand variables.
+///
+/// [count] bounds the returned elements for collections so a huge list is not
+/// transferred over the wire.
+typedef DartGetObject = Future<Map<String, dynamic>?> Function(
+  String isolateId,
+  String objectId, {
+  int? count,
+});
+
+/// How long a pause waits for variable contents before publishing what is
+/// already there.
+const Duration _kDartValueFetchTimeout = Duration(milliseconds: 300);
 
 /// A debugger for Dart programs, driven by the official Dart VM Service
 /// protocol.
@@ -23,10 +38,23 @@ import 'debugger_environment.dart';
 /// All process management lives in the services layer, honouring the project's
 /// architecture rule that UI widgets never touch `Process` directly.
 class DartDebugger extends BaseDebugger {
-  DartDebugger({String executablePath = 'dart'})
-    : _dartExecutable = executablePath;
+  DartDebugger({
+    String executablePath = 'dart',
+    @visibleForTesting DartGetObject? getObject,
+  }) : _dartExecutable = executablePath,
+       _injectedGetObject = getObject;
 
   final String _dartExecutable;
+
+  /// Test seam replacing the real VM Service `getObject` call.
+  final DartGetObject? _injectedGetObject;
+
+  /// Sequence number of the newest stop. Answers and fetches belonging to an
+  /// older stop are dropped once this moves on.
+  int _stopSequence = 0;
+
+  /// Fetch in flight for the current stop, if any.
+  _ActiveFetch? _activeFetch;
 
   Process? _process;
   VmServiceClient? _client;
@@ -156,6 +184,7 @@ class DartDebugger extends BaseDebugger {
   void _watchExit(Process process) {
     process.exitCode.then((code) {
       if (_disposed) return;
+      _invalidateStops();
       _process = null;
       if (state != DebugState.inactive) {
         state = DebugState.inactive;
@@ -388,12 +417,14 @@ class DartDebugger extends BaseDebugger {
         unawaited(_refreshPausedState());
       case 'PauseExit':
       case 'IsolateExit':
+        _invalidateStops();
         state = DebugState.inactive;
         currentPausedLine = null;
         variables.clear();
         callStack.clear();
         notifyListeners();
       case 'Resume':
+        _invalidateStops();
         state = DebugState.running;
         currentPausedLine = null;
         notifyListeners();
@@ -402,19 +433,126 @@ class DartDebugger extends BaseDebugger {
     }
   }
 
+  /// Moves to a new stop, cancelling any fetch still in flight for the old
+  /// one, and returns the new stop sequence number.
+  int _beginStop() {
+    _stopSequence++;
+    _activeFetch?.cancel();
+    _activeFetch = null;
+    return _stopSequence;
+  }
+
+  /// Makes pending fetch answers stale (resume, stop, exit, dispose, or a
+  /// synchronous snapshot replacing the pause).
+  void _invalidateStops() {
+    _beginStop();
+  }
+
   /// Pulls the current top-of-stack frame, variables and call stack from the
-  /// paused isolate and publishes them as [DebugState.paused].
+  /// paused isolate, expands collection/object values and publishes them as
+  /// [DebugState.paused] in one notification.
   Future<void> _refreshPausedState() async {
     final client = _client;
     final isolateId = _isolateId;
     if (client == null || isolateId == null || _disposed) return;
 
-    final stack = await client.call('getStack', <String, dynamic>{
-      'isolateId': isolateId,
-    });
-    if (_disposed) return;
+    final stopId = _beginStop();
+    Map<String, dynamic>? stack;
+    try {
+      stack = await client.call('getStack', <String, dynamic>{
+        'isolateId': isolateId,
+      });
+    } catch (e) {
+      debugPrint('[DartDebugger] getStack failed: $e');
+      return;
+    }
+    if (_disposed || stopId != _stopSequence) return;
 
-    applyStackSnapshot(stack);
+    await _fetchAndPublish(stack, isolateId, stopId);
+  }
+
+  /// Parses [stack] into the pause state, fetches the content of expandable
+  /// variables in parallel (bounded by [_kDartValueFetchTimeout]) and
+  /// publishes the pause once.
+  Future<void> _fetchAndPublish(
+    Map<String, dynamic>? stack,
+    String isolateId,
+    int stopId,
+  ) async {
+    final parsed = _parseStack(stack);
+    if (parsed == null) {
+      if (_disposed || stopId != _stopSequence) return;
+      _publishNoPause();
+      return;
+    }
+
+    final fetchable = parsed.variables
+        .where((slot) => slot.objectId != null)
+        .toList();
+    if (fetchable.isEmpty) {
+      if (_disposed || stopId != _stopSequence) return;
+      _publishParsedStop(parsed);
+      return;
+    }
+
+    final active = _ActiveFetch();
+    _activeFetch = active;
+    active.remaining = fetchable.length;
+    active.timer = Timer(_kDartValueFetchTimeout, active.complete);
+    for (final slot in fetchable) {
+      unawaited(_fetchSlot(slot, isolateId, stopId, active));
+    }
+
+    await active.settled.future;
+    active.timer?.cancel();
+    if (identical(_activeFetch, active)) _activeFetch = null;
+    if (_disposed || stopId != _stopSequence) return;
+    _publishParsedStop(parsed);
+  }
+
+  /// Fetches one variable's object content. Never throws and never prevents
+  /// the pause from being published.
+  Future<void> _fetchSlot(
+    _VariableSlot slot,
+    String isolateId,
+    int stopId,
+    _ActiveFetch active,
+  ) async {
+    try {
+      final object = await _fetchObject(
+        isolateId,
+        slot.objectId!,
+        count: slot.fetchCount,
+      );
+      if (_disposed || stopId != _stopSequence || active.settled.isCompleted) {
+        return;
+      }
+      final text = formatDartObject(object, fallbackClassName: slot.className);
+      if (text != null) slot.value = text;
+    } catch (e) {
+      debugPrint('[DartDebugger] getObject(${slot.objectId}) failed: $e');
+    } finally {
+      active.remaining--;
+      if (active.remaining <= 0) active.complete();
+    }
+  }
+
+  Future<Map<String, dynamic>?> _fetchObject(
+    String isolateId,
+    String objectId, {
+    int? count,
+  }) {
+    final injected = _injectedGetObject;
+    if (injected != null) {
+      return injected(isolateId, objectId, count: count);
+    }
+    final client = _client;
+    if (client == null) return Future<Map<String, dynamic>?>.value();
+    return client.call('getObject', <String, dynamic>{
+      'isolateId': isolateId,
+      'objectId': objectId,
+      'count': ?count,
+    });
   }
 
   /// Maps a `getStack` response onto [callStack], [variables],
@@ -427,13 +565,35 @@ class DartDebugger extends BaseDebugger {
   /// entrypoint runs - publishing that would make the gutter highlight a line
   /// that does not exist. In that case we stay running and emit nothing.
   ///
-  /// Exposed so the paused-line mapping can be unit tested without a live VM
-  /// Service - attaching to a real VM needs a spawned `dart` process.
+  /// This synchronous variant does not fetch collection/object contents with
+  /// `getObject`; it remains usable by tests without a VM Service.
   @visibleForTesting
   void applyStackSnapshot(Map<String, dynamic>? stack) {
+    _invalidateStops();
+    final parsed = _parseStack(stack);
+    if (parsed == null) {
+      _publishNoPause();
+      return;
+    }
+    _publishParsedStop(parsed);
+  }
+
+  /// Async counterpart of [applyStackSnapshot]: parses [stack], expands
+  /// collection and object variables through the injected/real `getObject`
+  /// call, then publishes the pause in a single notification. Exposed so the
+  /// fetching pipeline can be unit tested without a live VM Service.
+  @visibleForTesting
+  Future<void> applyStackSnapshotFetched(
+    Map<String, dynamic>? stack, {
+    String isolateId = 'isolates/1',
+  }) async {
+    final stopId = _beginStop();
+    await _fetchAndPublish(stack, isolateId, stopId);
+  }
+
+  _ParsedStack? _parseStack(Map<String, dynamic>? stack) {
     final frames = stack?['frames'];
     final newStack = <StackFrame>[];
-    final newVars = <Variable>[];
     Map<String, dynamic>? topRaw;
 
     if (frames is List) {
@@ -452,7 +612,7 @@ class DartDebugger extends BaseDebugger {
 
         newStack.add(
           StackFrame(
-            name: _refName(raw['function']) ?? '<anonymous>',
+            name: dartRefName(raw['function']) ?? '<anonymous>',
             filePath: filePath,
             line: line,
             column: column,
@@ -463,71 +623,86 @@ class DartDebugger extends BaseDebugger {
     }
 
     final top = newStack.isEmpty ? null : newStack.first;
-    if (top == null || !_isUserFrame(top)) {
-      // No usable user frame: never fabricate a pause. Stay running and make
-      // sure no stale gutter arrow survives.
-      debugPrint(
-        '[DartDebugger] Ignoring stack with no user frame '
-        '(${newStack.length} internal/empty frame(s))',
-      );
-      callStack.clear();
-      variables.clear();
-      currentPausedLine = null;
-      state = DebugState.running;
-      notifyListeners();
-      return;
-    }
+    if (top == null || !_isUserFrame(top)) return null;
 
     // Keep only real user frames, in order, so the call stack the UI shows is
     // never polluted by `dart:` internals.
     final userFrames = newStack.where(_isUserFrame).toList();
+    final slots = <_VariableSlot>[];
     if (topRaw != null) {
       final vars = topRaw['vars'];
       if (vars is List) {
         for (final v in vars) {
-          if (v is Map<String, dynamic>) newVars.add(_toVariable(v));
+          if (v is Map<String, dynamic>) slots.add(_toSlot(v));
         }
       }
     }
 
-    callStack
-      ..clear()
-      ..addAll(userFrames);
-    variables
-      ..clear()
-      ..addAll(newVars);
-    currentPausedLine = top.line;
-    state = DebugState.paused;
-    emitOutput('[Paused at ${_basename(top.filePath)}:${top.line}]');
-    notifyListeners();
-  }
-
-  Variable _toVariable(Map<String, dynamic> bound) {
-    final name = bound['name'] as String? ?? '?';
-    final value = bound['value'];
-    if (value is Map<String, dynamic>) {
-      final type =
-          _refName(value['class']) ?? (value['kind'] as String? ?? 'dynamic');
-      final display =
-          value['valueAsString'] as String? ?? _instanceLabel(value);
-      return Variable(name: name, value: display, type: type);
-    }
-    return Variable(
-      name: name,
-      value: value?.toString() ?? 'null',
-      type: 'dynamic',
+    return _ParsedStack(
+      userFrames: userFrames,
+      variables: slots,
+      line: top.line,
+      filePath: top.filePath,
     );
   }
 
-  String _instanceLabel(Map<String, dynamic> value) {
-    final kind = value['kind'] as String?;
-    if (kind == 'Null') return 'null';
-    return _refName(value['class']) ?? kind ?? '…';
+  void _publishNoPause() {
+    // No usable user frame: never fabricate a pause. Stay running and make
+    // sure no stale gutter arrow survives.
+    debugPrint('[DartDebugger] Ignoring stack with no user frame');
+    callStack.clear();
+    variables.clear();
+    currentPausedLine = null;
+    state = DebugState.running;
+    notifyListeners();
   }
 
-  String? _refName(Object? ref) {
-    if (ref is Map && ref['name'] is String) return ref['name'] as String;
-    return null;
+  void _publishParsedStop(_ParsedStack parsed) {
+    callStack
+      ..clear()
+      ..addAll(parsed.userFrames);
+    variables
+      ..clear()
+      ..addAll(
+        parsed.variables.map(
+          (slot) =>
+              Variable(name: slot.name, value: slot.value, type: slot.type),
+        ),
+      );
+    currentPausedLine = parsed.line;
+    state = DebugState.paused;
+    emitOutput('[Paused at ${_basename(parsed.filePath)}:${parsed.line}]');
+    notifyListeners();
+  }
+
+  _VariableSlot _toSlot(Map<String, dynamic> bound) {
+    final name = bound['name'] as String? ?? '?';
+    final value = bound['value'];
+    if (value is Map<String, dynamic>) {
+      final type = dartTypeName(
+        dartRefName(value['class']) ?? (value['kind'] as String? ?? 'dynamic'),
+      );
+      final id = value['id'];
+      final fetchable = needsDartObjectFetch(value);
+      return _VariableSlot(
+        name: name,
+        type: type,
+        value: formatDartRef(value),
+        className: dartTypeName(
+          dartRefName(value['class']) ?? (value['kind'] as String? ?? '…'),
+        ),
+        objectId: fetchable && id is String ? id : null,
+        fetchCount: fetchable && isDartCollectionRef(value)
+            ? kDartMaxEntries
+            : null,
+      );
+    }
+    return _VariableSlot(
+      name: name,
+      type: 'dynamic',
+      value: value?.toString() ?? 'null',
+      className: 'dynamic',
+    );
   }
 
   String _scriptPath(Object? script) {
@@ -555,6 +730,7 @@ class DartDebugger extends BaseDebugger {
     final isolateId = _isolateId;
     if (client == null || isolateId == null || _disposed) return;
 
+    _invalidateStops();
     state = DebugState.running;
     currentPausedLine = null;
     notifyListeners();
@@ -701,6 +877,7 @@ class DartDebugger extends BaseDebugger {
 
   @override
   Future<void> stopDebugging() async {
+    _invalidateStops();
     await _eventSubscription?.cancel();
     _eventSubscription = null;
 
@@ -742,7 +919,58 @@ class DartDebugger extends BaseDebugger {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _invalidateStops();
     unawaited(stopDebugging());
     super.dispose();
   }
+}
+
+/// One `getObject` fetch session belonging to the current stop.
+class _ActiveFetch {
+  final Completer<void> settled = Completer<void>();
+  Timer? timer;
+  int remaining = 0;
+
+  void complete() {
+    if (!settled.isCompleted) settled.complete();
+  }
+
+  void cancel() {
+    timer?.cancel();
+    complete();
+  }
+}
+
+/// A parsed stack snapshot, before variable contents are fetched.
+class _ParsedStack {
+  _ParsedStack({
+    required this.userFrames,
+    required this.variables,
+    required this.line,
+    required this.filePath,
+  });
+
+  final List<StackFrame> userFrames;
+  final List<_VariableSlot> variables;
+  final int line;
+  final String filePath;
+}
+
+/// A variable whose display text may still be filled in by `getObject`.
+class _VariableSlot {
+  _VariableSlot({
+    required this.name,
+    required this.type,
+    required this.value,
+    required this.className,
+    this.objectId,
+    this.fetchCount,
+  });
+
+  final String name;
+  final String type;
+  String value;
+  final String className;
+  final String? objectId;
+  final int? fetchCount;
 }

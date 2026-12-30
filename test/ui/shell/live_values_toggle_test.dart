@@ -7,6 +7,7 @@ import 'package:classic_code_editor/services/file_service.dart';
 import 'package:classic_code_editor/services/lsp_service.dart';
 import 'package:classic_code_editor/services/terminal_service.dart';
 import 'package:classic_code_editor/ui/debugger/live_values_controller.dart';
+import 'package:classic_code_editor/ui/debugger/live_values_dock.dart';
 import 'package:classic_code_editor/ui/debugger/live_values_panel.dart';
 import 'package:classic_code_editor/ui/shell/panel_layout.dart';
 import 'package:classic_code_editor/ui/shell/retro_menu_bar.dart';
@@ -22,6 +23,11 @@ class _Debugger extends BaseDebugger {
     variables
       ..clear()
       ..addAll(vars);
+    notifyListeners();
+  }
+
+  void run() {
+    state = DebugState.running;
     notifyListeners();
   }
 
@@ -156,27 +162,31 @@ void main() {
       fileService.dispose();
     });
 
-    Future<void> pumpPanel(WidgetTester tester) async {
+    Future<void> pumpPanel(WidgetTester tester, {double width = 1200}) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: SizedBox(
-              width: 1200,
+              width: width,
               height: 800,
-              child: PanelLayout(
-                showFileExplorer: false,
-                showConsole: false,
-                dartRunnerService: runner,
-                analyzerService: AnalyzerService(),
-                lspService: lspService,
-                fileService: fileService,
-                explorerService: FileExplorerService(),
-                terminalService: TerminalService(),
-                activeFilePath: null,
-                onOpenFile: (_) {},
-                onOpenFolder: () {},
+              child: LiveValuesDock(
+                controller: controller,
                 debugger: debugger,
-                liveValues: controller,
+                child: PanelLayout(
+                  showFileExplorer: false,
+                  showConsole: false,
+                  dartRunnerService: runner,
+                  analyzerService: AnalyzerService(),
+                  lspService: lspService,
+                  fileService: fileService,
+                  explorerService: FileExplorerService(),
+                  terminalService: TerminalService(),
+                  activeFilePath: null,
+                  onOpenFile: (_) {},
+                  onOpenFolder: () {},
+                  debugger: debugger,
+                  liveValues: controller,
+                ),
               ),
             ),
           ),
@@ -199,12 +209,12 @@ void main() {
 
         debugger.pause([Variable(name: 'x', value: '5', type: 'int')]);
         await tester.pump();
-        expect(find.text('x = 5'), findsOneWidget);
+        expect(find.text('x  5  int'), findsOneWidget);
 
         debugger.end();
         await tester.pump();
         expect(
-          find.text('x = 5'),
+          find.text('x  5  int'),
           findsOneWidget,
           reason: 'stays after the end',
         );
@@ -231,6 +241,110 @@ void main() {
       await tester.pump();
       expect(controller.isOpen, isTrue);
       expect(find.byType(LiveValuesPanel), findsOneWidget);
+    });
+
+    testWidgets(
+      'docked when wide, floating when narrow, back again with values kept',
+      (tester) async {
+        await pumpPanel(tester);
+        debugger.pause([Variable(name: 'x', value: '5', type: 'int')]);
+        await tester.pump();
+        expect(
+          controller.isOpen,
+          isTrue,
+          reason: 'ordinary session auto-opens',
+        );
+        expect(controller.isDocked, isTrue);
+        expect(
+          find.byKey(const ValueKey('live-values-floating')),
+          findsNothing,
+        );
+        expect(find.byType(LiveValuesPanel), findsOneWidget);
+        expect(find.text('x  5  int'), findsOneWidget);
+
+        await pumpPanel(tester, width: 500);
+        await tester.pump();
+        expect(controller.isDocked, isFalse);
+        expect(
+          find.byKey(const ValueKey('live-values-floating')),
+          findsOneWidget,
+        );
+        expect(find.text('x  5  int'), findsOneWidget);
+
+        // Between 560 and 600 it stays floating: no flicker while resizing.
+        await pumpPanel(tester, width: 580);
+        await tester.pump();
+        expect(controller.isDocked, isFalse);
+        expect(
+          find.byKey(const ValueKey('live-values-floating')),
+          findsOneWidget,
+        );
+
+        await pumpPanel(tester);
+        await tester.pump();
+        expect(controller.isDocked, isTrue);
+        expect(
+          find.byKey(const ValueKey('live-values-floating')),
+          findsNothing,
+        );
+        expect(find.byType(LiveValuesPanel), findsOneWidget);
+        expect(find.text('x  5  int'), findsOneWidget, reason: 'values kept');
+      },
+    );
+
+    testWidgets('the floating window drag is clamped inside the shell', (
+      tester,
+    ) async {
+      await pumpPanel(tester, width: 500);
+      debugger.pause([Variable(name: 'x', value: '5', type: 'int')]);
+      await tester.pump();
+      final floating = find.byKey(const ValueKey('live-values-floating'));
+      expect(floating, findsOneWidget);
+      final drag = find.byKey(const ValueKey('live-values-drag'));
+
+      await tester.drag(drag, const Offset(5000, 5000));
+      await tester.pump();
+      var rect = tester.getRect(floating);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(500));
+      expect(rect.bottom, lessThanOrEqualTo(800));
+
+      await tester.drag(drag, const Offset(-5000, -5000));
+      await tester.pump();
+      rect = tester.getRect(floating);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.top, greaterThanOrEqualTo(0));
+    });
+
+    testWidgets('closed stays closed in that session, next session opens it', (
+      tester,
+    ) async {
+      await pumpPanel(tester);
+      debugger.pause([Variable(name: 'x', value: '5', type: 'int')]);
+      await tester.pump();
+      expect(controller.isOpen, isTrue);
+      expect(find.byType(LiveValuesPanel), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('live-values-close')));
+      await tester.pump();
+      expect(controller.isOpen, isFalse);
+      expect(find.byType(LiveValuesPanel), findsNothing);
+
+      debugger.run();
+      await tester.pump();
+      debugger.pause([Variable(name: 'x', value: '6', type: 'int')]);
+      await tester.pump();
+      expect(controller.isOpen, isFalse, reason: 'same session stays closed');
+      expect(find.byType(LiveValuesPanel), findsNothing);
+
+      debugger.end();
+      await tester.pump();
+      debugger.pause([Variable(name: 'y', value: '1', type: 'int')]);
+      await tester.pump();
+      expect(controller.isOpen, isTrue, reason: 'new session opens it again');
+      expect(find.byType(LiveValuesPanel), findsOneWidget);
+      expect(find.text('y  1  int'), findsOneWidget);
     });
   });
 }

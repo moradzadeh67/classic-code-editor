@@ -76,6 +76,12 @@ abstract class BaseDebugger extends ChangeNotifier {
   /// step is not a source line (ARM64 assembly steps one instruction) opts out.
   bool get supportsAnimation => true;
 
+  /// Whether [variables] holds CPU registers instead of program variables.
+  ///
+  /// When true the debugger sidebar offers a Registers tab and makes it the
+  /// default, and Live Values does not open by itself at session start.
+  bool get showsRegisters => false;
+
   // Abstract methods that each language debugger must implement
   Future<void> startDebugging(String filePath, {String? content});
   Future<void> stopDebugging();

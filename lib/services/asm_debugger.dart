@@ -44,6 +44,11 @@ class AsmDebugger extends CDebugger {
   @override
   bool get supportsAnimation => false;
 
+  /// The `variables` collected at a stop are CPU registers (`x0`..`x28`, `fp`,
+  /// `lr`, `sp`, `pc`, `cpsr`), so the sidebar shows them in a Registers tab.
+  @override
+  bool get showsRegisters => true;
+
   Arm64AsmMap? _asmMap;
   int? _baseAddress;
   int? _entryLine;

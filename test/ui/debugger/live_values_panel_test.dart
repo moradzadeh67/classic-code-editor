@@ -2,6 +2,7 @@ import 'package:classic_code_editor/models/debugger_models.dart';
 import 'package:classic_code_editor/services/base_debugger.dart';
 import 'package:classic_code_editor/services/c_debugger.dart';
 import 'package:classic_code_editor/services/debugger_snapshot.dart';
+import 'package:classic_code_editor/services/theme_service.dart';
 import 'package:classic_code_editor/ui/debugger/live_values_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,11 @@ class _StubDebugger extends BaseDebugger {
       ..clear()
       ..addAll(vars);
     if (returned != null) lastReturn = returned;
+    notifyListeners();
+  }
+
+  void resume() {
+    state = DebugState.running;
     notifyListeners();
   }
 
@@ -57,19 +63,111 @@ void main() {
         returned: const ReturnValue(function: 'add', value: '21'),
       );
       await tester.pump();
-      expect(find.text('p = {x = 1, y = 2}'), findsOneWidget);
-      expect(find.text('arr = {10, 20, 30}'), findsOneWidget);
+      expect(find.text('p  {x = 1, y = 2}  Point'), findsOneWidget);
+      expect(find.text('arr  {10, 20, 30}  int[3]'), findsOneWidget);
       expect(find.text('add() → 21'), findsOneWidget);
 
       debugger.pause(
         vars: [Variable(name: 'r', value: '21', type: 'int')],
       );
       await tester.pump();
-      expect(find.text('r = 21'), findsOneWidget);
-      expect(find.text('p = {x = 1, y = 2}'), findsNothing);
+      expect(find.text('r  21  int'), findsOneWidget);
+      expect(find.text('p  {x = 1, y = 2}  Point'), findsNothing);
       expect(find.text('add() → 21'), findsOneWidget, reason: 'sticky');
     },
   );
+
+  testWidgets('marks a changed value until the next stop', (tester) async {
+    final debugger = _StubDebugger();
+    addTearDown(debugger.dispose);
+    await tester.pumpWidget(_wrap(debugger));
+
+    TextSpan valueSpan(String name, String value) {
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byKey(ValueKey<String>('live-$name')),
+          matching: find.byType(RichText),
+        ),
+      );
+      TextSpan? findSpan(InlineSpan span) {
+        if (span is! TextSpan) return null;
+        if (span.text == value) return span;
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          final match = findSpan(child);
+          if (match != null) return match;
+        }
+        return null;
+      }
+
+      return findSpan(rich.text)!;
+    }
+
+    void expectWeight(String name, String value, {required bool changed}) {
+      final style = valueSpan(name, value).style!;
+      expect(
+        style.fontWeight,
+        changed ? FontWeight.bold : FontWeight.normal,
+        reason: '$name=$value weight',
+      );
+      expect(
+        style.color,
+        changed
+            ? ThemeService.liveValuesChangedText
+            : ThemeService.liveValuesText,
+        reason: '$name=$value color',
+      );
+    }
+
+    // The first stop of a session marks nothing.
+    debugger.pause(
+      vars: [
+        Variable(name: 'count', value: '2', type: 'int'),
+        Variable(name: 'other', value: '9', type: 'int'),
+      ],
+    );
+    await tester.pump();
+    expectWeight('count', '2', changed: false);
+    expectWeight('other', '9', changed: false);
+
+    // Next stop: count changed, entered is new in scope, other is unchanged.
+    debugger.resume();
+    debugger.pause(
+      vars: [
+        Variable(name: 'count', value: '3', type: 'int'),
+        Variable(name: 'other', value: '9', type: 'int'),
+        Variable(name: 'entered', value: '1', type: 'int'),
+      ],
+    );
+    await tester.pump();
+    expectWeight('count', '3', changed: true);
+    expectWeight('other', '9', changed: false);
+    expectWeight('entered', '1', changed: false);
+    expect(find.text('count  3  int'), findsOneWidget);
+
+    // Another notification while already paused keeps the marks.
+    debugger.pause(
+      vars: [
+        Variable(name: 'count', value: '3', type: 'int'),
+        Variable(name: 'other', value: '9', type: 'int'),
+        Variable(name: 'entered', value: '1', type: 'int'),
+      ],
+    );
+    await tester.pump();
+    expectWeight('count', '3', changed: true);
+    expectWeight('entered', '1', changed: false);
+
+    // The next stop replaces the marks.
+    debugger.resume();
+    debugger.pause(
+      vars: [
+        Variable(name: 'count', value: '3', type: 'int'),
+        Variable(name: 'other', value: '10', type: 'int'),
+      ],
+    );
+    await tester.pump();
+    expectWeight('count', '3', changed: false);
+    expectWeight('other', '10', changed: true);
+  });
 
   testWidgets('keeps the last values after the session ends; × closes it', (
     tester,
@@ -102,7 +200,11 @@ void main() {
       ..lastReturn = null
       ..notifyListeners();
     await tester.pump();
-    expect(find.text('r = 21'), findsOneWidget, reason: 'stays after the end');
+    expect(
+      find.text('r  21  int'),
+      findsOneWidget,
+      reason: 'stays after the end',
+    );
     expect(find.text('add() → 21'), findsOneWidget);
 
     // A new session starts: the old values are gone.
@@ -110,7 +212,7 @@ void main() {
       ..state = DebugState.running
       ..notifyListeners();
     await tester.pump();
-    expect(find.text('r = 21'), findsNothing);
+    expect(find.text('r  21  int'), findsNothing);
 
     expect(closed, 0);
     await tester.tap(find.byKey(const ValueKey('live-values-close')));
