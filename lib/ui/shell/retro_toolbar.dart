@@ -490,40 +490,49 @@ class RetroToolbarButton extends StatefulWidget {
   State<RetroToolbarButton> createState() => _RetroToolbarButtonState();
 }
 
-class _RetroToolbarButtonState extends State<RetroToolbarButton> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value) setState(() => _pressed = value);
-  }
+class _RetroToolbarButtonState extends State<RetroToolbarButton>
+    with
+        SingleTickerProviderStateMixin<RetroToolbarButton>,
+        RetroPressMixin<RetroToolbarButton> {
+  @override
+  bool get latchedDown => false;
 
   @override
   Widget build(BuildContext context) {
-    // Rule 8: theme colors are read here, never captured in a const widget.
-    final panel = ThemeService.instance.uiColors['panel'];
-    final shadow = ThemeService.instance.colors.frame.shadowsOnRequest;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _setPressed(true),
-      onTapCancel: () => _setPressed(false),
-      onTapUp: (_) => _setPressed(false),
+      onTapDown: (_) => pressDown(),
+      onTapCancel: pressUp,
+      onTapUp: (_) => pressUp(),
       onTap: widget.onPressed,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 28),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(4),
-        decoration: _pressed
-            ? RetroBorder.pressed(backgroundColor: panel, shadow: shadow)
-            : RetroBorder.raised(backgroundColor: panel, shadow: shadow),
-        // The pressed icon moves 1px down-right, like a real 9x button.
-        child: Transform.translate(
-          offset: RetroBorder.contentShift(
-            pressed: _pressed,
-            classicPressed: const Offset(1, 1),
-            shadow: shadow,
-          ),
-          child: widget.child,
-        ),
+      child: AnimatedBuilder(
+        animation: pressAnimation,
+        // Rule 8: theme colors are read here, never captured in a const widget.
+        builder: (context, _) {
+          final panel = ThemeService.instance.uiColors['panel'];
+          final shadow = ThemeService.instance.colors.frame.shadowsOnRequest;
+          return Container(
+            constraints: const BoxConstraints(minWidth: 28),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(4),
+            decoration: pressDecoration(
+              RetroBorder.raised(backgroundColor: panel, shadow: shadow),
+              RetroBorder.pressed(backgroundColor: panel, shadow: shadow),
+            ),
+            // The pressed icon moves 1px down-right, like a real 9x button.
+            child: Transform.translate(
+              offset: pressOffset(
+                RetroBorder.contentShift(shadow: shadow),
+                RetroBorder.contentShift(
+                  pressed: true,
+                  classicPressed: const Offset(1, 1),
+                  shadow: shadow,
+                ),
+              ),
+              child: widget.child,
+            ),
+          );
+        },
       ),
     );
   }

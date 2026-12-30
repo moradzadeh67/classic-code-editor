@@ -2821,3 +2821,9 @@ T1.6 (the stop snapshot is lost after output without a newline).
 - Hand Drawn: inside the debugger's panels the ground is the editor's white (`#F3F3F1`); the
   yellow title bars and the blue outer frame stay.
 - Neon Concrete: the title bar of the debugger's panels (Call Stack and the like) is yellow.
+
+### Small fixes after the theme tweaks (asked by the user)
+- **Done:** buttons sink softly (130 ms down, 240 ms back) in every theme; explorer rows light up
+  on the first click (double click still opens); the editor's "Type code here" hint is smaller.
+- **Checked:** `flutter analyze` clean, `flutter test` 1108 passed / 22 skipped.
+- **Open:** the user's look at the press animation in the app.

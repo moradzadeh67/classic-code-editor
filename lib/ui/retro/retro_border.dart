@@ -155,3 +155,113 @@ class RetroBorder {
     );
   }
 }
+
+/// How long a button takes to sink when it is pressed.
+const Duration kRetroPressDown = Duration(milliseconds: 130);
+
+/// How long a button takes to come back up after release.
+const Duration kRetroPressUp = Duration(milliseconds: 240);
+
+const Curve _kRetroPressCurve = Curves.easeOutCubic;
+
+/// The press animation shared by the retro buttons.
+///
+/// The state keeps one amount, 0 (raised) to 1 (sunk), and the widget draws
+/// its raised and sunk looks blended at that amount. A press starts at once and
+/// runs for [kRetroPressDown]; a release that comes before the press has landed
+/// lets it land, then comes back over [kRetroPressUp]. Nothing waits on a timer,
+/// and the looks are read from the theme on every frame, so a theme change
+/// shows at once.
+mixin RetroPressMixin<T extends StatefulWidget>
+    on SingleTickerProviderStateMixin<T> {
+  /// Whether the widget is held down by its own state (a toggle or a tab that
+  /// stays on), besides a pointer on it.
+  bool get latchedDown;
+
+  bool _held = false;
+
+  /// Which way the face is heading. The controller's status cannot tell: it
+  /// reports `forward` for the way back up too.
+  bool _goingDown = false;
+
+  late final AnimationController _press = _createPress();
+
+  AnimationController _createPress() {
+    _goingDown = _wantsDown;
+    return AnimationController(vsync: this, value: _wantsDown ? 1 : 0)
+      ..addStatusListener(_onPressStatus);
+  }
+
+  bool get _wantsDown => _held || latchedDown;
+
+  /// The amount of the press, 0 raised to 1 sunk, for an [AnimatedBuilder].
+  Animation<double> get pressAnimation => _press;
+
+  /// A pointer went down on the face.
+  void pressDown() {
+    _held = true;
+    _sync();
+  }
+
+  /// The pointer came up or left the face.
+  void pressUp() {
+    _held = false;
+    _sync();
+  }
+
+  void _sync() {
+    // Created first: its initializer sets [_goingDown].
+    final press = _press;
+    if (_wantsDown) {
+      if (!_goingDown) _sink();
+      return;
+    }
+    // A press still landing comes back from [_onPressStatus] once it is down.
+    if (_goingDown && !press.isAnimating) _rise();
+  }
+
+  void _sink() {
+    _goingDown = true;
+    _press.animateTo(1, duration: kRetroPressDown, curve: _kRetroPressCurve);
+  }
+
+  void _rise() {
+    _goingDown = false;
+    _press.animateTo(0, duration: kRetroPressUp, curve: _kRetroPressCurve);
+  }
+
+  void _onPressStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _goingDown && !_wantsDown) {
+      _rise();
+    }
+  }
+
+  /// The decoration at the current amount: [raised] at rest, [sunk] held. The
+  /// ends are returned as they are, so a resting button paints exactly as before.
+  Decoration pressDecoration(Decoration raised, Decoration sunk) {
+    final t = _press.value;
+    if (t <= 0) return raised;
+    if (t >= 1) return sunk;
+    return Decoration.lerp(raised, sunk, t) ?? (t < 0.5 ? raised : sunk);
+  }
+
+  /// The content offset at the current amount, from [raised] to [sunk].
+  Offset pressOffset(Offset raised, Offset sunk) {
+    final t = _press.value;
+    if (t <= 0) return raised;
+    if (t >= 1) return sunk;
+    return Offset.lerp(raised, sunk, t)!;
+  }
+
+  @override
+  void didUpdateWidget(covariant T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+}

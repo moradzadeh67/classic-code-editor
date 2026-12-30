@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -93,6 +94,12 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
 
   /// Row the user clicked, highlighted alongside the active tab.
   String? _selectedPath;
+
+  /// The last clicked file and the time since that click, for double clicks.
+  /// An `onDoubleTap` recognizer would hold every single click back until the
+  /// double-click time had passed, so the row would light up late.
+  String? _lastClickPath;
+  final Stopwatch _sinceLastClick = Stopwatch();
 
   @override
   void initState() {
@@ -310,9 +317,6 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
                           _selectedPath != null &&
                           row.node.path == _selectedPath,
                       onTap: () => _onTap(row.node),
-                      onDoubleTap: row.node.isDirectory
-                          ? null
-                          : () => widget.onOpenFile(row.node.path),
                       onContextMenu: (position) =>
                           _showContextMenu(row.node, position),
                     );
@@ -394,8 +398,18 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
       _selectedPath = node.isDirectory ? null : node.path;
     });
     if (node.isDirectory) {
+      _lastClickPath = null;
       widget.service.toggleFolder(node);
+      return;
     }
+    final isDoubleClick =
+        _lastClickPath == node.path &&
+        _sinceLastClick.elapsed <= kDoubleTapTimeout;
+    _lastClickPath = isDoubleClick ? null : node.path;
+    _sinceLastClick
+      ..reset()
+      ..start();
+    if (isDoubleClick) widget.onOpenFile(node.path);
   }
 
   // ---------------------------------------------------------------------------
@@ -722,7 +736,6 @@ class _FileTreeRow extends StatelessWidget {
     required this.isActive,
     required this.isSelected,
     required this.onTap,
-    required this.onDoubleTap,
     required this.onContextMenu,
   });
 
@@ -731,7 +744,6 @@ class _FileTreeRow extends StatelessWidget {
   final bool isActive;
   final bool isSelected;
   final VoidCallback onTap;
-  final VoidCallback? onDoubleTap;
 
   /// Right click, with the pointer's global position.
   final ValueChanged<Offset> onContextMenu;
@@ -758,7 +770,6 @@ class _FileTreeRow extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      onDoubleTap: onDoubleTap,
       onSecondaryTapUp: (details) => onContextMenu(details.globalPosition),
       child: Container(
         height: _kRowHeight,

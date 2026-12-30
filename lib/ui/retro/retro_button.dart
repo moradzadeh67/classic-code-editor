@@ -41,12 +41,15 @@ class RetroButton extends StatefulWidget {
   State<RetroButton> createState() => _RetroButtonState();
 }
 
-class _RetroButtonState extends State<RetroButton> {
-  bool _isDown = false;
+class _RetroButtonState extends State<RetroButton>
+    with
+        SingleTickerProviderStateMixin<RetroButton>,
+        RetroPressMixin<RetroButton> {
+  @override
+  bool get latchedDown => widget.isPressed;
 
   @override
   Widget build(BuildContext context) {
-    final bool pressed = widget.isPressed || _isDown;
     final enabled = widget.onPressed != null;
     final buttonHeight = widget.height ?? kRetroHeaderButtonHeight;
     // Buttons cast a shadow in every brutalist theme, also where panels only
@@ -55,42 +58,43 @@ class _RetroButtonState extends State<RetroButton> {
         widget.shadow || ThemeService.instance.colors.frame.shadowsOnRequest;
 
     return GestureDetector(
-      onTapDown: enabled ? (_) => setState(() => _isDown = true) : null,
+      onTapDown: enabled ? (_) => pressDown() : null,
       onTapUp: enabled
           ? (_) {
-              setState(() => _isDown = false);
+              pressUp();
               widget.onPressed?.call();
             }
           : null,
-      onTapCancel: enabled ? () => setState(() => _isDown = false) : null,
-      child: Container(
-        constraints: BoxConstraints.tightFor(height: buttonHeight),
-        padding: widget.padding,
-        decoration: pressed
-            ? RetroBorder.pressed(
-                shadow: shadow,
-                shadowColor: widget.shadowColor,
-              )
-            : RetroBorder.raised(
-                shadow: shadow,
-                shadowColor: widget.shadowColor,
-              ),
-        child: DefaultTextStyle(
-          style: TextStyle(
-            fontSize: 12.0,
-            fontWeight: FontWeight.w500,
-            fontFamily: 'Arial',
-            height: 1.2,
-            color: enabled ? RetroColors.text : RetroColors.shadow,
+      onTapCancel: enabled ? pressUp : null,
+      child: AnimatedBuilder(
+        animation: pressAnimation,
+        builder: (context, _) => Container(
+          constraints: BoxConstraints.tightFor(height: buttonHeight),
+          padding: widget.padding,
+          decoration: pressDecoration(
+            RetroBorder.raised(shadow: shadow, shadowColor: widget.shadowColor),
+            RetroBorder.pressed(
+              shadow: shadow,
+              shadowColor: widget.shadowColor,
+            ),
           ),
-          child: Center(
-            widthFactor: 1.0,
-            child: Transform.translate(
-              offset: RetroBorder.contentShift(
-                pressed: pressed,
-                shadow: shadow,
+          child: DefaultTextStyle(
+            style: TextStyle(
+              fontSize: 12.0,
+              fontWeight: FontWeight.w500,
+              fontFamily: 'Arial',
+              height: 1.2,
+              color: enabled ? RetroColors.text : RetroColors.shadow,
+            ),
+            child: Center(
+              widthFactor: 1.0,
+              child: Transform.translate(
+                offset: pressOffset(
+                  RetroBorder.contentShift(shadow: shadow),
+                  RetroBorder.contentShift(pressed: true, shadow: shadow),
+                ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),

@@ -3610,8 +3610,18 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                             .editorText,
                                                       ),
                                                   decoration:
-                                                      const InputDecoration.collapsed(
+                                                      InputDecoration.collapsed(
                                                         hintText: '// Type code here...',
+                                                        // One size under the code; the
+                                                        // forced strut keeps the row.
+                                                        hintStyle: TextStyle(
+                                                          fontSize:
+                                                              (_metrics
+                                                                      .textStyle
+                                                                      .fontSize ??
+                                                                  14) -
+                                                              2,
+                                                        ),
                                                       ),
                                                 ),
                                               ),

@@ -97,12 +97,13 @@ void main() {
     );
     // A tap reports "down" only after the press timeout.
     await tester.pump(kPressTimeout);
+    await tester.pumpAndSettle(); // the press takes kRetroPressDown to land
     final down = decorationOf(tester, 'save').border! as Border;
     expect(down.top.color, colors.borderDark);
     expect(down.bottom.color, colors.borderLight);
 
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     final up = decorationOf(tester, 'save').border! as Border;
     expect(up.top.color, colors.borderLight);
   });
@@ -126,10 +127,11 @@ void main() {
     expect(shape(), BrutalistShape.raised);
     final press = await tester.startGesture(tester.getCenter(button));
     await tester.pump(kPressTimeout);
+    await tester.pumpAndSettle(); // the press takes kRetroPressDown to land
     expect(shape(), BrutalistShape.pressed);
     expect(tester.getSize(button), size);
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(shape(), BrutalistShape.raised);
   });
 

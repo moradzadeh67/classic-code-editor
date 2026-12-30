@@ -186,6 +186,7 @@ class BrutalistDecoration extends Decoration {
     required this.shape,
     this.shadow = true,
     this.shadowColor,
+    this.sink,
   });
 
   final ThemeFrame frame;
@@ -198,11 +199,72 @@ class BrutalistDecoration extends Decoration {
   /// Replaces [ThemeFrame.shadowColor] for one shape.
   final Color? shadowColor;
 
+  /// How far a button face has sunk into its shadow: 0 standing on it, 1 sunk
+  /// into it. Null takes that from [shape]; a press animation sets a value in
+  /// between, so the face slides rather than jumps.
+  final double? sink;
+
+  /// Blends two button faces of one frame. The shape and the flags come from
+  /// the nearer end; the fill and the sink are blended.
+  static BrutalistDecoration between(
+    BrutalistDecoration a,
+    BrutalistDecoration b,
+    double t,
+  ) {
+    final from = a._sink;
+    final to = b._sink;
+    return BrutalistDecoration(
+      frame: b.frame,
+      fill: Color.lerp(a.fill, b.fill, t)!,
+      shape: b.shape,
+      shadow: t < 0.5 ? a.shadow : b.shadow,
+      shadowColor: t < 0.5 ? a.shadowColor : b.shadowColor,
+      sink: from + (to - from) * t,
+    );
+  }
+
+  @override
+  Decoration? lerpFrom(Decoration? a, double t) =>
+      a is BrutalistDecoration && a.frame == frame
+      ? between(a, this, t)
+      : super.lerpFrom(a, t);
+
+  @override
+  Decoration? lerpTo(Decoration? b, double t) =>
+      b is BrutalistDecoration && b.frame == frame
+      ? between(this, b, t)
+      : super.lerpTo(b, t);
+
   bool get _hasRoomForShadow =>
       shadow &&
       (shape == BrutalistShape.raised ||
           shape == BrutalistShape.pressed ||
           shape == BrutalistShape.panel);
+
+  /// Whether this is a button face that can sink into its shadow.
+  bool get _sinkable =>
+      shape == BrutalistShape.raised || shape == BrutalistShape.pressed;
+
+  /// 0 standing on its shadow, 1 sunk into it.
+  double get _sink => sink ?? (shape == BrutalistShape.pressed ? 1 : 0);
+
+  /// The room a shadow takes out of the box.
+  double get _room => _hasRoomForShadow ? frame.shadowOffset : 0.0;
+
+  /// How far the face has moved down and right, inside its room.
+  double get _shift => _sinkable ? _sink * _room : 0.0;
+
+  /// How far the shadow reaches past the face.
+  double get _reach => _sinkable ? _room - _shift : frame.shadowOffset;
+
+  /// Whether a shadow is painted: a button while it still stands on one, and
+  /// panels and popups always.
+  bool get _castsShadow =>
+      shadow &&
+      frame.shadowOffset > 0 &&
+      (_sinkable
+          ? _reach > 0
+          : shape == BrutalistShape.panel || shape == BrutalistShape.popup);
 
   double get lineWidth => switch (shape) {
     BrutalistShape.raised ||
@@ -228,8 +290,8 @@ class BrutalistDecoration extends Decoration {
 
   /// Where the face lies inside [box].
   Rect faceOf(Rect box) {
-    final room = _hasRoomForShadow ? frame.shadowOffset : 0.0;
-    final shift = shape == BrutalistShape.pressed ? room : 0.0;
+    final room = _room;
+    final shift = _shift;
     return Rect.fromLTWH(
       box.left + shift,
       box.top + shift,
@@ -249,10 +311,12 @@ class BrutalistDecoration extends Decoration {
       other.fill == fill &&
       other.shape == shape &&
       other.shadow == shadow &&
-      other.shadowColor == shadowColor;
+      other.shadowColor == shadowColor &&
+      other.sink == sink;
 
   @override
-  int get hashCode => Object.hash(frame, fill, shape, shadow, shadowColor);
+  int get hashCode =>
+      Object.hash(frame, fill, shape, shadow, shadowColor, sink);
 }
 
 class _BrutalistPainter extends BoxPainter {
@@ -272,22 +336,15 @@ class _BrutalistPainter extends BoxPainter {
     final face = decoration.faceOf(box);
     if (face.isEmpty) return;
 
-    final castsShadow =
-        decoration.shadow &&
-        switch (decoration.shape) {
-          BrutalistShape.raised ||
-          BrutalistShape.panel ||
-          BrutalistShape.popup => frame.shadowOffset > 0,
-          _ => false,
-        };
-    if (castsShadow) {
-      final strip = shadowPath(face, frame);
+    if (decoration._castsShadow) {
+      final reach = decoration._reach;
+      final strip = shadowPath(face, frame, reach);
       if (frame.chalk) {
-        _chalkShadow(canvas, face, frame, decoration.shadowColor);
+        _chalkShadow(canvas, face, frame, decoration.shadowColor, reach);
       } else if (frame.crayon) {
-        _crayonShadow(canvas, strip, face, frame);
+        _crayonShadow(canvas, strip, face, frame, reach);
       } else if (frame.hatch) {
-        _pencilShadow(canvas, strip, face, frame);
+        _pencilShadow(canvas, strip, face, frame, reach);
       } else {
         canvas.drawPath(
           strip,
@@ -376,9 +433,14 @@ class _BrutalistPainter extends BoxPainter {
 
   /// A shadow shaded in by hand: a light gray ground, slanted strokes and a
   /// thin edge. Only the two visible strips are hatched.
-  void _pencilShadow(Canvas canvas, Path strip, Rect face, ThemeFrame frame) {
+  void _pencilShadow(
+    Canvas canvas,
+    Path strip,
+    Rect face,
+    ThemeFrame frame,
+    double reach,
+  ) {
     final color = frame.shadowColor;
-    final reach = frame.shadowOffset;
     canvas.drawPath(strip, Paint()..color = color.withValues(alpha: 0.4));
     canvas.save();
     canvas.clipPath(strip);
@@ -410,9 +472,17 @@ class _BrutalistPainter extends BoxPainter {
 
   /// A shadow scribbled with a pencil: uneven strokes that run a little over
   /// the edge. Seeded by the size, so it stays still between repaints.
-  void _crayonShadow(Canvas canvas, Path strip, Rect face, ThemeFrame frame) {
+  void _crayonShadow(
+    Canvas canvas,
+    Path strip,
+    Rect face,
+    ThemeFrame frame,
+    double reach,
+  ) {
     final color = frame.shadowColor;
-    final reach = frame.shadowOffset;
+    // The strokes are laid out for the full reach, so the random sequence
+    // stays the same while a press slides the shadow; only the ends move.
+    final full = frame.shadowOffset;
     final random = math.Random(face.width.round() * 31 + face.height.round());
     double spread(double by) => (random.nextDouble() * 2 - 1) * by;
     canvas.drawPath(strip, Paint()..color = color.withValues(alpha: 0.55));
@@ -438,8 +508,8 @@ class _BrutalistPainter extends BoxPainter {
 
     // Down the right edge.
     for (
-      var y = face.top + reach;
-      y < face.bottom + reach;
+      var y = face.top + full;
+      y < face.bottom + full;
       y += 0.9 + random.nextDouble()
     ) {
       stroke(
@@ -449,8 +519,8 @@ class _BrutalistPainter extends BoxPainter {
     }
     // Along the bottom edge.
     for (
-      var x = face.left + reach;
-      x < face.right + reach;
+      var x = face.left + full;
+      x < face.right + full;
       x += 0.9 + random.nextDouble()
     ) {
       stroke(
@@ -463,9 +533,14 @@ class _BrutalistPainter extends BoxPainter {
 
   /// A shadow drawn with chalk: a few broken, wobbly passes along the right
   /// and bottom edges, with dust around them. Seeded by the size.
-  void _chalkShadow(Canvas canvas, Rect face, ThemeFrame frame, Color? tint) {
+  void _chalkShadow(
+    Canvas canvas,
+    Rect face,
+    ThemeFrame frame,
+    Color? tint,
+    double reach,
+  ) {
     final color = tint ?? frame.shadowColor;
-    final reach = frame.shadowOffset;
     final random = math.Random(
       face.width.round() * 53 + face.height.round() * 7,
     );
@@ -608,8 +683,8 @@ class _BrutalistPainter extends BoxPainter {
 }
 
 /// The L-shaped strip to the right of and below [face].
-Path shadowPath(Rect face, ThemeFrame frame) {
-  final reach = frame.shadowOffset;
+Path shadowPath(Rect face, ThemeFrame frame, [double? reachOverride]) {
+  final reach = reachOverride ?? frame.shadowOffset;
   final right = face.right + frame.shadowGap;
   final bottom = face.bottom + frame.shadowGap;
   return Path()
