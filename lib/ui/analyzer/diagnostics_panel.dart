@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/diagnostic.dart';
 import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 
 /// Displays a list of [diagnostics] (from the static analyzer and/or the
@@ -35,76 +36,79 @@ class DiagnosticsPanel extends StatelessWidget {
         final uiColors = ThemeService.instance.uiColors;
 
         return Container(
-          decoration: RetroBorder.panel(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: uiColors['highlight'],
+                height: PanelText.titleBarHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                color: PanelText.titleBarFill,
                 child: Row(
                   children: [
+                    // The title keeps its natural width; the counts get the
+                    // remaining room and are the part that ellipsizes.
                     Text(
                       sourceLabel == null
                           ? 'Diagnostics'
                           : 'Diagnostics ($sourceLabel)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Arial',
-                        color: uiColors['text'],
-                      ),
+                      maxLines: 1,
+                      style: PanelText.title,
                     ),
                     const SizedBox(width: 8),
-                    if (isAnalyzing) ...[
-                      const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Analyzing...',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'Arial',
-                          color: uiColors['text'],
-                        ),
-                      ),
-                    ] else
-                      Text(
-                        '(Errors: $_errorCount, Warnings: $_warningCount)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'Arial',
-                          color: uiColors['text'],
-                        ),
-                      ),
+                    Expanded(
+                      child: isAnalyzing
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Analyzing...',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.right,
+                                    style: PanelText.secondary,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Text(
+                              '(Errors: $_errorCount, Warnings: $_warningCount)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: PanelText.secondary,
+                            ),
+                    ),
                   ],
                 ),
               ),
               Expanded(
                 child: diagnostics.isEmpty
                     ? Center(
-                        child: Text(
-                          isAnalyzing
-                              ? 'Running static analysis...'
-                              : 'No diagnostics found. Code is clean!',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontFamily: 'Arial',
-                            color: uiColors['text']?.withValues(alpha: 0.7),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            isAnalyzing
+                                ? 'Running static analysis...'
+                                : 'No diagnostics found. Code is clean!',
+                            textAlign: TextAlign.center,
+                            style: PanelText.secondary,
                           ),
                         ),
                       )
                     : ListView.builder(
                         itemCount: diagnostics.length,
                         itemBuilder: (context, index) {
-                          return _buildRow(
-                            context,
-                            diagnostics[index],
-                            uiColors,
-                          );
+                          return _buildRow(diagnostics[index]);
                         },
                       ),
               ),
@@ -115,17 +119,14 @@ class DiagnosticsPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildRow(
-    BuildContext context,
-    Diagnostic diagnostic,
-    Map<String, Color> uiColors,
-  ) {
+  Widget _buildRow(Diagnostic diagnostic) {
     return Container(
+      constraints: const BoxConstraints(minHeight: PanelText.minRowHeight),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: uiColors['borderDark']!.withValues(alpha: 0.3),
+            color: ThemeService.instance.colors.borderDark,
             width: 1,
           ),
         ),
@@ -133,29 +134,18 @@ class DiagnosticsPanel extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(diagnostic.icon, style: const TextStyle(fontSize: 12)),
+          Text(diagnostic.icon, style: PanelText.body),
           const SizedBox(width: 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  diagnostic.message,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontFamily: 'Arial',
-                    color: uiColors['text'],
-                  ),
-                ),
+                Text(diagnostic.message, style: PanelText.body),
                 const SizedBox(height: 2),
                 Text(
                   '${diagnostic.file.split(RegExp(r'[\\/]')).last} • Line ${diagnostic.line}, Col ${diagnostic.column}'
                   '${diagnostic.code.isEmpty ? '' : ' [${diagnostic.code}]'}',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontFamily: 'Arial',
-                    color: uiColors['text']?.withValues(alpha: 0.6),
-                  ),
+                  style: PanelText.secondary,
                 ),
               ],
             ),

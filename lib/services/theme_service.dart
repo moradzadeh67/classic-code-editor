@@ -95,6 +95,12 @@ class ThemeColorsData {
   final Color selection;
   final Color text;
   final Color error;
+
+  /// Error text on a panel's own background; [error] when null.
+  final Color? panelError;
+
+  /// Dimmer than [text], but still at least 4.5:1 on [panel] and [highlight].
+  final Color secondaryText;
   final Color menuActive;
   final Color menuActiveText;
 
@@ -270,6 +276,8 @@ class ThemeColorsData {
     required this.selection,
     required this.text,
     required this.error,
+    required this.secondaryText,
+    this.panelError,
     required this.menuActive,
     required this.menuActiveText,
     required this.editorBackground,
@@ -347,6 +355,8 @@ class ThemeColorsData {
     'selection': selection,
     'text': text,
     'error': error,
+    'secondaryText': secondaryText,
+    'panelError': panelError ?? error,
     'menuActive': menuActive,
     'menuActiveText': menuActiveText,
     'editorBackground': editorBackground,
@@ -370,6 +380,12 @@ class ThemeService extends ChangeNotifier {
   /// The Live Values header text (every theme has a light header).
   static const Color liveValuesTitle = Color(0xFF000080);
 
+  /// Terminal panel colors on its black (0xFF000000) and pencil-hatched
+  /// (0xFF141414) surfaces: normal output, prompt and error.
+  static const Color terminalOutput = Color(0xFF4ADE80);
+  static const Color terminalPrompt = Color(0xFFFFFFFF);
+  static const Color terminalError = Color(0xFFFF6B6B);
+
   /// Non-zero error and warning counts in the status bar, readable on every
   /// theme's panel.
   static const Color statusError = Color(0xFFCC0000);
@@ -380,6 +396,29 @@ class ThemeService extends ChangeNotifier {
       instance.colors.dark ? const Color(0xFFFF5A3C) : statusError;
   static Color get warningCountColor =>
       instance.colors.dark ? const Color(0xFFFFAB00) : statusWarning;
+
+  /// Source-control status letters: added (green), untracked (teal),
+  /// modified (amber/brown) and renamed (purple), readable on every theme's
+  /// panel.
+  static const Color statusAdded = Color(0xFF004D00);
+  static const Color statusUntracked = Color(0xFF004545);
+  static const Color statusModified = Color(0xFF6B3200);
+  static const Color statusRenamed = Color(0xFF660066);
+
+  /// The four above, or their bright versions on a dark theme.
+  static const Color statusAddedDark = Color(0xFF4ADE80);
+  static const Color statusUntrackedDark = Color(0xFF2DD4BF);
+  static const Color statusModifiedDark = Color(0xFFFFB300);
+  static const Color statusRenamedDark = Color(0xFFD18AFF);
+
+  static Color get statusAddedColor =>
+      instance.colors.dark ? statusAddedDark : statusAdded;
+  static Color get statusUntrackedColor =>
+      instance.colors.dark ? statusUntrackedDark : statusUntracked;
+  static Color get statusModifiedColor =>
+      instance.colors.dark ? statusModifiedDark : statusModified;
+  static Color get statusRenamedColor =>
+      instance.colors.dark ? statusRenamedDark : statusRenamed;
 
   /// Backgrounds of the bracket pair at the caret: `( )`, `{ }` and `[ ]`.
   static const Color bracketPairRound = Color(0xFFFFE14D);
@@ -443,6 +482,7 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFF316AC5), // آبی انتخاب اکتیو در ویندوز اکس‌پی
           text: Color(0xFF000000),
           error: Color(0xFFCC0000),
+          secondaryText: Color(0xFF4D4D4D),
           menuActive: Color(0xFF316AC5),
           menuActiveText: Color(0xFFFFFFFF),
           editorBackground: kEditorBackgroundColor,
@@ -470,6 +510,8 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFFA08035), // رنگ انتخاب فعال (خردلی تیره/قهوه‌ای)
           text: Color(0xFF000000),
           error: Color(0xFFCC0000),
+          secondaryText: Color(0xFF4D4230),
+          panelError: Color(0xFF961515),
           menuActive: Color(0xFFA08035),
           menuActiveText: Color(0xFFFFFFFF),
           editorBackground: kEditorBackgroundColor,
@@ -497,6 +539,8 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFF1B3260),
           text: Color(0xFF000000),
           error: Color(0xFFCC0000),
+          secondaryText: Color(0xFF3F3F3F),
+          panelError: Color(0xFF8B0000),
           menuActive: Color(0xFF1B3260),
           menuActiveText: Color(0xFFFFFFFF),
           editorBackground: kEditorBackgroundColor,
@@ -531,6 +575,8 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFF000080),
           text: Color(0xFF000000),
           error: Color(0xFFA80000),
+          secondaryText: Color(0xFF2A3A3A),
+          panelError: Color(0xFF800000),
           menuActive: Color(0xFF000080),
           menuActiveText: Color(0xFFFFFFFF),
           editorBackground: kEditorBackgroundColor,
@@ -559,6 +605,8 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFFFFDE00),
           text: Color(0xFF111111),
           error: Color(0xFFD62300),
+          secondaryText: Color(0xFF3B4252),
+          panelError: Color(0xFFA01800),
           menuActive: Color(0xFFFFDE00),
           menuActiveText: Color(0xFF111111),
           editorBackground: Color(0xFFFFFFFF),
@@ -617,6 +665,7 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFF1A7F9E),
           text: Color(0xFF000000),
           error: Color(0xFFCC0000),
+          secondaryText: Color(0xFF4A4A4A),
           menuActive: Color(0xFF7FDBF5),
           menuActiveText: Color(0xFF000000),
           editorBackground: Color(0xFFF3F3F1),
@@ -676,6 +725,8 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFFFFE500),
           text: Color(0xFF000000),
           error: Color(0xFFEF4444),
+          secondaryText: Color(0xFF525252),
+          panelError: Color(0xFFC02020),
           menuActive: Color(0xFFFFE500),
           menuActiveText: Color(0xFF000000),
           editorBackground: Color(0xFFDCE7FA),
@@ -731,6 +782,7 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFFCCFF00),
           text: Color(0xFFF4F1EA),
           error: Color(0xFFFF5A3C),
+          secondaryText: Color(0xFFB5B1A6),
           menuActive: Color(0xFFCCFF00),
           menuActiveText: Color(0xFF0D0D0D),
           editorBackground: Color(0xFF1B1C17),
@@ -786,6 +838,7 @@ class ThemeService extends ChangeNotifier {
           selection: Color(0xFFE0B54A),
           text: Color(0xFF2B2416),
           error: Color(0xFFA32D2D),
+          secondaryText: Color(0xFF5A4E33),
           menuActive: Color(0xFF1F4D32),
           menuActiveText: Color(0xFFF3E3B0),
           editorBackground: Color(0xFFF7EFD6),

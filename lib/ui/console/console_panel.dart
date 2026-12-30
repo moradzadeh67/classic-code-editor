@@ -7,10 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/dart_runner_service.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/theme_service.dart';
-import '../retro/retro_border.dart';
 import '../retro/canvas_pattern.dart';
+import '../retro/panel_text.dart';
+import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
-import '../retro/retro_theme.dart';
 
 class ConsolePanel extends StatefulWidget {
   final DartRunnerService dartRunnerService;
@@ -104,7 +104,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
         trimmed.toLowerCase().contains('failed') ||
         trimmed.startsWith('[Process exited with code: 1]') ||
         trimmed.startsWith('[Process exited with code: 254]')) {
-      return Colors.red;
+      return PanelText.errorColor;
     }
 
     // System / Status / Compilation message line
@@ -121,12 +121,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
     final text = _outputLines.join('\n');
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Copied to clipboard',
-          style: TextStyle(fontFamily: 'Tahoma', fontSize: 11),
-        ),
-      ),
+      SnackBar(content: Text('Copied to clipboard', style: PanelText.body)),
     );
   }
 
@@ -137,19 +132,14 @@ class _ConsolePanelState extends State<ConsolePanel> {
           return trimmed.contains('error') ||
               trimmed.contains('fatal') ||
               trimmed.contains('exception') ||
-              _getLineColor(line) == Colors.red;
+              _getLineColor(line) == PanelText.errorColor;
         })
         .join('\n');
     Clipboard.setData(
       ClipboardData(text: errors.isNotEmpty ? errors : 'No errors found'),
     );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Errors copied',
-          style: TextStyle(fontFamily: 'Tahoma', fontSize: 11),
-        ),
-      ),
+      SnackBar(content: Text('Errors copied', style: PanelText.body)),
     );
   }
 
@@ -174,20 +164,17 @@ class _ConsolePanelState extends State<ConsolePanel> {
     offset: ThemeService.instance.colors.frame.isBrutalist
         ? Offset(0, -lift)
         : Offset.zero,
-    child: Text(
-      text,
-      // A button's own 12, plus the theme's extra.
-      style: TextStyle(
-        fontSize: 12 + ThemeService.instance.colors.consoleTextBump,
-      ),
-    ),
+    child: Text(text, style: PanelText.body),
   );
 
   @override
   Widget build(BuildContext context) {
     // Rule 8: the font size is live state, so nothing below may be const.
     return ListenableBuilder(
-      listenable: EditorSettingsService.instance,
+      listenable: Listenable.merge([
+        ThemeService.instance,
+        EditorSettingsService.instance,
+      ]),
       builder: (context, _) => _buildPanel(context),
     );
   }
@@ -233,52 +220,69 @@ class _ConsolePanelState extends State<ConsolePanel> {
                       // 4 below on both banded themes (Quest, Neon Concrete).
                       4,
                     ),
-              child: Row(
-                children: [
-                  Text(
-                    'Console',
-                    style: RetroTheme.heading(
-                      TextStyle(
-                        fontSize: 13 + bump,
-                        fontWeight: FontWeight.bold,
+              // A `Wrap` rather than a scrolling `Row`: the panel can be
+              // dragged very narrow and the three buttons have no way to
+              // shrink, so they move to a second line instead of being
+              // clipped (a scroll view also cut their shadows).
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      'Console',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: PanelText.title.copyWith(
                         color:
                             ThemeService.instance.colors.consoleHeaderText ??
-                            ThemeService.instance.uiColors['text'],
+                            PanelText.titleColor,
                       ),
                     ),
-                  ),
-                  const Spacer(),
-                  RetroButton(
-                    shadow: true,
-                    shadowColor:
-                        ThemeService.instance.colors.consoleHeaderShadow,
-                    height: buttonHeight,
-                    onPressed: _copyAll,
-                    child: _headerLabel('Copy All'),
-                  ),
-                  SizedBox(width: 4 + buttonGap),
-                  RetroButton(
-                    shadow: true,
-                    shadowColor:
-                        ThemeService.instance.colors.consoleHeaderShadow,
-                    height: buttonHeight,
-                    onPressed: _copyErrors,
-                    child: _headerLabel('Copy Errors'),
-                  ),
-                  SizedBox(width: 8 + buttonGap),
-                  RetroButton(
-                    shadow: true,
-                    shadowColor:
-                        ThemeService.instance.colors.consoleHeaderShadow,
-                    height: buttonHeight,
-                    onPressed: () {
-                      setState(() {
-                        _outputLines.clear();
-                      });
-                    },
-                    child: _headerLabel('Clear'),
-                  ),
-                ],
+                    Wrap(
+                      spacing: 4 + buttonGap,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        RetroButton(
+                          shadow: true,
+                          shadowColor:
+                              ThemeService.instance.colors.consoleHeaderShadow,
+                          height: buttonHeight,
+                          onPressed: _copyAll,
+                          child: _headerLabel('Copy All'),
+                        ),
+                        RetroButton(
+                          shadow: true,
+                          shadowColor:
+                              ThemeService.instance.colors.consoleHeaderShadow,
+                          height: buttonHeight,
+                          onPressed: _copyErrors,
+                          child: _headerLabel('Copy Errors'),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: RetroButton(
+                            shadow: true,
+                            shadowColor: ThemeService
+                                .instance
+                                .colors
+                                .consoleHeaderShadow,
+                            height: buttonHeight,
+                            onPressed: () {
+                              setState(() {
+                                _outputLines.clear();
+                              });
+                            },
+                            child: _headerLabel('Clear'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -308,7 +312,11 @@ class _ConsolePanelState extends State<ConsolePanel> {
                         final line = _outputLines[index];
                         final textColor = _getLineColor(line);
 
-                        return Padding(
+                        return Container(
+                          constraints: const BoxConstraints(
+                            minHeight: PanelText.minRowHeight,
+                          ),
+                          alignment: Alignment.centerLeft,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 2,
@@ -359,17 +367,20 @@ class _ConsolePanelState extends State<ConsolePanel> {
                 ),
                 child: Row(
                   children: [
-                    Text(
-                      'Input > ',
-                      style: TextStyle(
-                        fontSize: inputSize,
-                        fontFamily: 'Courier New',
-                        fontWeight: FontWeight.bold,
-                        color: isRunning
-                            ? (colors.dark
-                                  ? colors.selection
-                                  : const Color(0xFF0000CC))
-                            : const Color(0xFF808080),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 80),
+                      child: Text(
+                        'Input > ',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PanelText.body.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: isRunning
+                              ? (colors.dark
+                                    ? colors.selection
+                                    : const Color(0xFF0000CC))
+                              : PanelText.secondaryColor,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -389,11 +400,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
                           hintText: isRunning
                               ? 'Type input for stdin and press Enter...'
                               : 'Program is not running',
-                          hintStyle: TextStyle(
-                            fontSize: 11 + bump,
-                            fontFamily: 'Courier New',
-                            color: Color(0xFFA0A0A0),
-                          ),
+                          hintStyle: PanelText.secondary,
                         ),
                         onSubmitted: (value) {
                           if (value.isNotEmpty && isRunning) {

@@ -2665,3 +2665,13 @@ T1.6 (the stop snapshot is lost after output without a newline).
   animate test 5 passed, `flutter build macos` passed.
 - **Open:** T1.1, T1.5, T1.7, hand check of T1.3.
 - **Next:** session D (T2.3, T2.4).
+
+### T2.3 and T2.4: one text standard for the panels (2026-12-30, DeepSeek, reviewed by Claude)
+- **Done:** `lib/ui/retro/panel_text.dart` holds every panel text style; `secondaryText`,
+  `panelError`, Terminal and source-control status colors are in `ThemeService`; Console,
+  Diagnostics, Source Control, Terminal, the debugger panels and the language dropdown use
+  them. `flutter analyze` clean, `flutter test` 1044 passed / 18 skipped, real animate test 5
+  passed. Screenshots of four themes (made with a temporary probe, since removed) are in
+  `build/panel_shots/`.
+- **Open:** the user's look at the screenshots and the app. T1.1, T1.5, T1.7, hand check of T1.3.
+- **Next:** session E (T2.5).

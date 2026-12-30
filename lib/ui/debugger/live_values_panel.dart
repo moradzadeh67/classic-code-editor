@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/debugger_models.dart';
 import '../../services/base_debugger.dart';
+import '../../services/editor_settings_service.dart';
 import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 
 /// The small values pane next to the Console for `Run > Animate`: one row per
@@ -92,46 +94,43 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    // Rule 8: theme-dependent, so it rebuilds on theme changes and never const.
+    // Rule 8: theme- and font-size-dependent, so nothing here is const.
     return ListenableBuilder(
-      listenable: ThemeService.instance,
+      listenable: Listenable.merge([
+        ThemeService.instance,
+        EditorSettingsService.instance,
+      ]),
       builder: (context, _) {
         final ui = ThemeService.instance.uiColors;
         final variables = _variables;
         final returned = _returned;
         final waiting = variables.isEmpty && returned == null;
+        final titleColor = ThemeService.instance.colors.dark
+            ? ThemeService.instance.colors.selection
+            : ThemeService.liveValuesTitle;
 
-        TextStyle code({bool bold = false}) => TextStyle(
-          fontSize: 12,
-          fontFamily: 'Menlo',
+        TextStyle code({bool bold = false}) => PanelText.code.copyWith(
           fontWeight: bold ? FontWeight.bold : FontWeight.normal,
           color: ThemeService.liveValuesText,
         );
 
         return Container(
-          decoration: RetroBorder.panel(backgroundColor: ui['panel']),
+          decoration: RetroBorder.sunken(backgroundColor: ui['panel']),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                height: 22,
+                height: PanelText.titleBarHeight,
                 padding: const EdgeInsets.only(left: 8),
-                color: ui['highlight'],
+                color: PanelText.titleBarFill,
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         'Live Values',
-                        // Not 12: in Arial Bold 12 the dot of the "i"
-                        // fuses with its stem and reads as an "l".
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Arial',
-                          color: ThemeService.instance.colors.dark
-                              ? ThemeService.instance.colors.selection
-                              : ThemeService.liveValuesTitle,
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PanelText.title.copyWith(color: titleColor),
                       ),
                     ),
                     GestureDetector(
@@ -142,17 +141,12 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                         message: 'Close',
                         child: SizedBox(
                           width: 24,
-                          height: 22,
+                          height: PanelText.titleBarHeight,
                           child: Center(
                             child: Text(
                               '×',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Arial',
-                                color: ThemeService.instance.colors.dark
-                                    ? ThemeService.instance.colors.selection
-                                    : ThemeService.liveValuesTitle,
+                              style: PanelText.title.copyWith(
+                                color: titleColor,
                               ),
                             ),
                           ),
@@ -167,15 +161,15 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                   color: ThemeService.liveValuesBackground,
                   child: waiting
                       ? Center(
-                          child: Text(
-                            widget.debugger.state == DebugState.inactive
-                                ? 'No values yet.'
-                                : 'Waiting for the program...',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontFamily: 'Arial',
-                              color: ThemeService.liveValuesText.withValues(
-                                alpha: 0.7,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              widget.debugger.state == DebugState.inactive
+                                  ? 'No values yet.'
+                                  : 'Waiting for the program...',
+                              textAlign: TextAlign.center,
+                              style: PanelText.body.copyWith(
+                                color: ThemeService.liveValuesText,
                               ),
                             ),
                           ),
@@ -184,11 +178,15 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           children: [
                             if (returned != null)
-                              Padding(
+                              Container(
                                 key: const ValueKey('live-return'),
+                                constraints: const BoxConstraints(
+                                  minHeight: PanelText.minRowHeight,
+                                ),
+                                alignment: Alignment.centerLeft,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
-                                  vertical: 3,
+                                  vertical: 2,
                                 ),
                                 child: Text(
                                   returned.toString(),
@@ -196,11 +194,15 @@ class _LiveValuesPanelState extends State<LiveValuesPanel> {
                                 ),
                               ),
                             for (final v in variables)
-                              Padding(
+                              Container(
                                 key: ValueKey<String>('live-${v.name}'),
+                                constraints: const BoxConstraints(
+                                  minHeight: PanelText.minRowHeight,
+                                ),
+                                alignment: Alignment.centerLeft,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
-                                  vertical: 3,
+                                  vertical: 2,
                                 ),
                                 child: Text(
                                   '${v.name} = ${v.value}',

@@ -31,6 +31,7 @@ import '../../services/music_service.dart';
 import '../../services/terminal_service.dart';
 import '../../services/git_controller.dart';
 import '../git/source_control_panel.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 import '../retro/retro_colors.dart';
@@ -867,9 +868,7 @@ class PanelLayoutState extends State<PanelLayout> {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
               language,
-              style: TextStyle(
-                fontSize: 11,
-                color: uiColors['text'],
+              style: PanelText.body.copyWith(
                 fontWeight: language == value
                     ? FontWeight.bold
                     : FontWeight.normal,
@@ -884,11 +883,7 @@ class PanelLayoutState extends State<PanelLayout> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              value,
-              key: kLanguageDropdownLabelKey,
-              style: TextStyle(fontSize: 13, color: uiColors['text']),
-            ),
+            Text(value, key: kLanguageDropdownLabelKey, style: PanelText.body),
             const SizedBox(width: 3),
             Icon(Icons.arrow_drop_down, size: 18, color: uiColors['text']),
           ],

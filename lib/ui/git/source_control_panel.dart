@@ -11,8 +11,15 @@ import '../../services/file_service.dart';
 import '../../services/git_controller.dart';
 import '../../services/git_service.dart';
 import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
+
+/// The label style of a panel button, dimming like [RetroButton] does when
+/// the action is disabled.
+TextStyle _buttonLabelStyle({bool enabled = true}) => enabled
+    ? PanelText.body
+    : PanelText.body.copyWith(color: ThemeService.instance.colors.shadow);
 
 /// The Source Control bottom-panel tab widget.
 ///
@@ -161,7 +168,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
 
         return Container(
           key: const Key('source-control-panel'),
-          decoration: RetroBorder.panel(backgroundColor: uiColors['panel']),
+          decoration: RetroBorder.sunken(backgroundColor: uiColors['panel']),
           child: _buildBody(
             context,
             uiColors: uiColors,
@@ -185,15 +192,12 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
     required String? explorerFolder,
     required String? activeFilePath,
   }) {
-    final textColor = uiColors['text'] ?? Colors.black;
-
     // 1. Empty state: Git is not installed
     if (availability != null && !isAvailable) {
       return _buildEmptyState(
         key: const Key('empty-state-git-not-installed'),
         title: 'Git is not installed',
         subtitle: availability.hint ?? GitService.installHint,
-        textColor: textColor,
       );
     }
 
@@ -203,7 +207,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
         key: const Key('empty-state-no-folder'),
         title: 'No folder open',
         subtitle: 'Open a folder or file to view source control status.',
-        textColor: textColor,
       );
     }
 
@@ -213,7 +216,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
         key: const Key('empty-state-not-repo'),
         title: 'Not a Git repository',
         subtitle: 'The open folder is not managed by Git.',
-        textColor: textColor,
       );
     }
 
@@ -233,11 +235,14 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
         // the three labels have no way to shrink, so the buttons move to a
         // second line instead of being clipped with the overflow stripes.
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          color: uiColors['highlight'],
+          constraints: const BoxConstraints(
+            minHeight: PanelText.titleBarHeight,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+          color: PanelText.titleBarFill,
           child: Wrap(
             spacing: 6,
-            runSpacing: 4,
+            runSpacing: 2,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Tooltip(
@@ -247,12 +252,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                   key: const Key('git-branch-header'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Arial',
-                    color: textColor,
-                  ),
+                  style: PanelText.title,
                 ),
               ),
               RetroButton(
@@ -261,21 +261,32 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                 // remote-tracking refs, so a status-only refresh would leave
                 // the Pull button stale for as long as the panel stays open.
                 onPressed: _busy ? null : () => unawaited(_fetchAndRefresh()),
-                child: const Text('Refresh'),
+                child: Text(
+                  'Refresh',
+                  style: _buttonLabelStyle(enabled: !_busy),
+                ),
               ),
               RetroButton(
                 key: const Key('git-stage-all-button'),
                 onPressed: (_busy || stageable.isEmpty)
                     ? null
                     : () => _stageAll(stageable),
-                child: const Text('Stage All'),
+                child: Text(
+                  'Stage All',
+                  style: _buttonLabelStyle(
+                    enabled: !(_busy || stageable.isEmpty),
+                  ),
+                ),
               ),
               RetroButton(
                 key: const Key('git-unstage-all-button'),
                 onPressed: (_busy || staged.isEmpty)
                     ? null
                     : () => _unstageAll(staged),
-                child: const Text('Unstage All'),
+                child: Text(
+                  'Unstage All',
+                  style: _buttonLabelStyle(enabled: !(_busy || staged.isEmpty)),
+                ),
               ),
               _buildPullButton(uiColors),
               _buildPushButton(uiColors),
@@ -285,19 +296,18 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
         // One-line error message if an operation failed
         if (_errorMessage != null)
           Container(
+            constraints: const BoxConstraints(
+              minHeight: PanelText.minRowHeight,
+            ),
+            alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            color: const Color(0xFFFFCCCC),
+            color: PanelText.titleBarFill,
             child: Text(
               _errorMessage!,
               key: const Key('git-error-banner'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontFamily: 'Arial',
-                color: Color(0xFFCC0000),
-                fontWeight: FontWeight.bold,
-              ),
+              style: PanelText.error.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
         // Body: "No changes" empty state or change sections
@@ -307,7 +317,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                   key: const Key('empty-state-no-changes'),
                   title: 'No changes',
                   subtitle: 'Working tree is clean.',
-                  textColor: textColor,
                 )
               : ListView(
                   children: [
@@ -315,8 +324,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                       _buildSectionHeader(
                         'Staged Changes',
                         staged.length,
-                        textColor,
-                        uiColors,
                         const Key('staged-changes-header'),
                       ),
                       for (final change in staged)
@@ -325,15 +332,12 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                           statusLetter: _stagedStatusLetter(change),
                           letterColor: _statusColor(change, isStaged: true),
                           isStagedRow: true,
-                          uiColors: uiColors,
                         ),
                     ],
                     if (unstaged.isNotEmpty) ...[
                       _buildSectionHeader(
                         'Changes',
                         unstaged.length,
-                        textColor,
-                        uiColors,
                         const Key('changes-header'),
                       ),
                       for (final change in unstaged)
@@ -342,7 +346,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                           statusLetter: _unstagedStatusLetter(change),
                           letterColor: _statusColor(change, isStaged: false),
                           isStagedRow: false,
-                          uiColors: uiColors,
                         ),
                     ],
                   ],
@@ -359,33 +362,27 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
     required Key key,
     required String title,
     required String subtitle,
-    required Color textColor,
   }) {
     return Center(
       key: key,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Arial',
-              color: textColor,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: PanelText.body.copyWith(fontWeight: FontWeight.bold),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontFamily: 'Arial',
-              color: textColor.withValues(alpha: 0.7),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: PanelText.secondary,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -394,11 +391,13 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
   /// when the repository can actually be pulled (see [_canPull]).
   Widget _buildPullButton(Map<String, Color> uiColors) {
     final info = widget.gitController.repoInfo;
+    final canPull = _canPull(info);
     Widget button = RetroButton(
       key: const Key('git-pull-button'),
-      onPressed: _canPull(info) ? _onPullPressed : null,
+      onPressed: canPull ? _onPullPressed : null,
       child: Text(
         info != null && info.behind > 0 ? 'Pull ↓${info.behind}' : 'Pull',
+        style: _buttonLabelStyle(enabled: canPull),
       ),
     );
     // A disabled Pull is otherwise a dead end: say which condition is missing.
@@ -449,11 +448,13 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
   /// when the repository can actually be pushed (see [_canPush]).
   Widget _buildPushButton(Map<String, Color> uiColors) {
     final info = widget.gitController.repoInfo;
+    final canPush = _canPush(info);
     Widget button = RetroButton(
       key: const Key('git-push-button'),
-      onPressed: _canPush(info) ? _onPushPressed : null,
+      onPressed: canPush ? _onPushPressed : null,
       child: Text(
         info != null && info.ahead > 0 ? 'Push ↑${info.ahead}' : 'Push',
+        style: _buttonLabelStyle(enabled: canPush),
       ),
     );
     if (!_canPush(info) && info != null && info.remotes.isEmpty) {
@@ -487,7 +488,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
     required List<GitChange> staged,
     required Map<String, Color> uiColors,
   }) {
-    final textColor = uiColors['text'] ?? Colors.black;
     final canCommit = _canCommit(staged);
     final isCommitting = _commitToken != null;
 
@@ -496,7 +496,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: uiColors['shadow'] ?? Colors.grey),
+          top: BorderSide(color: ThemeService.instance.colors.shadow),
         ),
         color: uiColors['panel'],
       ),
@@ -508,12 +508,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
             Text(
               'Subject is longer than 72 characters.',
               key: const Key('git-commit-subject-hint'),
-              style: TextStyle(
-                fontSize: 11,
-                fontFamily: 'Arial',
-                fontStyle: FontStyle.italic,
-                color: textColor.withValues(alpha: 0.7),
-              ),
+              style: PanelText.secondary,
             ),
           CallbackShortcuts(
             // Cmd+Enter (and Ctrl+Enter) commits when the button would.
@@ -531,19 +526,11 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
               minLines: 2,
               maxLines: 4,
               enabled: !isCommitting,
-              style: TextStyle(
-                fontSize: 12,
-                fontFamily: 'Arial',
-                color: textColor,
-              ),
+              style: PanelText.body,
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'Commit message (first line is the subject)',
-                hintStyle: TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'Arial',
-                  color: textColor.withValues(alpha: 0.5),
-                ),
+                hintStyle: PanelText.secondary,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 6,
                   vertical: 4,
@@ -563,25 +550,28 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
               RetroButton(
                 key: const Key('git-commit-button'),
                 onPressed: canCommit ? _onCommitPressed : null,
-                child: const Text('Commit'),
+                child: Text(
+                  'Commit',
+                  style: _buttonLabelStyle(enabled: canCommit),
+                ),
               ),
               if (isCommitting)
                 RetroButton(
                   key: const Key('git-commit-cancel-button'),
                   onPressed: _cancelCommit,
-                  child: const Text('Cancel'),
+                  child: Text('Cancel', style: PanelText.body),
                 ),
               if (_pushToken != null)
                 RetroButton(
                   key: const Key('git-push-cancel-button'),
                   onPressed: () => _pushToken?.cancel(),
-                  child: const Text('Cancel'),
+                  child: Text('Cancel', style: PanelText.body),
                 ),
               if (_pullToken != null)
                 RetroButton(
                   key: const Key('git-pull-cancel-button'),
                   onPressed: () => _pullToken?.cancel(),
-                  child: const Text('Cancel'),
+                  child: Text('Cancel', style: PanelText.body),
                 ),
             ],
           ),
@@ -593,12 +583,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                 key: const Key('git-success-line'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontFamily: 'Arial',
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF006600),
-                ),
+                style: PanelText.body.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
           if (_showIdentityForm) _buildIdentityForm(uiColors: uiColors),
@@ -611,7 +596,6 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
   /// explanation that the values are stored only in this repository, and the
   /// "Save and commit" action.
   Widget _buildIdentityForm({required Map<String, Color> uiColors}) {
-    final textColor = uiColors['text'] ?? Colors.black;
     final name = _identityNameController.text.trim();
     final email = _identityEmailController.text.trim();
     final canSave = !_busy && name.isNotEmpty && email.isNotEmpty;
@@ -628,82 +612,85 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
           Text(
             'Git identity is not configured. Both values are stored only in '
             'this repository.',
-            style: TextStyle(
-              fontSize: 11,
-              fontFamily: 'Arial',
-              color: textColor,
-            ),
+            style: PanelText.secondary,
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('git-identity-name'),
-                  controller: _identityNameController,
-                  enabled: !_busy,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontFamily: 'Arial',
-                    color: textColor,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final nameField = TextField(
+                key: const Key('git-identity-name'),
+                controller: _identityNameController,
+                enabled: !_busy,
+                style: PanelText.body,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Name',
+                  hintStyle: PanelText.secondary,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
                   ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Name',
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      fontFamily: 'Arial',
-                      color: textColor.withValues(alpha: 0.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    filled: true,
-                    fillColor: uiColors['highlight'],
-                    border: InputBorder.none,
-                  ),
+                  filled: true,
+                  fillColor: uiColors['highlight'],
+                  border: InputBorder.none,
                 ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: TextField(
-                  key: const Key('git-identity-email'),
-                  controller: _identityEmailController,
-                  enabled: !_busy,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontFamily: 'Arial',
-                    color: textColor,
+              );
+              final emailField = TextField(
+                key: const Key('git-identity-email'),
+                controller: _identityEmailController,
+                enabled: !_busy,
+                style: PanelText.body,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Email',
+                  hintStyle: PanelText.secondary,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
                   ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Email',
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      fontFamily: 'Arial',
-                      color: textColor.withValues(alpha: 0.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    filled: true,
-                    fillColor: uiColors['highlight'],
-                    border: InputBorder.none,
-                  ),
+                  filled: true,
+                  fillColor: uiColors['highlight'],
+                  border: InputBorder.none,
                 ),
-              ),
-              const SizedBox(width: 6),
-              RetroButton(
+              );
+              final saveButton = RetroButton(
                 key: const Key('git-identity-save-button'),
                 onPressed: canSave ? _onSaveIdentityAndCommit : null,
-                child: const Text(
+                child: Text(
                   'Save and commit',
-                  style: TextStyle(fontSize: 11),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _buttonLabelStyle(enabled: canSave),
                 ),
-              ),
-            ],
+              );
+              final fields = Row(
+                children: [
+                  Expanded(child: nameField),
+                  const SizedBox(width: 6),
+                  Expanded(child: emailField),
+                ],
+              );
+              if (constraints.maxWidth < 340) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    fields,
+                    const SizedBox(height: 4),
+                    Align(alignment: Alignment.centerRight, child: saveButton),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: nameField),
+                  const SizedBox(width: 6),
+                  Expanded(child: emailField),
+                  const SizedBox(width: 6),
+                  saveButton,
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1042,25 +1029,18 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
         .firstWhere((line) => line.trim().isNotEmpty, orElse: () => detail);
   }
 
-  Widget _buildSectionHeader(
-    String title,
-    int count,
-    Color textColor,
-    Map<String, Color> uiColors,
-    Key key,
-  ) {
+  Widget _buildSectionHeader(String title, int count, Key key) {
     return Container(
       key: key,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      color: uiColors['panel'],
+      constraints: const BoxConstraints(minHeight: PanelText.minRowHeight),
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      color: ThemeService.instance.colors.panel,
       child: Text(
         '$title ($count)',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          fontFamily: 'Arial',
-          color: textColor,
-        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: PanelText.columnHeader,
       ),
     );
   }
@@ -1070,13 +1050,13 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
     required String statusLetter,
     required Color letterColor,
     required bool isStagedRow,
-    required Map<String, Color> uiColors,
   }) {
     final isConflicted = change.isConflicted;
 
     return Container(
       key: Key('git-row-${change.path}-${isStagedRow ? 'staged' : 'changes'}'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      constraints: const BoxConstraints(minHeight: PanelText.minRowHeight),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
           Expanded(
@@ -1090,10 +1070,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                     child: Text(
                       statusLetter,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Courier',
+                      style: PanelText.columnHeader.copyWith(
                         color: letterColor,
                       ),
                     ),
@@ -1106,11 +1083,7 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
                         change.path,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontFamily: 'Arial',
-                          color: uiColors['text'],
-                        ),
+                        style: PanelText.body,
                       ),
                     ),
                   ),
@@ -1122,29 +1095,29 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
           if (isStagedRow)
             RetroButton(
               key: Key('git-unstage-button-${change.path}'),
-              height: 20,
+              height: 22,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
               onPressed: _busy ? null : () => _unstage([change.path]),
-              child: const Text('Unstage', style: TextStyle(fontSize: 11)),
+              child: Text('Unstage', style: _buttonLabelStyle(enabled: !_busy)),
             )
           else if (isConflicted)
             Tooltip(
               message: 'Resolve conflicts in a terminal',
               child: RetroButton(
                 key: Key('git-stage-button-${change.path}'),
-                height: 20,
+                height: 22,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
                 onPressed: null,
-                child: const Text('Stage', style: TextStyle(fontSize: 11)),
+                child: Text('Stage', style: _buttonLabelStyle(enabled: false)),
               ),
             )
           else
             RetroButton(
               key: Key('git-stage-button-${change.path}'),
-              height: 20,
+              height: 22,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
               onPressed: _busy ? null : () => _stage([change.path]),
-              child: const Text('Stage', style: TextStyle(fontSize: 11)),
+              child: Text('Stage', style: _buttonLabelStyle(enabled: !_busy)),
             ),
         ],
       ),
@@ -1170,22 +1143,24 @@ class _SourceControlPanelState extends State<SourceControlPanel> {
   }
 
   Color _statusColor(GitChange change, {required bool isStaged}) {
-    if (change.isConflicted) return const Color(0xFFCC0000);
-    if (!isStaged && change.isUntracked) return const Color(0xFF00AA88);
+    if (change.isConflicted) return PanelText.errorColor;
+    if (!isStaged && change.isUntracked) {
+      return ThemeService.statusUntrackedColor;
+    }
     final letter = isStaged
         ? _stagedStatusLetter(change)
         : _unstagedStatusLetter(change);
     switch (letter) {
       case 'A':
-        return const Color(0xFF00AA00);
+        return ThemeService.statusAddedColor;
       case 'M':
-        return const Color(0xFFD0A000);
+        return ThemeService.statusModifiedColor;
       case 'D':
-        return const Color(0xFFCC0000);
+        return PanelText.errorColor;
       case 'R':
-        return const Color(0xFFA000A0);
+        return ThemeService.statusRenamedColor;
       default:
-        return const Color(0xFF00AA88);
+        return ThemeService.statusUntrackedColor;
     }
   }
 
@@ -1290,7 +1265,6 @@ class _PushConfirmDialogState extends State<_PushConfirmDialog> {
       listenable: ThemeService.instance,
       builder: (context, _) {
         final uiColors = ThemeService.instance.uiColors;
-        final textColor = uiColors['text'] ?? Colors.black;
         final info = widget.info;
         final targetBranch = widget.setUpstream
             ? '$_remote/${info.branch}'
@@ -1302,17 +1276,8 @@ class _PushConfirmDialogState extends State<_PushConfirmDialog> {
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           backgroundColor: uiColors['panel'],
           title: const Text('Push'),
-          titleTextStyle: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            fontFamily: 'Arial',
-            color: textColor,
-          ),
-          contentTextStyle: TextStyle(
-            fontSize: 12,
-            fontFamily: 'Arial',
-            color: textColor,
-          ),
+          titleTextStyle: PanelText.title,
+          contentTextStyle: PanelText.body,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1321,14 +1286,7 @@ class _PushConfirmDialogState extends State<_PushConfirmDialog> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Remote:',
-                      style: TextStyle(
-                        fontFamily: 'Arial',
-                        fontSize: 12,
-                        color: textColor,
-                      ),
-                    ),
+                    Text('Remote:', style: PanelText.body),
                     const SizedBox(width: 6),
                     DropdownButton<String>(
                       key: const Key('git-push-remote-picker'),
@@ -1336,23 +1294,12 @@ class _PushConfirmDialogState extends State<_PushConfirmDialog> {
                       underline: const SizedBox.shrink(),
                       isDense: true,
                       dropdownColor: uiColors['panel'],
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'Arial',
-                        color: textColor,
-                      ),
+                      style: PanelText.body,
                       items: [
                         for (final remote in widget.remotes)
                           DropdownMenuItem<String>(
                             value: remote.name,
-                            child: Text(
-                              remote.name,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontFamily: 'Arial',
-                                color: textColor,
-                              ),
-                            ),
+                            child: Text(remote.name, style: PanelText.body),
                           ),
                       ],
                       onChanged: (value) {
@@ -1374,11 +1321,7 @@ class _PushConfirmDialogState extends State<_PushConfirmDialog> {
                     child: Text(
                       url,
                       key: const Key('git-push-dialog-url'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'Arial',
-                        color: textColor.withValues(alpha: 0.7),
-                      ),
+                      style: PanelText.secondary,
                     ),
                   ),
                 ),
@@ -1416,12 +1359,12 @@ class _PushConfirmDialogState extends State<_PushConfirmDialog> {
             RetroButton(
               key: const Key('git-push-dialog-cancel'),
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text('Cancel', style: PanelText.body),
             ),
             RetroButton(
               key: const Key('git-push-dialog-confirm'),
               onPressed: () => Navigator.of(context).pop(_remote),
-              child: const Text('Push'),
+              child: Text('Push', style: PanelText.body),
             ),
           ],
         );
@@ -1444,7 +1387,6 @@ class _PullConfirmDialog extends StatelessWidget {
       listenable: ThemeService.instance,
       builder: (context, _) {
         final uiColors = ThemeService.instance.uiColors;
-        final textColor = uiColors['text'] ?? Colors.black;
         final upstream = info.upstream ?? 'upstream';
 
         String remoteUrl = '';
@@ -1461,17 +1403,8 @@ class _PullConfirmDialog extends StatelessWidget {
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           backgroundColor: uiColors['panel'],
           title: const Text('Pull'),
-          titleTextStyle: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            fontFamily: 'Arial',
-            color: textColor,
-          ),
-          contentTextStyle: TextStyle(
-            fontSize: 12,
-            fontFamily: 'Arial',
-            color: textColor,
-          ),
+          titleTextStyle: PanelText.title,
+          contentTextStyle: PanelText.body,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1488,11 +1421,7 @@ class _PullConfirmDialog extends StatelessWidget {
                     child: Text(
                       remoteUrl,
                       key: const Key('git-pull-dialog-url'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'Arial',
-                        color: textColor.withValues(alpha: 0.7),
-                      ),
+                      style: PanelText.secondary,
                     ),
                   ),
                 ),
@@ -1516,12 +1445,12 @@ class _PullConfirmDialog extends StatelessWidget {
             RetroButton(
               key: const Key('git-pull-dialog-cancel'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
+              child: Text('Cancel', style: PanelText.body),
             ),
             RetroButton(
               key: const Key('git-pull-dialog-confirm'),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Pull'),
+              child: Text('Pull', style: PanelText.body),
             ),
           ],
         );

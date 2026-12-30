@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/base_debugger.dart';
-import '../../services/theme_service.dart';
-import '../retro/retro_border.dart';
 import '../../models/debugger_models.dart';
+import '../../services/base_debugger.dart';
+import '../../services/editor_settings_service.dart';
+import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
+import '../retro/retro_border.dart';
 
 class CallStackPanel extends StatelessWidget {
   final BaseDebugger debugger;
@@ -13,7 +15,11 @@ class CallStackPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([debugger, ThemeService.instance]),
+      listenable: Listenable.merge([
+        debugger,
+        ThemeService.instance,
+        EditorSettingsService.instance,
+      ]),
       builder: (context, _) {
         final uiColors = ThemeService.instance.uiColors;
         final isActive = debugger.state != DebugState.inactive;
@@ -25,38 +31,37 @@ class CallStackPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: uiColors['highlight'],
+                height: PanelText.titleBarHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                color: PanelText.titleBarFill,
+                alignment: Alignment.centerLeft,
                 child: Text(
                   'Call Stack',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Arial',
-                    color: uiColors['text'],
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: PanelText.title,
                 ),
               ),
               Expanded(
                 child: !isActive
                     ? Center(
-                        child: Text(
-                          'No active debug session.',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'Arial',
-                            color: uiColors['text']?.withValues(alpha: 0.6),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            'No active debug session.',
+                            textAlign: TextAlign.center,
+                            style: PanelText.secondary,
                           ),
                         ),
                       )
                     : callStack.isEmpty
                     ? Center(
-                        child: Text(
-                          'Call stack is empty.',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'Arial',
-                            color: uiColors['text']?.withValues(alpha: 0.6),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            'Call stack is empty.',
+                            textAlign: TextAlign.center,
+                            style: PanelText.secondary,
                           ),
                         ),
                       )
@@ -64,18 +69,18 @@ class CallStackPanel extends StatelessWidget {
                         itemCount: callStack.length,
                         itemBuilder: (context, index) {
                           final frame = callStack[index];
-                          return Padding(
+                          return Container(
+                            constraints: const BoxConstraints(
+                              minHeight: PanelText.minRowHeight,
+                            ),
+                            alignment: Alignment.centerLeft,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
-                              vertical: 4,
+                              vertical: 2,
                             ),
                             child: Text(
                               '${frame.name} at ${frame.filePath}:${frame.line}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontFamily: 'Menlo',
-                                color: uiColors['text'],
-                              ),
+                              style: PanelText.code,
                             ),
                           );
                         },

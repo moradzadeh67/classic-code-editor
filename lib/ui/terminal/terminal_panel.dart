@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/editor_settings_service.dart';
 import '../../services/terminal_service.dart';
 import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 
 class TerminalPanel extends StatefulWidget {
@@ -41,8 +43,12 @@ class _TerminalPanelState extends State<TerminalPanel> {
 
   @override
   Widget build(BuildContext context) {
+    // Rule 8: theme- and font-size-dependent, so nothing here is const.
     return ListenableBuilder(
-      listenable: ThemeService.instance,
+      listenable: Listenable.merge([
+        ThemeService.instance,
+        EditorSettingsService.instance,
+      ]),
       builder: (context, _) {
         final uiColors = ThemeService.instance.uiColors;
         return Container(
@@ -72,26 +78,24 @@ class _TerminalPanelState extends State<TerminalPanel> {
 
                       if (line.startsWith('\$') || line.contains('>')) {
                         // This is a command prompt
-                        textColor = Colors.white;
+                        textColor = ThemeService.terminalPrompt;
                       } else if (line.contains('Error') ||
                           line.contains('error')) {
                         // This is an error
-                        textColor = Colors.red;
+                        textColor = ThemeService.terminalError;
                       } else {
                         // Normal output
-                        // Green is unreadable on a black-pencil hatch.
-                        textColor =
-                            ThemeService.instance.colors.frame.pencilFill
-                            ? Colors.white
-                            : const Color(0xFF1F7D00);
+                        textColor = ThemeService.terminalOutput;
                       }
 
-                      return Text(
-                        line,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontFamily: 'Courier New',
-                          color: textColor,
+                      return Container(
+                        constraints: const BoxConstraints(
+                          minHeight: PanelText.minRowHeight,
+                        ),
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          line,
+                          style: PanelText.code.copyWith(color: textColor),
                         ),
                       );
                     },
@@ -101,6 +105,9 @@ class _TerminalPanelState extends State<TerminalPanel> {
               const SizedBox(height: 6),
               // Input field with history navigation
               Container(
+                constraints: const BoxConstraints(
+                  minHeight: PanelText.minRowHeight,
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: RetroBorder.sunken(
                   backgroundColor:
@@ -108,13 +115,15 @@ class _TerminalPanelState extends State<TerminalPanel> {
                 ),
                 child: Row(
                   children: [
-                    Text(
-                      '${widget.terminalService.currentDirectory.split(RegExp(r'[\\/]')).last}> ',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontFamily: 'Courier New',
-                        color: Color(0xFF1F7D00),
-                        fontWeight: FontWeight.bold,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: Text(
+                        '${widget.terminalService.currentDirectory.split(RegExp(r'[\\/]')).last}> ',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PanelText.code.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -141,9 +150,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
                         },
                         child: TextField(
                           controller: _inputController,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontFamily: 'Courier New',
+                          style: PanelText.code.copyWith(
                             color: ThemeService.instance.colors.editorText,
                           ),
                           decoration: const InputDecoration(

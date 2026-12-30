@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/base_debugger.dart';
 import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 
@@ -24,35 +25,27 @@ class BreakpointsPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: uiColors['highlight'],
+                height: PanelText.titleBarHeight,
+                padding: const EdgeInsets.only(left: 8, right: 4),
+                color: PanelText.titleBarFill,
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Breakpoints (${breakpoints.length})',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Arial',
-                        color: uiColors['text'],
+                    Expanded(
+                      child: Text(
+                        'Breakpoints (${breakpoints.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PanelText.title,
                       ),
                     ),
                     if (breakpoints.isNotEmpty)
-                      SizedBox(
-                        height: 36,
-                        child: RetroButton(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 0,
-                          ),
-                          onPressed: () => debugger.clearBreakpoints(),
-                          child: const Text(
-                            'Clear All',
-                            style: TextStyle(fontSize: 10),
-                          ),
+                      RetroButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 0,
                         ),
+                        onPressed: () => debugger.clearBreakpoints(),
+                        child: Text('Clear All', style: PanelText.body),
                       ),
                   ],
                 ),
@@ -60,13 +53,12 @@ class BreakpointsPanel extends StatelessWidget {
               Expanded(
                 child: breakpoints.isEmpty
                     ? Center(
-                        child: Text(
-                          'No breakpoints set.\nClick line gutter to add.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'Arial',
-                            color: uiColors['text']?.withValues(alpha: 0.6),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            'No breakpoints set.\nClick line gutter to add.',
+                            textAlign: TextAlign.center,
+                            style: PanelText.secondary,
                           ),
                         ),
                       )
@@ -78,34 +70,33 @@ class BreakpointsPanel extends StatelessWidget {
                               .split(RegExp(r'[\\/]'))
                               .last;
                           return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                            constraints: const BoxConstraints(
+                              minHeight: PanelText.minRowHeight,
                             ),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             decoration: BoxDecoration(
                               border: Border(
                                 bottom: BorderSide(
-                                  color: uiColors['borderDark'] ?? Colors.grey,
+                                  color:
+                                      ThemeService.instance.colors.borderDark,
                                   width: 1,
                                 ),
                               ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.circle,
                                   size: 8,
-                                  color: Colors.red,
+                                  color: PanelText.errorColor,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     '$fileName : line ${bp.line}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontFamily: 'Arial',
-                                      color: uiColors['text'],
-                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: PanelText.body,
                                   ),
                                 ),
                                 GestureDetector(
@@ -116,7 +107,7 @@ class BreakpointsPanel extends StatelessWidget {
                                   child: Icon(
                                     Icons.close,
                                     size: 14,
-                                    color: uiColors['text'],
+                                    color: PanelText.bodyColor,
                                   ),
                                 ),
                               ],

@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/base_debugger.dart';
 import '../../services/theme_service.dart';
+import '../retro/panel_text.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_button.dart';
 import 'breakpoints_panel.dart';
-import 'variables_panel.dart';
 import 'call_stack_panel.dart';
+import 'variables_panel.dart';
 
 class DebuggerSidebar extends StatefulWidget {
   final BaseDebugger debugger;
@@ -42,16 +43,15 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
             children: [
               // Title / Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: uiColors['menuActive'],
+                height: PanelText.titleBarHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                color: PanelText.titleBarFill,
+                alignment: Alignment.centerLeft,
                 child: Text(
                   'DEBUGGER',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Arial',
-                    color: uiColors['menuActiveText'],
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: PanelText.title,
                 ),
               ),
               // Sub-tabs for Debugger panels
@@ -64,10 +64,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
                       child: RetroButton(
                         isPressed: _selectedTab == 0,
                         onPressed: () => setState(() => _selectedTab = 0),
-                        child: const Text(
-                          'Bps',
-                          style: TextStyle(fontSize: 10),
-                        ),
+                        child: Text('Bps', style: PanelText.body),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -75,10 +72,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
                       child: RetroButton(
                         isPressed: _selectedTab == 1,
                         onPressed: () => setState(() => _selectedTab = 1),
-                        child: const Text(
-                          'Vars',
-                          style: TextStyle(fontSize: 10),
-                        ),
+                        child: Text('Vars', style: PanelText.body),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -86,10 +80,7 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
                       child: RetroButton(
                         isPressed: _selectedTab == 2,
                         onPressed: () => setState(() => _selectedTab = 2),
-                        child: const Text(
-                          'Stack',
-                          style: TextStyle(fontSize: 10),
-                        ),
+                        child: Text('Stack', style: PanelText.body),
                       ),
                     ),
                   ],

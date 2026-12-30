@@ -7,6 +7,8 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek v4.1 Flash | T2.3 (جلسهٔ D) | `panel_text.dart`، `theme_service.dart`، تست کنتراست | تمام شد؛ diff خوانده شد |
+| DeepSeek v4.1 Flash | T2.4 | پنل‌ها (`debugger/`، diagnostics، console، terminal، git، منوی زبان) | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | Claude | کامیت و پوش جلسهٔ B به دستور شما (بدون `windows/`) | — | — |
 | شما | T1.4 درست کار کرد و عددها با شکستن خطوط هم‌تراز ماندند | — | در برنامه |
 | Claude | پایان جلسهٔ B: همهٔ تست‌ها گذشتند (۱۰۴۷ موفق، ۱۸ رد‌شده؛ animate واقعی ۵ موفق) | `TASKS.md` | بله |
@@ -20,6 +22,7 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| DeepSeek v4.1 Flash (`opencode run … </dev/null`) | جلسهٔ D: استاندارد متن پنل‌ها و اعمال آن؛ سه ایراد بازبینی هم اصلاح شد (رنگ وضعیت git، سربرگ Console، عنوان Diagnostics) | `panel_text.dart`، `theme_service.dart`، پنل‌ها | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۴ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، اسکرین‌شات چهار تم |
 | DeepSeek v4.1 Flash (از طریق `opencode run`) + Claude | جلسهٔ C تمام شد؛ جابه‌جایی فایل‌ها به سطل زباله با Claude | کانفیگ، `lib/ui/shell/`، `debugger_models.dart`، `AGENTS.md`، `README.md` | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۳ تست موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، build موفق |
 | DeepSeek | T1.6: نشانهٔ توقف وسط سطر هم پذیرفته می‌شود | `c_debugger.dart`، `asm_debugger.dart`، `python_debugger.dart` | diff خوانده شد، `analyze` تمیز، آزمایش موقت C و Python درست؛ تست دستی و کل تست‌ها مانده |
 | Claude | پرامت T1.6 و جلسهٔ C برای DeepSeek (اول T1.6؛ جلسهٔ C بعد از بررسی آن) | `docs/prompts/t1_6_deepseek.md`، `session_c_deepseek.md` | کد تغییر نکرده |
