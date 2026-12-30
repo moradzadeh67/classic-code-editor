@@ -18,6 +18,7 @@ import '../../utils/line_edit.dart';
 import '../../utils/toggle_comment.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_theme.dart';
+import '../retro/base_converter_dialog.dart';
 import '../retro/retro_border.dart';
 import '../retro/retro_about_dialog.dart';
 import '../retro/retro_input_dialog.dart';
@@ -481,6 +482,10 @@ class RetroMenuBar extends StatelessWidget {
                   value: 'run_analysis',
                   label: 'Run Analysis',
                 ),
+                RetroMenuItem<String>(
+                  value: 'base_converter',
+                  label: 'Base Converter...',
+                ),
               ],
               onSelected: (value) {
                 if (value == 'run_analysis') {
@@ -488,6 +493,8 @@ class RetroMenuBar extends StatelessWidget {
                   if (path != null) {
                     analyzerService?.analyzeFile(path);
                   }
+                } else if (value == 'base_converter') {
+                  showBaseConverterDialog(context);
                 }
               },
             ),

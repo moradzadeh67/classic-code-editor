@@ -400,11 +400,23 @@ def _collect_variables(frame, limit=200):
             text = "<unrepresentable>"
         if len(text) > limit:
             text = text[: limit - 3] + "..."
-        result.append({
+        entry = {
             "name": name,
             "value": text,
             "type": type(value).__name__,
-        })
+        }
+        if isinstance(value, bool):
+            entry["raw"] = "1" if value else "0"
+            entry["signed"] = False
+        elif isinstance(value, int):
+            # Python ints have no size and unlimited precision; keep the exact
+            # decimal string even when the printed repr is truncated.
+            try:
+                entry["raw"] = str(value)
+                entry["signed"] = True
+            except ValueError:
+                pass
+        result.append(entry)
     return result
 
 

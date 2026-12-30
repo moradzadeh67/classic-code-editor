@@ -27,7 +27,10 @@ class LiveValuesController extends ChangeNotifier {
   List<Variable> _variables = const <Variable>[];
   ReturnValue? _returned;
   Map<String, String> _previousValues = <String, String>{};
+  Map<String, BigInt> _previousRawValues = <String, BigInt>{};
+  Map<String, BigInt> _lastRawValues = <String, BigInt>{};
   Set<String> _changedNames = <String>{};
+  Set<String> _openBitRows = <String>{};
   bool _hasStop = false;
 
   Size _floatSize = defaultFloatSize;
@@ -61,6 +64,19 @@ class LiveValuesController extends ChangeNotifier {
   /// same name at the previous stop. New variables and the first stop of a
   /// session are not changed.
   bool isChanged(String name) => _changedNames.contains(name);
+
+  /// The exact integer value of [name] at the previous stop, or null when the
+  /// variable had no raw value there or this is the first stop of the session.
+  BigInt? previousRaw(String name) => _previousRawValues[name];
+
+  /// Whether the bit view below the integer row [name] is open.
+  bool isBitViewOpen(String name) => _openBitRows.contains(name);
+
+  /// Opens or closes the bit view below the integer row [name].
+  void toggleBitView(String name) {
+    if (!_openBitRows.remove(name)) _openBitRows.add(name);
+    notifyListeners();
+  }
 
   /// Size of the floating window, clamped to the current shell.
   Size get floatSize => clampFloatSize(_floatSize);
@@ -110,7 +126,10 @@ class LiveValuesController extends ChangeNotifier {
     if (_variables.isEmpty &&
         _returned == null &&
         _changedNames.isEmpty &&
-        _previousValues.isEmpty) {
+        _previousValues.isEmpty &&
+        _previousRawValues.isEmpty &&
+        _lastRawValues.isEmpty &&
+        _openBitRows.isEmpty) {
       return;
     }
     _variables = const <Variable>[];
@@ -121,7 +140,10 @@ class LiveValuesController extends ChangeNotifier {
 
   void _resetStopState() {
     _previousValues = <String, String>{};
+    _previousRawValues = <String, BigInt>{};
+    _lastRawValues = <String, BigInt>{};
     _changedNames = <String>{};
+    _openBitRows = <String>{};
     _hasStop = false;
   }
 
@@ -188,7 +210,10 @@ class LiveValuesController extends ChangeNotifier {
       // A new session: the old values and marks no longer apply.
       if (_variables.isNotEmpty ||
           _returned != null ||
-          _changedNames.isNotEmpty) {
+          _changedNames.isNotEmpty ||
+          _previousRawValues.isNotEmpty ||
+          _lastRawValues.isNotEmpty ||
+          _openBitRows.isNotEmpty) {
         changed = true;
       }
       _variables = const <Variable>[];
@@ -210,6 +235,15 @@ class LiveValuesController extends ChangeNotifier {
         _previousValues = <String, String>{
           for (final v in debugger.variables) v.name: v.value,
         };
+        final rawValues = <String, BigInt>{};
+        for (final v in debugger.variables) {
+          final raw = v.raw;
+          if (raw == null) continue;
+          final parsed = BigInt.tryParse(raw.trim());
+          if (parsed != null) rawValues[v.name] = parsed;
+        }
+        _previousRawValues = _lastRawValues;
+        _lastRawValues = rawValues;
       }
       _variables = List<Variable>.of(debugger.variables);
       _returned = debugger.lastReturn ?? _returned;

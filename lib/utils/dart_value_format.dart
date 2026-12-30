@@ -64,6 +64,19 @@ String dartTypeName(String name) => switch (name) {
   _ => name,
 };
 
+/// Whether [ref] is a VM `int` instance reference.
+bool isDartIntRef(Map<String, dynamic> ref) {
+  final name = dartRefName(ref['class']);
+  return name == 'int' || name == '_Smi' || name == '_Mint';
+}
+
+/// The exact decimal text of an `int` [ref], or `null` for any other value.
+String? dartIntRaw(Map<String, dynamic> ref) {
+  if (!isDartIntRef(ref)) return null;
+  final value = ref['valueAsString'];
+  return value is String ? value : null;
+}
+
 /// Whether [ref] is a VM sentinel (not initialized, optimized out, ...).
 bool isDartSentinel(Map<String, dynamic> ref) {
   final type = ref['type'];

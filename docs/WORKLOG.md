@@ -7,6 +7,10 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek 1214 (OpenRouter) | تابع‌های T3.2/T3.5 | `utils/number_format.dart` و تستش | تمام شد؛ در بازبینی مستقل بررسی شد (ایرادی نبود)، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T3.1 (جلسهٔ G) | `debugger_models.dart`، `debugger_snapshot.dart`، `c_debugger.dart`، `python_debugger.dart`، `dart_debugger.dart`، `dart_value_format.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T3.2 (جلسهٔ G) | `debugger/live_values_*`، `editor_settings_service.dart` | تمام شد؛ بررسی شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash | T3.5 (جلسهٔ G) | پنجرهٔ مبدل، `retro_menu_bar.dart`، `retro_toolbar.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T2.8 (OpenRouter 1214) | `debugger_sidebar.dart`، `registers_panel.dart`، `base_debugger.dart`، `asm_debugger.dart`، `live_values_controller.dart` | تمام شد (OpenRouter 1214)؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T2.6 (جلسهٔ F) | `live_values_controller.dart`، `live_values_panel.dart`، `theme_service.dart`، تست پنل | تمام شد (OpenRouter 1214)؛ diff خوانده شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T2.7 (موازی) | `dart_debugger.dart`، `dart_value_format.dart`، تست دیباگر Dart | تمام شد (OpenRouter 1214)؛ بررسی و تست شد، فایل‌ها آزادند |
@@ -26,6 +30,11 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| Claude | پایان جلسهٔ G: `analyze` تمیز، ۱۰۹۲ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق | — | بله |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.5: پنجرهٔ مبدل مبنا، منوی Tools و دکمهٔ `0x`؛ نوار ابزار در پنجرهٔ باریک اسکرول می‌شود | `base_converter_dialog.dart`، `retro_toolbar.dart`، `retro_menu_bar.dart` | diff خوانده شد؛ اسکرین‌شات‌های `build/panel_shots/t35_*` |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T3.2: کلید DEC/HEX/BIN و نمای بیت | `debugger/live_values_*`، `editor_settings_service.dart` | diff خوانده شد؛ `analyze` تمیز، اسکرین‌شات‌های `build/panel_shots/t32_*` |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) + Claude | T3.1: `raw`، `size`، `signed`؛ Claude عدد خام `bool` و `enum` را حذف کرد | مدل‌ها و سه دیباگر | diff خوانده شد؛ با lldb و Python واقعی آزمایش شد |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T1.8: ثبت نقطهٔ توقف Dart بعد از آماده‌شدن isolate | `dart_debugger.dart` | diff خوانده شد؛ با VM واقعی آزمایش شد |
 | DeepSeek v4.1 Flash 1214 (OpenRouter) + Claude | جلسهٔ F (T2.6 تا T2.8). Claude دو ایراد بازبینی را اصلاح کرد: لیست‌های typed به شکل `[...]` و نام داخلی نوع‌ها در Dart؛ و تب پیش‌فرض سایدبار هنگام عوض‌شدن زبان | `debugger/`، `dart_debugger.dart`، `dart_value_format.dart`، `theme_service.dart` | diff خوانده شد؛ `analyze` تمیز، ۱۰۵۲ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق |
 | DeepSeek v4.1 Flash + Claude | جلسهٔ E: Live Values چسبیده یا شناور؛ Claude جای پیش‌فرض پنجره در پنجرهٔ کوتاه را اصلاح کرد (روی نوار ابزار می‌افتاد) | `live_values_dock.dart` (تازه)، `live_values_controller.dart`، `live_values_panel.dart`، `panel_layout.dart`، `ide_shell.dart` | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۷ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، اسکرین‌شات‌های `build/panel_shots/t25_*` |
 | DeepSeek v4.1 Flash (`opencode run … </dev/null`) | جلسهٔ D: استاندارد متن پنل‌ها و اعمال آن؛ سه ایراد بازبینی هم اصلاح شد (رنگ وضعیت git، سربرگ Console، عنوان Diagnostics) | `panel_text.dart`، `theme_service.dart`، پنل‌ها | diff خوانده شد؛ `analyze` تمیز، ۱۰۴۴ موفق و ۱۸ رد‌شده، Animate واقعی ۵ موفق، اسکرین‌شات چهار تم |

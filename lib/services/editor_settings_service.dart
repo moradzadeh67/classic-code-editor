@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/syntax_scheme.dart';
+import '../utils/number_format.dart';
 
 /// The editor fonts offered by View > Font.
 ///
@@ -162,6 +163,7 @@ class EditorSettingsService extends ChangeNotifier {
   SyntaxScheme _syntaxScheme = SyntaxScheme.standard;
   bool _showTuxMonitor = true;
   bool _tuxSoundMuted = false;
+  NumberBase _liveValuesBase = NumberBase.dec;
 
   double get fontSize => _fontSize;
 
@@ -238,6 +240,17 @@ class EditorSettingsService extends ChangeNotifier {
   void setTuxSoundMuted(bool v) {
     if (_tuxSoundMuted == v) return; // notify ONLY on change
     _tuxSoundMuted = v;
+    notifyListeners();
+    _save();
+  }
+
+  /// The number base shown for integers in the Live Values pane.
+  NumberBase get liveValuesBase => _liveValuesBase;
+
+  /// Sets the Live Values number base (DEC by default).
+  void setLiveValuesBase(NumberBase v) {
+    if (_liveValuesBase == v) return; // notify ONLY on change
+    _liveValuesBase = v;
     notifyListeners();
     _save();
   }
@@ -341,11 +354,24 @@ class EditorSettingsService extends ChangeNotifier {
         _tuxSoundMuted = muted;
         notifyListeners();
       }
+
+      // A missing or unknown base falls back to DEC.
+      final base = _liveValuesBaseFromId(data['liveValuesBase']);
+      if (_liveValuesBase != base) {
+        _liveValuesBase = base;
+        notifyListeners();
+      }
     } catch (e) {
       debugPrint('EditorSettingsService load error: $e');
       // Never throws; corrupt/missing JSON falls back to default.
     }
   }
+
+  NumberBase _liveValuesBaseFromId(Object? id) => switch (id) {
+    'hex' => NumberBase.hex,
+    'bin' => NumberBase.bin,
+    _ => NumberBase.dec,
+  };
 
   Future<void> _save() async {
     final isTest = Platform.environment.containsKey('FLUTTER_TEST');
@@ -359,6 +385,7 @@ class EditorSettingsService extends ChangeNotifier {
         'syntaxScheme': _syntaxScheme.id,
         'showTuxMonitor': _showTuxMonitor,
         'tuxSoundMuted': _tuxSoundMuted,
+        'liveValuesBase': _liveValuesBase.name,
       });
       final cached = _cachedFile;
       if (cached != null) {

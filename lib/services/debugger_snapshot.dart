@@ -10,8 +10,11 @@ import '../models/debugger_models.dart';
 /// JSON shape:
 ///
 ///     { "file": ..., "line": ..., "reason": ...,
-///       "vars":  [{ "name": ..., "value": ..., "type": ... }, ...],
+///       "vars":  [{ "name": ..., "value": ..., "type": ...,
+///                   "raw": "165", "size": 4, "signed": true }, ...],
 ///       "stack": [{ "name": ..., "file": ..., "line": ... }, ...] }
+///
+/// `raw`, `size` and `signed` are optional so old payloads still parse.
 ///
 /// Sharing a single decoder keeps the two protocols honest and makes the
 /// parsing path unit-testable without spawning any runtime.
@@ -35,6 +38,9 @@ class DebugSnapshot {
   final List<Variable> variables;
   final List<StackFrame> stack;
 
+  /// Matches a decimal integer: optional minus, digits, nothing else.
+  static final RegExp _decimalInteger = RegExp(r'^-?\d+$');
+
   /// Decodes a snapshot payload; returns `null` when it is missing or malformed
   /// so callers can report it gracefully instead of throwing in a callback.
   static DebugSnapshot? tryParse(String payload) {
@@ -51,11 +57,21 @@ class DebugSnapshot {
       if (rawVariables is List) {
         for (final entry in rawVariables) {
           if (entry is Map) {
+            final raw = entry['raw'];
+            final size = entry['size'];
+            final signed = entry['signed'];
             variables.add(
               Variable(
                 name: entry['name'] as String? ?? '?',
                 value: entry['value'] as String? ?? '',
                 type: entry['type'] as String? ?? '',
+                // A wrong type in one of the optional fields drops only that
+                // field, never the variable or the whole snapshot.
+                raw: raw is String && _decimalInteger.hasMatch(raw)
+                    ? raw
+                    : null,
+                size: size is int && size > 0 ? size : null,
+                signed: signed is bool ? signed : null,
               ),
             );
           }

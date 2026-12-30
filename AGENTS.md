@@ -269,6 +269,7 @@ lib/
 │   │   ├── retro_theme.dart         (ThemeData + global TextTheme)
 │   │   ├── syntax_colors.dart       (per-theme syntax palette)
 │   │   ├── panel_text.dart          (the only text styles and row sizes for panels)
+│   │   ├── base_converter_dialog.dart (showBaseConverterDialog — DEC/HEX/OCT/BIN window)
 │   │   ├── language_logo.dart       (per-language icon + vector fallback)
 │   │   └── retro_about_dialog.dart  (showRetroAboutDialog — 3 tabs)
 │   │

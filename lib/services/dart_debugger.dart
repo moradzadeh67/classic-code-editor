@@ -235,7 +235,15 @@ class DartDebugger extends BaseDebugger {
         return;
       }
 
-      // Mirror breakpoints that were set before the session started.
+      // `addBreakpointWithScriptUri` rejects an isolate that is not runnable
+      // yet ("Isolate must be runnable"), so wait for it before mirroring the
+      // breakpoints that were set before the session started.
+      await _awaitIsolateReady(client, _isolateId!);
+      if (_disposed) return;
+
+      // Mirror breakpoints that were set before the session started. A rejected
+      // breakpoint is reported by `_registerBreakpoint` and must not abort the
+      // attach: the entry breakpoint and the resume still have to happen.
       for (final bp in List<Breakpoint>.from(breakpoints)) {
         await _registerBreakpoint(bp);
       }
@@ -358,15 +366,19 @@ class DartDebugger extends BaseDebugger {
     );
   }
 
-  /// Waits until the isolate has finished starting and exposes its root
-  /// library, then returns its `getIsolate` record.
+  /// Waits until the isolate is runnable and has reached its startup pause,
+  /// then returns its `getIsolate` record.
   ///
   /// `getVM` can report the isolate before it has been fully created, so an
-  /// immediate `getIsolate` returns a null `rootLib`. The isolate is launched
-  /// with `--pause-isolates-on-start`, so it stays stopped until we resume it:
-  /// poll until `rootLib` is populated (or the isolate has reached its
-  /// `PauseStart` stop) instead of racing the start-up, which would leave no
-  /// entry breakpoint and let the program run to completion without a pause.
+  /// immediate `getIsolate` returns `runnable: false`, a null `rootLib` and no
+  /// `pauseEvent`. A populated `rootLib` alone does not mean the isolate is
+  /// runnable, and `addBreakpointWithScriptUri` needs `runnable: true`; without
+  /// it the VM rejects the request with "Isolate must be runnable". The isolate
+  /// is launched with `--pause-isolates-on-start`, so it stays stopped until we
+  /// resume it: poll until it is runnable *and* exposes its root library (or
+  /// has reached its `PauseStart` stop) instead of racing the start-up, which
+  /// would leave no entry breakpoint and let the program run to completion
+  /// without a pause.
   ///
   /// Best-effort: after the retries it returns the last observed record (which
   /// the caller validates), never throwing.
@@ -380,11 +392,13 @@ class DartDebugger extends BaseDebugger {
       isolate = await client.call('getIsolate', <String, dynamic>{
         'isolateId': isolateId,
       });
+      final runnable = isolate?['runnable'] == true;
       final rootLib = isolate?['rootLib'];
+      final hasRootLib = rootLib is Map && rootLib['id'] is String;
       final pauseEvent = isolate?['pauseEvent'];
-      final ready =
-          (rootLib is Map && rootLib['id'] is String) ||
-          (pauseEvent is Map && pauseEvent['kind'] == 'PauseStart');
+      final pausedOnStart =
+          pauseEvent is Map && pauseEvent['kind'] == 'PauseStart';
+      final ready = runnable && (hasRootLib || pausedOnStart);
       if (ready) return isolate;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
@@ -529,6 +543,13 @@ class DartDebugger extends BaseDebugger {
       }
       final text = formatDartObject(object, fallbackClassName: slot.className);
       if (text != null) slot.value = text;
+      if (object != null && slot.raw == null) {
+        final raw = dartIntRaw(object);
+        if (raw != null) {
+          slot.raw = raw;
+          slot.signed = true;
+        }
+      }
     } catch (e) {
       debugPrint('[DartDebugger] getObject(${slot.objectId}) failed: $e');
     } finally {
@@ -665,8 +686,13 @@ class DartDebugger extends BaseDebugger {
       ..clear()
       ..addAll(
         parsed.variables.map(
-          (slot) =>
-              Variable(name: slot.name, value: slot.value, type: slot.type),
+          (slot) => Variable(
+            name: slot.name,
+            value: slot.value,
+            type: slot.type,
+            raw: slot.raw,
+            signed: slot.signed,
+          ),
         ),
       );
     currentPausedLine = parsed.line;
@@ -684,6 +710,7 @@ class DartDebugger extends BaseDebugger {
       );
       final id = value['id'];
       final fetchable = needsDartObjectFetch(value);
+      final raw = dartIntRaw(value);
       return _VariableSlot(
         name: name,
         type: type,
@@ -695,6 +722,8 @@ class DartDebugger extends BaseDebugger {
         fetchCount: fetchable && isDartCollectionRef(value)
             ? kDartMaxEntries
             : null,
+        raw: raw,
+        signed: raw != null ? true : null,
       );
     }
     return _VariableSlot(
@@ -797,18 +826,27 @@ class DartDebugger extends BaseDebugger {
     final isolateId = _isolateId;
     if (client == null || isolateId == null || _disposed) return;
 
+    final location = '${_basename(bp.filePath)}:${bp.line}';
     final scriptUri = Uri.file(File(bp.filePath).absolute.path).toString();
-    final result = await client.call(
-      'addBreakpointWithScriptUri',
-      <String, dynamic>{
-        'isolateId': isolateId,
-        'scriptUri': scriptUri,
-        'line': bp.line,
-      },
-    );
-    final id = result?['id'];
-    if (id is String) {
-      _vmBreakpointIds[_breakpointKey(bp.filePath, bp.line)] = id;
+    try {
+      final result = await client.call(
+        'addBreakpointWithScriptUri',
+        <String, dynamic>{
+          'isolateId': isolateId,
+          'scriptUri': scriptUri,
+          'line': bp.line,
+        },
+      );
+      final id = result?['id'];
+      if (id is String) {
+        _vmBreakpointIds[_breakpointKey(bp.filePath, bp.line)] = id;
+      } else {
+        debugPrint('[DartDebugger] VM rejected breakpoint at $location');
+        emitOutput('[Dart debugger could not set a breakpoint at $location]');
+      }
+    } catch (e) {
+      debugPrint('[DartDebugger] Failed to set breakpoint at $location: $e');
+      emitOutput('[Dart debugger could not set a breakpoint at $location: $e]');
     }
   }
 
@@ -965,6 +1003,8 @@ class _VariableSlot {
     required this.className,
     this.objectId,
     this.fetchCount,
+    this.raw,
+    this.signed,
   });
 
   final String name;
@@ -973,4 +1013,6 @@ class _VariableSlot {
   final String className;
   final String? objectId;
   final int? fetchCount;
+  String? raw;
+  bool? signed;
 }

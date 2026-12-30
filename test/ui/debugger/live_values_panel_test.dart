@@ -228,6 +228,28 @@ void main() {
     expect(DebugSnapshot.tryParse('{"file":"m.c","line":9}')!.returned, isNull);
   });
 
+  test('snapshots carry optional raw, size and signed', () {
+    final snapshot = DebugSnapshot.tryParse(
+      '{"file":"m.c","line":9,"vars":['
+      '{"name":"x","value":"-1","type":"int","raw":"-1",'
+      '"size":4,"signed":true},'
+      '{"name":"p","value":"0x1","type":"int *","raw":"1",'
+      '"size":8,"signed":false},'
+      '{"name":"old","value":"1","type":"int"}],"stack":[]}',
+    );
+    expect(snapshot, isNotNull);
+    final vars = snapshot!.variables;
+    expect(vars[0].raw, '-1');
+    expect(vars[0].size, 4);
+    expect(vars[0].signed, isTrue);
+    expect(vars[1].raw, '1');
+    expect(vars[1].size, 8);
+    expect(vars[1].signed, isFalse);
+    expect(vars[2].raw, isNull);
+    expect(vars[2].size, isNull);
+    expect(vars[2].signed, isNull);
+  });
+
   group('an animated C session reads like Run', () {
     Future<List<String>> feed(bool animated, List<String> lines) async {
       final debugger = CDebugger()..animatedSession = animated;

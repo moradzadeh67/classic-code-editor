@@ -2711,3 +2711,40 @@ T1.6 (the stop snapshot is lost after output without a newline).
   rejected by the VM (`Isolate must be runnable`) in `dart_debugger.dart`, because breakpoints
   are mirrored before the isolate is ready. Seen in the real-VM probe.
 - **Next:** session G (T3.1, T3.2, T3.5). Commit only on the user's order.
+
+## Session G (2026-12-30)
+
+### T1.8: Dart breakpoints set before Debug
+- **Done:** `dart_debugger.dart` waits until the isolate is runnable before mirroring the
+  breakpoints; a rejected one is reported in the Console (DeepSeek V4.1 Flash 1214, reviewed by
+  Claude). `flutter analyze` clean, Dart debugger tests 29 passed, and a real-VM probe stopped
+  on a pre-set breakpoint (temporary test, removed).
+- **Open:** full test run at the end of the session.
+- **Next:** T3.1.
+
+### T3.1: raw integers in the stop payload
+- **Done:** `Variable` and `DebugSnapshot` carry optional `raw`, `size`, `signed`; filled by the
+  C/C++ and Python helpers and for Dart `int` (DeepSeek, reviewed by Claude, who removed `raw`
+  for `bool` and enums). `flutter analyze` clean; checked with real lldb (`uint64` max, `int64`
+  min, `uint8_t`, pointers) and real Python (temporary probe, removed).
+- **Open:** full test run at the end of the session.
+- **Next:** T3.2.
+
+### T3.2: decimal, hex and binary
+- **Done:** pure `lib/utils/number_format.dart`; a saved `DEC | HEX | BIN` switch in the Live
+  Values title bar; a click on an integer row opens a bit view with changed bits marked `*`
+  (DeepSeek, reviewed by Claude). `flutter analyze` clean, related tests passed, screenshots at
+  220 and 420 px checked.
+- **Open:** the user's hand check in the app; full test run at the end of the session.
+- **Next:** T3.5.
+
+### T3.5: base converter
+- **Done:** `Tools > Base Converter...` and a `0x` toolbar button open
+  `ui/retro/base_converter_dialog.dart`; the toolbar strip now scrolls sideways in a narrow
+  window (DeepSeek, reviewed by Claude; screenshots at 800 px checked).
+- **Session G closed:** `flutter analyze` clean, `flutter test` 1092 passed / 18 skipped, real
+  animate test 5 passed. Committed, not pushed.
+- **Open:** the user's hand check (pre-set Dart breakpoint, DEC/HEX/BIN and bit view, base
+  converter). T1.1, T1.5, T1.7, hand check of T1.3. Two older test files are not
+  `dart format` clean (`panel_text_contrast_test.dart`, `source_control_tab_test.dart`).
+- **Next:** session H (T3.3, the real Watch).

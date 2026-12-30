@@ -897,6 +897,33 @@ _SIGNED = (
     lldb.eBasicTypeLong,
     lldb.eBasicTypeLongLong,
 )
+# Signedness of the integer basic types, plus bool and the character types
+# when the lldb build knows them. An enum resolves to its underlying type.
+_INTEGER_SIGNED = {
+    lldb.eBasicTypeChar: True,
+    lldb.eBasicTypeSignedChar: True,
+    lldb.eBasicTypeUnsignedChar: False,
+    lldb.eBasicTypeShort: True,
+    lldb.eBasicTypeUnsignedShort: False,
+    lldb.eBasicTypeInt: True,
+    lldb.eBasicTypeUnsignedInt: False,
+    lldb.eBasicTypeLong: True,
+    lldb.eBasicTypeUnsignedLong: False,
+    lldb.eBasicTypeLongLong: True,
+    lldb.eBasicTypeUnsignedLongLong: False,
+    lldb.eBasicTypeBool: False,
+}
+for _name, _is_signed in (
+    ("eBasicTypeSignedWChar", True),
+    ("eBasicTypeUnsignedWChar", False),
+    ("eBasicTypeWChar", True),
+    ("eBasicTypeChar8", False),
+    ("eBasicTypeChar16", False),
+    ("eBasicTypeChar32", False),
+):
+    _basic = getattr(lldb, _name, None)
+    if _basic is not None:
+        _INTEGER_SIGNED[_basic] = _is_signed
 
 
 def _location(entity):
@@ -946,6 +973,41 @@ def _format(value, depth=0):
     if count > _MAX_CHILDREN:
         parts.append("...")
     return "{" + ", ".join(parts) + "}"
+
+
+def _raw_fields(value):
+    # Integer, char, bool, enum and pointer values get an exact decimal string
+    # (pointers: unsigned address) plus their byte size and signedness. Floats,
+    # aggregates, optimized-out and unreadable values get none. Never raises, so
+    # a wild pointer cannot break the snapshot.
+    try:
+        if value.GetValue() is None:
+            return {}
+        kind = value.GetType().GetCanonicalType()
+        if kind.IsPointerType():
+            signed = False
+        elif kind.GetTypeClass() == lldb.eTypeClassEnumeration:
+            # An enum's value is read as its underlying integer type.
+            underlying = kind.GetEnumerationIntegerType().GetCanonicalType()
+            signed = _INTEGER_SIGNED.get(underlying.GetBasicType(), False)
+        else:
+            signed = _INTEGER_SIGNED.get(kind.GetBasicType())
+            if signed is None:
+                return {}
+        size = kind.GetByteSize()
+        if size <= 0 or size > 8:
+            return {}
+        error = lldb.SBError()
+        number = value.GetValueAsUnsigned(error, 0)
+        if error.Fail():
+            return {}
+        bits = size * 8
+        number &= (1 << bits) - 1
+        if signed and number >= (1 << (bits - 1)):
+            number -= 1 << bits
+        return {"raw": str(number), "size": size, "signed": signed}
+    except Exception:
+        return {}
 
 
 def _plain_name(name):
@@ -1019,15 +1081,17 @@ def borland_snapshot(debugger, command, result, internal_dict):
             # declared on (or below) the line about to run holds stack garbage
             # (h = 4294967297). Report it as not set instead of a fake number.
             declared = var.GetDeclaration().GetLine()
-            if declared and current_line and declared >= current_line:
-                value = "(not set yet)"
-            else:
-                value = _format(var)
-            variables.append({
+            entry = {
                 "name": name,
-                "value": value,
+                "value": "",
                 "type": var.GetTypeName() or "",
-            })
+            }
+            if declared and current_line and declared >= current_line:
+                entry["value"] = "(not set yet)"
+            else:
+                entry["value"] = _format(var)
+                entry.update(_raw_fields(var))
+            variables.append(entry)
 
     stack = []
     for index in range(thread.GetNumFrames()):

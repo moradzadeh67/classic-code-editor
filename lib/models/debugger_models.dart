@@ -21,11 +21,23 @@ class Variable {
   final String type;
   final List<Variable> children;
 
+  /// The exact integer value as a decimal string, when the engine provided one.
+  final String? raw;
+
+  /// Byte size of the integer type, when the engine knows it.
+  final int? size;
+
+  /// Whether [raw] is a signed two's complement integer, when known.
+  final bool? signed;
+
   Variable({
     required this.name,
     required this.value,
     required this.type,
     this.children = const [],
+    this.raw,
+    this.size,
+    this.signed,
   });
 
   @override
