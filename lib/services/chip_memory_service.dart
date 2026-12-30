@@ -6,8 +6,23 @@ import 'package:flutter/foundation.dart';
 
 import '../models/chip_profile.dart';
 import '../utils/chip_output_parser.dart';
+import '../utils/struct_layout.dart';
 import 'debugger_environment.dart';
 import 'tool_path_resolver.dart';
+
+/// One struct of an ARM buffer: its layout and, when it could be computed, the
+/// size it would have with the members sorted by alignment.
+class StructReport {
+  /// Creates a struct report.
+  const StructReport({required this.layout, this.sortedSize});
+
+  /// Members, offsets and holes read from `ptype /o`.
+  final StructLayout layout;
+
+  /// Size in bytes with the members ordered by size, or `null` when the
+  /// alignment could not be measured.
+  final int? sortedSize;
+}
 
 /// Outcome of one memory measurement of a C or C++ buffer for a chip.
 ///
@@ -22,11 +37,25 @@ class ChipMeasurement {
     this.sizes,
     this.symbols = const <ChipSymbol>[],
     this.stack = const <StackUsage>[],
+    this.structs = const <StructReport>[],
+    this.structNote,
     this.errorText,
+    this.sourceName,
   });
+
+  /// Struct layouts (ARM only; empty elsewhere or when none were found).
+  final List<StructReport> structs;
+
+  /// Why [structs] could not be read, or `null`. Never fails the measurement.
+  final String? structNote;
 
   /// The chip the buffer was measured for.
   final ChipProfile chip;
+
+  /// File name the buffer had in the temp folder; a symbol whose
+  /// [ChipSymbol.file] equals it comes from the user's code. `null` when the
+  /// measurement failed or had no source name.
+  final String? sourceName;
 
   /// Section sizes of the output, or `null` on failure.
   final SectionSizes? sizes;
@@ -67,6 +96,12 @@ class ChipMemoryService {
   static const Duration processTimeout = Duration(seconds: 20);
 
   static const Set<String> _cppExtensions = <String>{'cpp', 'cc', 'cxx', 'c++'};
+
+  static const String _gdbName = 'arm-none-eabi-gdb';
+
+  static const String _missingGdbText =
+      'Struct layout is off: "$_gdbName" was not found. '
+      'Install it in Terminal with:\nbrew install --cask gcc-arm-embedded';
 
   /// Measures [source] (the editor buffer, not the file on disk) for [chip].
   ///
@@ -126,7 +161,7 @@ class ChipMemoryService {
       final sourceFile = File('${temp.path}/$fileName');
       await sourceFile.writeAsString(source);
 
-      final compileArgs = <String>[
+      final commonFlags = <String>[
         ...chip.machineFlags,
         '-Os',
         '-g',
@@ -135,6 +170,9 @@ class ChipMemoryService {
         '-fdata-sections',
         if (isCpp) ...<String>['-fno-exceptions', '-fno-rtti'],
         if (includeDir != null) ...<String>['-I', includeDir],
+      ];
+      final compileArgs = <String>[
+        ...commonFlags,
         if (chip.arch == ChipArch.avr) ...<String>[
           '-o',
           outName,
@@ -227,11 +265,25 @@ class ChipMemoryService {
           )
           .toList();
 
+      final structScan = chip.arch == ChipArch.arm
+          ? await _scanStructs(
+              compiler: tools[compilerName]!,
+              source: source,
+              fileName: fileName,
+              flags: commonFlags,
+              environment: environment,
+              temp: temp,
+            )
+          : const _StructScan();
+
       return ChipMeasurement(
         chip: chip,
         sizes: sizes,
         symbols: symbols,
         stack: stack,
+        structs: structScan.structs,
+        structNote: structScan.note,
+        sourceName: fileName,
       );
     } on Exception catch (error) {
       return ChipMeasurement(
@@ -240,6 +292,127 @@ class ChipMemoryService {
       );
     } finally {
       await _deleteTemp(temp);
+    }
+  }
+
+  /// Struct layouts of an ARM buffer. A second build keeps the unused debug
+  /// types, so `arm-none-eabi-gdb` can list them; the alignments come from a
+  /// probe build. Never fails the measurement: a problem becomes the note.
+  Future<_StructScan> _scanStructs({
+    required String compiler,
+    required String source,
+    required String fileName,
+    required List<String> flags,
+    required Map<String, String> environment,
+    required Directory temp,
+  }) async {
+    Future<_RunResult> run(String executable, List<String> arguments) => _run(
+      executable,
+      arguments,
+      workingDirectory: temp.path,
+      environment: environment,
+    );
+
+    try {
+      final gdb = await ToolPathResolver.instance.find(_gdbName);
+      if (gdb == null) return const _StructScan(note: _missingGdbText);
+
+      const typesName = 'types.o';
+      final build = await run(compiler, <String>[
+        ...flags,
+        '-c',
+        '-fno-eliminate-unused-debug-types',
+        '-o',
+        typesName,
+        fileName,
+      ]);
+      if (build.timedOut || build.exitCode != 0) {
+        return const _StructScan(note: 'The struct build failed.');
+      }
+      final info = await run(gdb, <String>[
+        '-nx',
+        '-batch',
+        '-ex',
+        'info types',
+        typesName,
+      ]);
+      if (info.timedOut || info.exitCode != 0) {
+        return const _StructScan(note: 'Could not list the types with gdb.');
+      }
+
+      final layouts = <StructLayout>[];
+      for (final name in parseStructNames(info.stdout, fileName).take(20)) {
+        final ptype = await run(gdb, <String>[
+          '-nx',
+          '-batch',
+          '-ex',
+          'ptype /o $name',
+          typesName,
+        ]);
+        if (ptype.timedOut || ptype.exitCode != 0) continue;
+        final layout = parsePtypeLayout(name, ptype.stdout);
+        // A type that is only declared has no size; `__alignof__` of it would
+        // fail the probe build for every other struct.
+        if (layout != null && layout.size > 0) layouts.add(layout);
+      }
+      if (layouts.isEmpty) return const _StructScan();
+
+      // The probe is skipped when the source sets its own alignment: the
+      // sorted size would then be a guess.
+      final ownAlignment =
+          source.contains('aligned') ||
+          source.contains('_Alignas') ||
+          source.contains('alignas');
+      List<int>? alignments;
+      if (!ownAlignment) {
+        final probe = StringBuffer(source)..writeln();
+        for (var i = 0; i < layouts.length; i++) {
+          probe.writeln(
+            '__attribute__((used)) const unsigned char cce_align_$i = '
+            '__alignof__(${layouts[i].name});',
+          );
+        }
+        await File('${temp.path}/$fileName').writeAsString(probe.toString());
+        final probeBuild = await run(compiler, <String>[
+          ...flags,
+          '-c',
+          '-o',
+          'probe.o',
+          fileName,
+        ]);
+        if (!probeBuild.timedOut && probeBuild.exitCode == 0) {
+          final values = await run(gdb, <String>[
+            '-nx',
+            '-batch',
+            for (var i = 0; i < layouts.length; i++) ...<String>[
+              '-ex',
+              'print /d cce_align_$i',
+            ],
+            'probe.o',
+          ]);
+          final found = RegExp(r'^\$\d+ = (\d+)', multiLine: true)
+              .allMatches(values.stdout)
+              .map((match) => int.parse(match.group(1)!))
+              .toList();
+          if (!values.timedOut && found.length == layouts.length) {
+            alignments = found;
+          }
+        }
+      }
+
+      return _StructScan(
+        structs: <StructReport>[
+          for (var i = 0; i < layouts.length; i++)
+            StructReport(
+              layout: layouts[i],
+              sortedSize: alignments == null
+                  ? null
+                  : sortedStructSize(layouts[i], alignments[i]),
+            ),
+        ],
+      );
+    } on Exception catch (error) {
+      return _StructScan(note: 'The struct layout could not be read: $error');
     }
   }
 
@@ -422,6 +595,14 @@ class ChipMemoryService {
     final index = path.lastIndexOf(RegExp(r'[/\\]'));
     return index < 0 ? path : path.substring(index + 1);
   }
+}
+
+/// Structs read from an ARM buffer, or the reason they could not be read.
+class _StructScan {
+  const _StructScan({this.structs = const <StructReport>[], this.note});
+
+  final List<StructReport> structs;
+  final String? note;
 }
 
 /// Captured result of one finished (or killed) process.

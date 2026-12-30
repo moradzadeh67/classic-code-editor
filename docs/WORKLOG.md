@@ -7,6 +7,10 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T4.4/T4.5 تابع‌های خالص و تست parser | `c_heap_calls.dart`، `struct_layout.dart`، `struct_layout_test.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T4.4/T4.5 سرویس و پنل | `chip_memory_service.dart`، `memory_panel.dart`، `memory_sections.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T4.3 تابع‌های خالص (جلسهٔ K) | `utils/c_source_strip.dart`، `utils/chip_symbols.dart` | دو فایل کامل نوشته شد؛ فرایند گیر کرد و متوقف شد؛ بررسی شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T4.3 فهرست در تب Memory و پرش به سطر | `chip_memory_service.dart`، `memory_panel.dart`، `panel_layout.dart`، `ide_shell.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash | T4.1 مدل و parser (جلسهٔ J) | `chip_profile.dart`، `chip_output_parser.dart` و تستش | تمام شد (بار اول `Model unavailable`، بار دوم موفق)؛ بررسی شد |
 | Haiku (زیرعامل) | T4.1 سرویس ساخت | `chip_memory_service.dart` | تمام شد؛ Claude چهار ایراد را اصلاح کرد |
 | Haiku (زیرعامل) | T4.2 تب Memory | `memory_panel.dart`، `panel_layout.dart`، `ide_shell.dart`، `editor_settings_service.dart` | تمام شد (دو Haiku)؛ بررسی و تست شد، فایل‌ها آزادند |
@@ -45,6 +49,8 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| DeepSeek + Haiku + Claude | T4.4 و T4.5 (۲۰۲۶-۱۲-۳۱)؛ Claude چهار ایراد را اصلاح کرد (عضو پرانتزدار، struct تعریف‌نشده، class دارای virtual، نام `cpp)`) | `memory_sections.dart`، سرویس، `utils/` | `analyze`، کل تست‌ها، تست واقعی، آزمایش موقت پنل، build؛ کامیت شد |
+| DeepSeek + Haiku + Claude | T4.3 (۲۰۲۶-۱۲-۳۱) و ظاهر تب Memory؛ Claude راهنمای `const`/`PROGMEM` را به فایل‌های C محدود کرد | `c_source_strip.dart`، `chip_symbols.dart`، `memory_panel.dart`، `memory_style.dart`، سرویس و شل | `analyze`، کل تست‌ها، تست واقعی، آزمایش موقت پنل، build؛ تست دستی مانده |
 | DeepSeek + Haiku + Claude | جلسهٔ J: T4.1، T4.2 و ATmega32 | `chip_*`، `memory_*`، `panel_layout.dart`، تنظیمات | `analyze`، کل تست‌ها، تست واقعی سه تراشه، build، اسکرین‌شات `t42_*`؛ تست دستی مانده |
 | Haiku + Claude | دکمهٔ پین پنجره | `window_pin_service.dart`، نوار ابزار، Swift، `TASKS.md` | `analyze`، تست‌های نوار ابزار، build؛ تست دستی مانده |
 | Haiku (۶ کار) + DeepSeek + Claude | جلسهٔ I (T3.4): تب Bytes؛ Claude انتظارهای غلط تست واقعی را اصلاح کرد؛ چیدمان عرض ۲۲۰ اصلاح شد | `bytes_*`، `byte_view.dart`، `c_debugger.dart`، سایدبار، `TASKS.md`، `AGENTS.md` | `analyze`، کل تست‌ها، تست‌های واقعی، اسکرین‌شات `build/panel_shots/t34_*` |

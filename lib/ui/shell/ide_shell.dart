@@ -1032,6 +1032,8 @@ class _IDEShellState extends State<IDEShell> {
                               liveValues: _liveValues,
                               watchService: _watchService,
                               bytesService: _bytesService,
+                              onMemoryGoToLine: (line) =>
+                                  _editorKey.currentState?.goToLine(line),
                             ),
                           ),
                           // The margin keeps the bar a full rectangle inside the

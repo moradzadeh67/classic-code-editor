@@ -2,6 +2,7 @@ import 'package:classic_code_editor/models/language_config.dart';
 import 'package:classic_code_editor/services/file_service.dart';
 import 'package:classic_code_editor/services/unsaved_buffer_workspace.dart';
 import 'package:classic_code_editor/ui/editor/tab_bar.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,7 +83,9 @@ void main() {
     expect(fileService.activeTab!.languageOverride, 'Auto');
   });
 
-  testWidgets('the "+" is pinned outside the scrolling tabs', (tester) async {
+  testWidgets('the "+" stays inside the strip when the tabs overflow', (
+    tester,
+  ) async {
     for (var i = 0; i < 12; i++) {
       fileService.openFilePath('/tmp/file$i.dart', 'void main() {}');
     }
@@ -96,5 +99,103 @@ void main() {
     expect(button.right, lessThanOrEqualTo(strip.right));
     expect(button.height, kEditorTabHeight);
     expect(tester.takeException(), isNull);
+  });
+
+  Rect tabRect(WidgetTester tester, int index) =>
+      tester.getRect(find.byKey(editorTabKey(index)));
+
+  /// The "×" of the tab at [index].
+  Finder closeButton(int index) => find.descendant(
+    of: find.byKey(editorTabKey(index)),
+    matching: find.text('×'),
+  );
+
+  void open(String name) =>
+      fileService.openFilePath('/tmp/$name', 'void main() {}');
+
+  testWidgets('tabs share one width whatever their names are', (tester) async {
+    open('a.c');
+    open('a_very_long_file_name_that_cannot_possibly_fit.dart');
+    await tester.pumpWidget(_wrap(TabBarWidget(fileService: fileService)));
+
+    for (var i = 0; i < 3; i++) {
+      expect(tabRect(tester, i).width, tabRect(tester, 0).width);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the "+" follows the last tab', (tester) async {
+    await tester.pumpWidget(_wrap(TabBarWidget(fileService: fileService)));
+
+    final gap =
+        tester.getRect(find.byKey(kNewTabButtonKey)).left -
+        tabRect(tester, 0).right;
+    expect(gap, lessThan(16));
+  });
+
+  testWidgets(
+    'many tabs shrink to the minimum, then scroll to the active one',
+    (tester) async {
+      for (var i = 0; i < 12; i++) {
+        open('file$i.dart');
+      }
+      await tester.pumpWidget(_wrap(TabBarWidget(fileService: fileService)));
+      await tester.pumpAndSettle();
+
+      final strip = tester.getRect(find.byType(TabBarWidget));
+      final last = tabRect(tester, 12);
+      // The margin is part of the keyed box.
+      expect(last.width, lessThan(kEditorTabMinWidth + 16));
+      expect(last.left, greaterThanOrEqualTo(strip.left));
+      expect(
+        last.right,
+        lessThanOrEqualTo(tester.getRect(find.byKey(kNewTabButtonKey)).left),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('closing keeps the width until the pointer leaves', (
+    tester,
+  ) async {
+    for (var i = 0; i < 4; i++) {
+      open('file$i.dart');
+    }
+    await tester.pumpWidget(_wrap(TabBarWidget(fileService: fileService)));
+    final width = tabRect(tester, 0).width;
+    final cross = tester.getCenter(closeButton(1));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: cross);
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+
+    await tester.tapAt(cross);
+    await tester.pump();
+    expect(tabRect(tester, 0).width, width);
+    expect(tester.getCenter(closeButton(1)), cross);
+
+    await mouse.moveTo(const Offset(350, 400));
+    await tester.pump();
+    expect(tabRect(tester, 0).width, greaterThan(width));
+  });
+
+  testWidgets('closing the last tab keeps an "×" under the pointer', (
+    tester,
+  ) async {
+    for (var i = 0; i < 4; i++) {
+      open('file$i.dart');
+    }
+    await tester.pumpWidget(_wrap(TabBarWidget(fileService: fileService)));
+    final cross = tester.getCenter(closeButton(4));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: cross);
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+
+    await tester.tapAt(cross);
+    await tester.pump();
+    expect((tester.getCenter(closeButton(3)) - cross).distance, lessThan(1));
   });
 }

@@ -122,7 +122,12 @@ List<StackUsage> parseStackUsage(String out) {
     final file = location.substring(0, first);
     final line = int.tryParse(location.substring(first + 1, second));
     final column = int.tryParse(location.substring(second + 1, third));
-    final function = location.substring(third + 1).trim();
+    var function = location.substring(third + 1).trim();
+    // GCC cuts the name of the code that builds global objects down to the
+    // tail of the file name, such as `cpp)`.
+    if (function.endsWith(')') && !function.contains('(')) {
+      function = 'global constructors';
+    }
     if (line == null || column == null || function.isEmpty) continue;
 
     result.add(

@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/tab_file.dart';
 import '../../services/file_service.dart';
 import '../shell/close_guard.dart';
 import '../retro/retro_border.dart';
@@ -14,216 +18,373 @@ const double kEditorTabHeight = 34;
 /// Key of the "+" button that opens a new Untitled tab.
 const Key kNewTabButtonKey = ValueKey<String>('new-tab-button');
 
-class TabBarWidget extends StatelessWidget {
+/// Key of the tab at [index] in the strip.
+Key editorTabKey(int index) => ValueKey<String>('editor-tab-$index');
+
+/// Every tab is this wide while there is room, whatever its file is called.
+const double kEditorTabMaxWidth = 180;
+
+/// Tabs shrink together down to this width; past it the strip scrolls.
+const double kEditorTabMinWidth = 120;
+
+/// The row of open files, with the "+" button right after the last tab.
+///
+/// All tabs share one width. Closing a tab with its "×" keeps that width until
+/// the pointer leaves the strip, so the next "×" arrives under the pointer.
+class TabBarWidget extends StatefulWidget {
   final FileService fileService;
 
   const TabBarWidget({super.key, required this.fileService});
+
+  @override
+  State<TabBarWidget> createState() => _TabBarWidgetState();
+}
+
+class _TabBarWidgetState extends State<TabBarWidget> {
+  final ScrollController _scroll = ScrollController();
+  bool _hovering = false;
+
+  /// The tab width kept while the pointer closes tabs; null sizes to fit.
+  double? _heldWidth;
+  int _tabCount = 0;
+
+  /// What the active tab was last scrolled into view for.
+  (TabFile, double, double)? _revealed;
+
+  FileService get fileService => widget.fileService;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _pointerLeft() {
+    _hovering = false;
+    if (_heldWidth != null) setState(() => _heldWidth = null);
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: fileService,
       builder: (context, child) {
-        if (fileService.openTabs.isEmpty) {
+        final count = fileService.openTabs.length;
+        // A new tab has to be fitted in, so it ends the hold.
+        if (count > _tabCount) _heldWidth = null;
+        _tabCount = count;
+        if (count == 0) {
+          // The strip is gone, so no exit event will follow.
+          _hovering = false;
+          _revealed = null;
           return const SizedBox.shrink();
         }
-        return Container(
-          height:
-              kEditorTabHeight +
-              ThemeService.instance.colors.tabTop +
-              ThemeService.instance.colors.tabGap,
-          padding: EdgeInsets.only(bottom: ThemeService.instance.colors.tabGap),
-          color:
-              ThemeService.instance.colors.tabStripColor ?? RetroColors.chrome,
-          // Brutalist tabs float above the code, so the strip needs its own
-          // lower edge.
-          // Hand Drawn leaves it out: it doubled the tabs' own lower line.
-          foregroundDecoration:
-              ThemeService.instance.colors.frame.isBrutalist &&
-                  !ThemeService.instance.colors.frame.shadowsOnRequest
-              ? BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: ThemeService.instance.colors.frame.ink,
-                      width: 2,
-                    ),
-                  ),
-                )
-              : null,
-          child: Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  // The first tab stands clear of the frame (Quest adds more).
-                  padding: EdgeInsets.only(
-                    left: 2 + ThemeService.instance.colors.tabStripLeft,
-                  ),
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (int i = 0; i < fileService.openTabs.length; i++)
-                        _buildTab(context, i),
-                    ],
-                  ),
-                ),
-              ),
-              // Pinned outside the scroll view: it stays reachable when the
-              // tabs overflow, and it goes through the same `createNewFile`
-              // path as File > New (one code path, no duplicate logic).
-              Padding(
-                // In Quest the "+" comes down with the tabs, clear of the
-                // frame's top line.
-                padding: EdgeInsets.only(
-                  left: 2,
-                  // Quest adds room so the "+" clears the right border.
-                  right: 2 + ThemeService.instance.colors.tabStripRight,
-                  top: ThemeService.instance.colors.stitchedLeather != null
-                      ? ThemeService.instance.colors.tabTop
-                      : 0,
-                ),
-                child: Tooltip(
-                  message: 'New File',
-                  child: RetroButton(
-                    key: kNewTabButtonKey,
-                    height: ThemeService.instance.colors.frame.shadowsOnRequest
-                        ? 26
-                        : kEditorTabHeight,
-                    padding: EdgeInsets.symmetric(
-                      horizontal:
-                          ThemeService.instance.colors.frame.shadowsOnRequest
-                          ? 8
-                          : 12,
-                    ),
-                    onPressed: fileService.createNewFile,
-                    // Drawn, so its arms are equally long in every theme.
-                    child: Builder(
-                      builder: (context) => CustomPaint(
-                        size: const Size.square(18),
-                        painter: _PlusPainter(
-                          DefaultTextStyle.of(context).style.color ??
-                              ThemeService.instance.colors.text,
-                          byHand: ThemeService.instance.colors.notebookDetails,
-                        ),
+        return MouseRegion(
+          onEnter: (_) => _hovering = true,
+          onExit: (_) => _pointerLeft(),
+          child: Container(
+            height:
+                kEditorTabHeight +
+                ThemeService.instance.colors.tabTop +
+                ThemeService.instance.colors.tabGap,
+            padding: EdgeInsets.only(
+              bottom: ThemeService.instance.colors.tabGap,
+            ),
+            color:
+                ThemeService.instance.colors.tabStripColor ??
+                RetroColors.chrome,
+            // Brutalist tabs float above the code, so the strip needs its own
+            // lower edge.
+            // Hand Drawn leaves it out: it doubled the tabs' own lower line.
+            foregroundDecoration:
+                ThemeService.instance.colors.frame.isBrutalist &&
+                    !ThemeService.instance.colors.frame.shadowsOnRequest
+                ? BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: ThemeService.instance.colors.frame.ink,
+                        width: 2,
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+                  )
+                : null,
+            child: LayoutBuilder(builder: _buildStrip),
           ),
         );
       },
     );
   }
 
-  Color? _ink(bool isActive) =>
-      (isActive ? ThemeService.instance.colors.activeTabText : null) ??
-      ThemeService.instance.uiColors['text'];
+  Widget _buildStrip(BuildContext context, BoxConstraints constraints) {
+    final colors = ThemeService.instance.colors;
+    final count = fileService.openTabs.length;
+    final spacing = colors.tabSpacing;
+    // The first tab stands clear of the frame (Quest adds more).
+    final leading = 2 + colors.tabStripLeft;
+    // Quest adds room so the "+" clears the right border.
+    final trailing = 2 + colors.tabStripRight;
+    final plusWidth = colors.frame.shadowsOnRequest ? 38.0 : 46.0;
+    final viewport = math.max(
+      0.0,
+      constraints.maxWidth - 2 - plusWidth - trailing,
+    );
+    final width =
+        _heldWidth ??
+        ((viewport - leading) / count - spacing).clamp(
+          kEditorTabMinWidth,
+          kEditorTabMaxWidth,
+        );
+    final overflows = leading + count * (width + spacing) > viewport;
+    _revealActiveTab(leading, width, spacing, viewport);
 
-  Widget _buildTab(BuildContext context, int index) {
-    final tab = fileService.openTabs[index];
-    final isActive = index == fileService.activeTabIndex;
-
-    return GestureDetector(
-      onTap: () => fileService.switchTab(index),
-      child: Container(
-        height: kEditorTabHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        margin: EdgeInsets.only(
-          right: ThemeService.instance.colors.tabSpacing,
-          top: ThemeService.instance.colors.tabTop,
+    return Row(
+      children: [
+        Flexible(
+          child: Listener(
+            onPointerSignal: _scrollWithWheel,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: EdgeInsets.only(left: leading),
+              scrollDirection: Axis.horizontal,
+              // With room to spare, the last tab's shadow may spill over.
+              clipBehavior: overflows ? Clip.hardEdge : Clip.none,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < count; i++)
+                    _buildTab(context, i, width, overflows),
+                ],
+              ),
+            ),
+          ),
         ),
-        decoration: ThemeService.instance.colors.frame.isBrutalist
-            ? RetroBorder.tab(active: isActive, shadow: true)
-            : BoxDecoration(
-                color: isActive
-                    ? ThemeService.instance.uiColors['editorBackground']
-                    : ThemeService.instance.uiColors['panel'],
-                border: Border(
-                  top: BorderSide(
-                    color: isActive
-                        ? ThemeService.instance.uiColors['borderDark']!
-                        : ThemeService.instance.uiColors['borderLight']!,
-                    width: 2,
-                  ),
-                  left: BorderSide(
-                    color: isActive
-                        ? ThemeService.instance.uiColors['borderDark']!
-                        : ThemeService.instance.uiColors['borderLight']!,
-                    width: 2,
-                  ),
-                  right: BorderSide(
-                    color: ThemeService.instance.uiColors['borderDark']!,
-                    width: 2,
-                  ),
-                  bottom: BorderSide(
-                    color: isActive
-                        ? ThemeService.instance.uiColors['editorBackground']!
-                        : ThemeService.instance.uiColors['borderDark']!,
-                    width: 2,
-                  ),
-                ),
-                borderRadius: BorderRadius.zero,
-              ),
-        child: Transform.translate(
-          offset: RetroBorder.contentShift(shadow: true),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text.rich(
-                TextSpan(
-                  text: tab.fileName,
-                  children: [
-                    // The unsaved-changes mark is drawn larger than the name so it
-                    // stays readable at a glance.
-                    if (tab.isModified)
-                      const TextSpan(
-                        text: ' *',
-                        style: TextStyle(
-                          fontSize: 18,
-                          height: 1.0,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                  ],
-                ),
-                style: RetroTheme.heading(
-                  TextStyle(
-                    fontSize: 13,
-                    fontFamily: 'Arial',
-                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                    color: _ink(isActive),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                // Going through the shared guard means a modified tab asks
-                // "Save changes to …?" instead of dropping silently.
-                onTap: () => TabCloseGuard.confirmClose(
-                  context,
-                  fileService: fileService,
-                  index: index,
-                ),
-                child: SizedBox(
-                  height: 14,
-                  width: 14,
-                  child: Center(
-                    child: Text(
-                      '×',
-                      style: TextStyle(
-                        color: isActive
-                            ? ThemeService.instance.colors.activeTabText
-                            : null,
-                        fontSize: 14,
-                        height: 1.0,
-                        fontWeight: FontWeight.bold,
-                      ),
+        // Outside the scroll view: it follows the last tab, and stays
+        // reachable when the tabs overflow. It goes through the same
+        // `createNewFile` path as File > New.
+        Padding(
+          // In Quest the "+" comes down with the tabs, clear of the frame's
+          // top line.
+          padding: EdgeInsets.only(
+            left: 2,
+            right: trailing,
+            top: colors.stitchedLeather != null ? colors.tabTop : 0,
+          ),
+          child: Tooltip(
+            message: 'New File',
+            child: SizedBox(
+              width: plusWidth,
+              child: RetroButton(
+                key: kNewTabButtonKey,
+                height: colors.frame.shadowsOnRequest ? 26 : kEditorTabHeight,
+                padding: EdgeInsets.zero,
+                onPressed: fileService.createNewFile,
+                // Drawn, so its arms are equally long in every theme.
+                child: Builder(
+                  builder: (context) => CustomPaint(
+                    size: const Size.square(18),
+                    painter: _PlusPainter(
+                      DefaultTextStyle.of(context).style.color ??
+                          ThemeService.instance.colors.text,
+                      byHand: ThemeService.instance.colors.notebookDetails,
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Scrolls the active tab into view when it, or the room for it, changes.
+  /// Never while a width is held: the tabs must not move under the pointer.
+  void _revealActiveTab(
+    double leading,
+    double width,
+    double spacing,
+    double viewport,
+  ) {
+    final tab = fileService.activeTab;
+    if (tab == null || _heldWidth != null) return;
+    final wanted = (tab, width, viewport);
+    if (_revealed == wanted) return;
+    _revealed = wanted;
+    final index = fileService.activeTabIndex;
+    final start = leading + index * (width + spacing);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      final end = start + width + spacing;
+      var target = position.pixels;
+      if (end > target + position.viewportDimension) {
+        target = end - position.viewportDimension;
+      }
+      if (start < target) target = index == 0 ? 0 : start;
+      target = target.clamp(0.0, position.maxScrollExtent);
+      if (target != position.pixels) _scroll.jumpTo(target);
+    });
+  }
+
+  /// A plain mouse wheel only turns vertically; it moves the strip sideways.
+  void _scrollWithWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dx != 0) return;
+    if (!_scroll.hasClients || _scroll.position.maxScrollExtent <= 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      _scroll.jumpTo(
+        (_scroll.offset + event.scrollDelta.dy).clamp(
+          0.0,
+          _scroll.position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  void _closeTab(int index, double width, bool overflows) {
+    if (_hovering) {
+      final count = fileService.openTabs.length;
+      var held = width;
+      // With no tab to the right, the others widen so the new last "×" takes
+      // the old one's place.
+      if (index == count - 1 && count > 1 && !overflows) {
+        final spacing = ThemeService.instance.colors.tabSpacing;
+        held = math.min(
+          kEditorTabMaxWidth,
+          width + (width + spacing) / (count - 1),
+        );
+      }
+      setState(() => _heldWidth = held);
+    }
+    // Going through the shared guard means a modified tab asks
+    // "Save changes to …?" instead of dropping silently.
+    TabCloseGuard.confirmClose(context, fileService: fileService, index: index);
+  }
+
+  Color? _ink(bool isActive) =>
+      (isActive ? ThemeService.instance.colors.activeTabText : null) ??
+      ThemeService.instance.uiColors['text'];
+
+  Widget _buildTab(
+    BuildContext context,
+    int index,
+    double width,
+    bool overflows,
+  ) {
+    final tab = fileService.openTabs[index];
+    final isActive = index == fileService.activeTabIndex;
+
+    final nameStyle = RetroTheme.heading(
+      TextStyle(
+        fontSize: 13,
+        fontFamily: 'Arial',
+        fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+        color: _ink(isActive),
+        // Liga Comic Mono has no "…" for a cut name.
+        fontFamilyFallback: const ['Arial'],
+      ),
+    );
+
+    return GestureDetector(
+      key: editorTabKey(index),
+      onTap: () => fileService.switchTab(index),
+      child: Tooltip(
+        message: tab.filePath ?? tab.fileName,
+        waitDuration: const Duration(milliseconds: 500),
+        child: Container(
+          width: width,
+          height: kEditorTabHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          margin: EdgeInsets.only(
+            right: ThemeService.instance.colors.tabSpacing,
+            top: ThemeService.instance.colors.tabTop,
+          ),
+          decoration: ThemeService.instance.colors.frame.isBrutalist
+              ? RetroBorder.tab(active: isActive, shadow: true)
+              : BoxDecoration(
+                  color: isActive
+                      ? ThemeService.instance.uiColors['editorBackground']
+                      : ThemeService.instance.uiColors['panel'],
+                  border: Border(
+                    top: BorderSide(
+                      color: isActive
+                          ? ThemeService.instance.uiColors['borderDark']!
+                          : ThemeService.instance.uiColors['borderLight']!,
+                      width: 2,
+                    ),
+                    left: BorderSide(
+                      color: isActive
+                          ? ThemeService.instance.uiColors['borderDark']!
+                          : ThemeService.instance.uiColors['borderLight']!,
+                      width: 2,
+                    ),
+                    right: BorderSide(
+                      color: ThemeService.instance.uiColors['borderDark']!,
+                      width: 2,
+                    ),
+                    bottom: BorderSide(
+                      color: isActive
+                          ? ThemeService.instance.uiColors['editorBackground']!
+                          : ThemeService.instance.uiColors['borderDark']!,
+                      width: 2,
+                    ),
+                  ),
+                  borderRadius: BorderRadius.zero,
+                ),
+          child: Transform.translate(
+            offset: RetroBorder.contentShift(shadow: true),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          tab.fileName,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        ),
+                      ),
+                      // The unsaved-changes mark is drawn larger than the name so
+                      // it stays readable at a glance, even beside a cut name.
+                      if (tab.isModified)
+                        Text(
+                          ' *',
+                          style: nameStyle.copyWith(
+                            fontSize: 18,
+                            height: 1.0,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => _closeTab(index, width, overflows),
+                  child: SizedBox(
+                    height: 14,
+                    width: 14,
+                    child: Center(
+                      child: Text(
+                        '×',
+                        style: TextStyle(
+                          color: isActive
+                              ? ThemeService.instance.colors.activeTabText
+                              : null,
+                          fontSize: 14,
+                          height: 1.0,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

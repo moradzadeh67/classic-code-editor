@@ -2894,3 +2894,30 @@ T1.6 (the stop snapshot is lost after output without a newline).
   Live Values spacing. **Not committed:** the Memory tab look (shares `memory_panel.dart` with
   session K) and session K's own work.
 - **Open:** hand check in the running app (Neon Concrete buttons; debug start in Hand Drawn).
+
+### T4.3: what takes the room (session K, 2026-12-31; DeepSeek pure functions, Haiku UI, Claude review)
+- **Done:** under the bars the Memory tab lists the largest symbols of the user's file (section and
+  bytes, click jumps to the line) and, apart, runtime, libraries and headers. A `const` / `PROGMEM`
+  hint shows only when `utils/chip_symbols.dart` is sure the variable is never written. Review
+  limited the hint to `.c` files (C++ references could write unseen). New look of the tab:
+  `ui/memory/memory_style.dart`, one set of colors per theme.
+- **Checked:** `flutter analyze` clean, `flutter test` 1117 passed / 28 skipped, real chip test,
+  a temporary probe (six chips with C and C++, panel at 220 px, click, hint, outdated), debug
+  build. No screenshot taken.
+- **Open:** hand check in the app. T4.4 and T4.5 are not started.
+- **Next:** T4.4, then T4.5.
+
+### T4.4 and T4.5: stack, heap calls, struct layout (session K, 2026-12-31; DeepSeek, Haiku, Claude review)
+- **Done:** the Memory tab lists the stack frame per function (dynamic and over 10 % of RAM
+  marked), the `malloc` / `free` / `new` / `delete` calls with their lines, and on ARM each struct
+  with offsets, holes and the size when ordered by size. AVR says there is no padding; ESP32 says
+  not available. No ordered size for bit fields, base classes, virtual classes or own alignment.
+  Review fixed four bugs: members with parentheses were dropped, a declared-only struct broke the
+  alignment probe, a virtual class got a wrong ordered size, GCC's `cpp)` stack name.
+- **Checked:** `flutter analyze` clean, `flutter test` 1120 passed / 28 skipped, real chip test,
+  a temporary probe (six chips with C and C++, panel at 220 px, clicks), debug build.
+  Committed, not pushed.
+- **Limit:** on AVR, C++ with `new` / `delete` does not link (avr-libc has no `operator new`), so
+  the measurement shows the linker error.
+- **Open:** hand check in the app (no screenshot taken).
+- **Next:** session L (T5.1, T5.2).

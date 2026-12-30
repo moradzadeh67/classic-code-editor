@@ -142,6 +142,10 @@ class PanelLayout extends StatefulWidget {
   /// sidebar keeps its own (not attached to any debugger).
   final BytesService? bytesService;
 
+  /// Jumps the editor to a line; the Memory tab calls it when a symbol row is
+  /// clicked. Null keeps the rows inert.
+  final void Function(int line)? onMemoryGoToLine;
+
   const PanelLayout({
     super.key,
     required this.showFileExplorer,
@@ -168,6 +172,7 @@ class PanelLayout extends StatefulWidget {
     this.liveValues,
     this.watchService,
     this.bytesService,
+    this.onMemoryGoToLine,
   });
 
   @override
@@ -926,6 +931,7 @@ class PanelLayoutState extends State<PanelLayout> {
             BottomTab.memory => MemoryPanel(
               controller: _memory,
               fileService: widget.fileService,
+              onGoToLine: widget.onMemoryGoToLine,
             ),
           },
         ),
