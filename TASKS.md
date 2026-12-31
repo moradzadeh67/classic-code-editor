@@ -2843,6 +2843,20 @@ T1.6 (the stop snapshot is lost after output without a newline).
 - **Open:** hand check; where the pictures come from (before a public release); Neon Concrete
   button colors (the faces are already pure white).
 
+### Pin button: locked pictures (asked by the user, 2026-12-31; done, committed)
+- **Done:** the pin picture now changes with a click. Unpinned keeps the tilted pictures; pinned
+  shows an upright pushed-in pin with its own picture in each of the nine themes
+  (`assets/icons/pin_locked_<theme id>.png`, drawn by code, original art).
+- **Checked:** `flutter analyze` clean, shell and retro tests (the pin test covers all nine
+  themes), screenshot `build/panel_shots/pin_locked_all.png`.
+- **Open:** hand check in the running app.
+
+### Neon Concrete base converter gauge frame (asked by the user, 2026-12-31; done, committed)
+- **Done:** all four outer edges of the gauge take the file explorer's indigo (`gaugeFrame` in
+  `theme_service.dart`); its top and left edges were the panel's own gray. Other themes unchanged.
+- **Checked:** `flutter analyze`, shell and retro tests, a render of the gauge.
+- **Open:** hand check in the running app.
+
 ### Memory tab look and Live Values spacing (asked by the user, 2026-12-31; done, not committed)
 - **Done:** taller Measure button (27 px) with bigger bold text and its own color; a frame around
   the chip picker; per-theme box, track and bar colors (`ui/memory/memory_style.dart`);
@@ -2921,3 +2935,602 @@ T1.6 (the stop snapshot is lost after output without a newline).
   the measurement shows the linker error.
 - **Open:** hand check in the app (no screenshot taken).
 - **Next:** session L (T5.1, T5.2).
+
+### T5.1: Run with Memory Check (session L, 2026-12-31; DeepSeek parser, Haiku run and UI, Claude review)
+- **Done:** `Run > Run with Memory Check` for C and C++ (ASan + UBSan); normal Run unchanged.
+  `utils/sanitizer_report.dart`; a clickable summary bar above the Console output. Review made an
+  AddressSanitizer report win over an earlier UBSan line (except `SEGV`).
+- **Checked:** `flutter analyze` clean, parser and `test/ui/shell` tests, temporary probes with the
+  real clang (overflow, use after free, signed overflow, null pointer, clean run; bar at 200 px and
+  its click). Not committed.
+- **Limit:** no leak check (Apple's ASan).
+- **Open:** hand check in the app.
+- **Next:** T5.2.
+
+### T5.2: jump from the call stack (session L, 2026-12-31; Haiku, Claude review)
+- **Done:** a click on a Call Stack row opens its line (`file:line`, full path as tooltip); runtime
+  frames and other files are inert. C/C++ also shows the frame's variables, watches and Bytes
+  (`borland_frame` in the lldb helper); the paused arrow stays on the top frame and stepping
+  reselects it. Review hid the changed marks in other frames and made unsaved tabs work (frame
+  click and the memory-check bar).
+- **Checked:** `flutter analyze` clean, `flutter test` 1131 passed / 29 skipped, real tests for
+  frames (new), Animate, Bytes, Watch and the lldb lifecycle / stdin / ARM64 set, debug build.
+- **Limit:** frames in headers or other project files do not open.
+- **Open:** hand check in the app (also the unsaved-tab jump).
+- **Next:** session M (T5.3).
+
+### T5.3: conditional breakpoints (session M, 2026-12-31; DeepSeek helpers, Haiku engines and UI, Claude review)
+- **Done:** right click on a gutter breakpoint > `Condition...` (C, C++, Python, Dart; not ARM64).
+  A `?` marks the dot, Breakpoints shows `if <condition>` on a second line. Assignments, backticks
+  and control characters are refused (`utils/breakpoint_condition.dart`). A condition that cannot be
+  evaluated stops the program and says why in the Console. Dart checks it at the pause and resumes
+  silently when false; a stop reached by stepping is always shown.
+- **Checked:** `flutter analyze` clean, `flutter test` 1138 passed / 33 skipped, real tests for C
+  conditions, Dart conditions and pause, Animate, debug build, screenshots
+  `build/panel_shots/t53_*`. The panel's second line came after that run: `analyze` and `test/ui`.
+- **Limit:** a Dart condition in a hot loop slows the program (one pause per hit).
+- **Open:** hand check in the app. Not committed.
+- **Next:** session N (T5.4, independent review).
+- **Hand check (user, 2026-12-31):** C condition `i == 5` and broken condition pass in the app.
+  Fixed: the breakpoint dot stuck out around the paused arrow; the paused line now shows the
+  arrow only (`analyze`, `test/ui`, debug build). Refused `i = 5` passes too.
+  Python passes (arrow only on the paused line).
+  Open: Dart.
+
+### UI: larger top bar, thicker separators, "+" button (2026-12-31)
+- **Done:** menu bar 32 > 40 px (Chalkboard 45), the mini player magnified 1.25x. Menu names 17
+  (Sketchbook and Chalkboard 18.5), space per side of a name 6 (Chalkboard 7, Hand Drawn 8).
+  `|` separators twice as thick (`RetroSeparator`), the player's as tall as the toolbar's: Chalkboard
+  lime, Quest lighter green, Hand Drawn a piece of the editor's red header rule (`paintHeaderRule`).
+  The "+" is 3 px taller, 3 px clear of the last tab (Chalkboard and Quest more). Neon Concrete:
+  explorer splitter and each side of it +2 px; Console splitter +2 px and 3 px lower, the bottom
+  area gives up those 5 px.
+- **Checked:** `flutter analyze lib test` clean, `flutter test` 1138 passed / 33 skipped, hand check
+  in the app by the user. Committed, not pushed.
+- **Limit:** at the 800 px minimum window the player shrinks back to about its old size.
+- **Next:** session N (T5.4, independent review). Open hand check: Dart breakpoint condition.
+- **Hand check (user, 2026-12-31):** the Dart breakpoint condition passes (stops only at `i == 5`,
+  `total = 10`). T5.3 is fully checked by hand.
+
+### T5.4: final review (session N, 2026-12-31; Claude, no subagents)
+- **Done:** reviewed the debugger, chip memory, memory check and `utils/` changes of phases 1-5
+  against `AGENTS.md` (not every widget line by line). `flutter analyze` clean, `flutter test`
+  1138 passed / 33 skipped, all 16 real-tool test files passed one at a time. File lists and
+  features updated in `AGENTS.md`, `ARCHITECTURE.md`, `README.md`, `docs/DEBUGGING.md`.
+- **Test note:** real tests run together with the whole suite hang and give 8 false failures;
+  run them one file at a time.
+- **Bug found and fixed:** the C/C++ Call Stack sent the row index as the lldb frame number,
+  though frames without source are dropped (in a `qsort` comparator a click on `main` showed no
+  variables). Each row now keeps its lldb number (`StackFrame.nativeIndex`); a stop inside code
+  without source selects no row. New real test in `c_frames_real_test.dart`; `analyze` clean,
+  `flutter test` 1138 passed / 34 skipped, real frames, Animate, ARM64, lifecycle, Bytes, Watch
+  and condition tests passed one at a time. Not checked: a stop inside code without source.
+- **Notes (open):** `ui/memory/memory_style.dart` keeps its colors outside `ThemeService` (rule 3);
+  `utils/chip_symbols.dart` is 1804 lines for one `const` / `PROGMEM` hint.
+- **Tests removed (approved by the user):** one duplicate and two trivial watch tests; the C one
+  stays because it also checks ARM64. `analyze` clean, `flutter test` 1135 passed / 34 skipped.
+- **Committed, not pushed.**
+- **Waiting for the user:** hand checks. T1.1 and T1.7 are still open.
+- **Next:** the hand check list of this session, then T1.7 or T1.1 in a new session.
+
+### T1.7: a prompt without a newline in the debug Console (2026-12-31; Claude, no subagents)
+- **Cause:** lldb delivered `Enter x: ` at once, but `LineSplitter` in `c_debugger.dart` held it
+  until the next newline.
+- **Done:** `utils/partial_line_splitter.dart` releases an unfinished line after 100 ms (never a
+  `@@` protocol line or an `(lldb)` prompt). Used for lldb stdout, so ARM64 gets it too.
+  `flutter analyze` clean, `flutter test` 1135 passed / 34 skipped, real stdin, frames, Animate,
+  ARM64 breakpoint, lifecycle, Watch, Bytes and condition tests passed one at a time. A temporary
+  real-lldb test (deleted) showed the prompt before the input was sent.
+- **Not changed:** the Python and Dart debuggers (their debug sessions take no program input).
+- **Hand check (user, 2026-12-31):** passed. Committed, not pushed.
+- **Open:** hand checks of T5.4; T1.1.
+- **Next:** T1.1 in a new session.
+
+### T1.1: empty row before a wrapped `{` (2026-12-31; Claude, no subagents)
+- **Cause:** the C++ highlighter leaves an empty span where `function` ends, on its `{`. When the
+  break fell there, `applyWrapBreaks` took the empty span for the one ending on the break's space
+  and painted a second newline: an extra row, and painted offsets one past the buffer's.
+- **Done:** `utils/wrap_indent.dart` skips empty spans. A width sweep in
+  `editor_wrap_indent_test.dart` fails without the fix and passes with it.
+- **Checked:** `flutter analyze lib test tool` clean, `flutter test` 1138 passed / 34 skipped,
+  `probe_baseline` (band on the number row), click probe (line 400 correct). Other sessions were
+  editing the same checkout at the time (pin, panel animation).
+- **Found:** `tool/probe_click_line.dart` no longer builds or runs (old `requestCompletion`
+  signature, `flutter/material.dart` import). Run from a temporary fixed copy; not changed.
+- **Open:** hand check in the app. Committed, not pushed.
+
+### Panel animations, stage 1: shared fx, CRT and Genie (2026-12-31; Claude, no subagents)
+- **Done:** `ui/fx/`: the layout changes at once and a snapshot of the panel animates on a layer
+  above (no clicks, no focus). Turbo Pascal: CRT off/on for the explorer, Console and Live Values
+  (docked, floating). Every theme: the player drawer and visualizer box pour into their button and
+  spring out (replaces the drawer's slide). A new click replaces a running animation.
+- **Checked:** `flutter analyze lib test` clean, `flutter test` 1138 passed / 34 skipped (includes
+  `test/ui/fx`), debug build, frames captured from the running app (`build/fx_shots/`).
+- **Not checked:** Live Values animation on screen (needs a debug session); Reduce Motion on macOS.
+- **Open:** hand check in the app. Committed, not pushed.
+- **Next (after approval):** stage 2: VC++/Delphi/VB zoom frame and pixel fade; Sketchbook/Hand
+  Drawn fold and pencil frame; Chalkboard eraser; Neon flicker; Quest scroll.
+- **After the user's hand check (2026-12-31):** player animation 1125 / 950 ms, CRT 950 / 800 ms
+  (open / close). Fixed: docking or hiding Live Values built the Console and Terminal anew and lost
+  their output. `flutter test` 1138 passed / 34 skipped; the user confirmed the fix. Not committed.
+  With the Console closed, the Live Values button still opens and closes the whole bottom area.
+
+### Panel animations: Live Values with a closed Console, slower timing (2026-12-31; Claude, no subagents)
+- **Cause:** `PanelLayout` showed the whole bottom area while a docked Live Values pane was open.
+- **Done:** with the Console closed Live Values floats; it docks again when the Console opens
+  (`LiveValuesController.bottomHidden`, set by the shell). CRT 1140 / 960 ms, Genie 1350 / 1140 ms
+  (open / close, 20% longer). New test `live_values_closed_console_test.dart` failed before the fix.
+- **Checked:** `flutter analyze` clean, `flutter test` 1139 passed / 34 skipped.
+- **Open:** hand check in the app. Not committed (with the previous stage 1 follow-up changes).
+- **Next:** stage 2 for the other themes, all in one go (requested by the user), after plan approval.
+
+
+### Panel animations, stage 2: the other themes (2026-12-31; Claude, no subagents)
+- **Done:** explorer, Console and Live Values animate in every theme: VC++/Delphi/VB zoom outline
+  and pixel dissolve, Sketchbook/Hand Drawn fold with a pencil line, Neon Concrete board eraser,
+  Chalkboard neon flicker (the last two swapped on the user's request), Quest scroll. Timing as CRT,
+  1140 / 960 ms. The player keeps Genie.
+- **Checked:** `flutter analyze` clean, `flutter test` 1139 passed / 34 skipped (`panel_fx_test`
+  runs every theme), mid-animation frames from the running app (`build/fx_shots/`).
+- **Not checked:** floating Live Values animation on screen; Reduce Motion on macOS.
+- **Found, not fixed (older):** collapsing the explorer or Console throws "renderObject of inactive
+  element" in `drawn_dividers.dart` (seen in Sketchbook and Quest, debug build); `panel_fx_test`
+  tolerates exactly that error.
+- **Open:** hand check in the app. Not committed. **Next:** the divider fault, if approved.
+
+### Divider painters after a collapse (2026-12-31; Claude, no subagents)
+- **Cause:** the drawn and stitched divider painters asked a splitter that had just left the tree
+  for its render object.
+- **Done:** `PanelLayout` hands them only the splitters on screen; `panel_fx_test` no longer
+  tolerates the error (it failed before the fix). `flutter analyze` clean, `flutter test` passed.
+- **Open:** hand check of all panel animations; not committed.
+
+### Neon Concrete eraser tuning (2026-12-31; user's hand check)
+- The other animations passed the hand check. Eraser: lower sweeps (about 55 px, was 90) and slower:
+  1500 / 1270 ms, explorer 1900 / 1600 ms (open / close).
+- **Open:** hand check of the eraser; not committed.
+
+### Base Converter gauge frame (2026-12-31; user's request)
+- The black screen has the same 2 px frame on all four sides in every theme (was 2 px top / left,
+  1 px bottom / right, plus an inner shadow line). **Open:** hand check; not committed.
+
+### Base Converter genie and slower Neon eraser (2026-12-31; user's request)
+- **Done:** the Base Converter springs out of its gauge and pours back with the player's genie
+  animation and speed (1350 / 1140 ms) in every theme (`ui/fx/genie_dialog.dart`; bottom middle of
+  the window when the gauge is hidden). Neon eraser 30% slower: 1950 / 1650 ms, explorer
+  2470 / 2080 ms.
+- **Checked:** `flutter analyze` clean, `flutter test` passed (`panel_fx_test` opens and closes the
+  converter), frames from the running app (`build/fx_shots/base_converter.png`).
+- **After the hand check:** Neon eraser another 20% slower (2340 / 1980 ms, explorer 2960 / 2500);
+  the other theme animations 10% slower (1250 / 1060 ms). Genie unchanged.
+- **Committed, not pushed.** **Open:** `README.md` does not say that Live Values floats while the
+  Console is closed; Reduce Motion on macOS not checked.
+
+### Run > Animate three times slower (2026-12-31; user's request)
+- Slow / Normal / Fast are 3.6 / 2.1 / 0.9 s per line (were 1.2 / 0.7 / 0.3). `README.md` updated.
+- **Open:** hand check. Committed, not pushed.
+
+### State at the end of 2026-12-31
+- The user's hand check: all good; Animate at three times the delay is what was wanted.
+- **Committed, not pushed.**
+- **Next (tomorrow):** the user's small touches and final test, then decide on squashing the
+  unpushed commits, push, and release the final version.
+
+### Tux monitor rules (2026-12-31; user's request, Claude, no subagents)
+- **Done:** Python covered; error kind read from compiler output (not Diagnostics); C / C++ build
+  warnings and Dart warnings give `warning`; Debug reports like Run; UBSan errors are not a
+  success; idle timer off while running or debugging and restarted by a result; idle messages are
+  separate from warning messages. Fixed on the way: Stop in a C / Dart debug could report a crash,
+  a finished Dart debug session printed no exit code, stderr could arrive after the exit line.
+- **Checked:** `flutter analyze` clean, `flutter test` passed; temporary tests (deleted) ran real
+  clang, dart, python3 and lldb, all states as expected.
+- **Limits:** plain clang warns about few things (no `-Wall`); an `abort()` inside a library during
+  C debug has no source line and is not reported.
+- **Open:** hand check in the app. Not committed.
+
+### Panel animations by theme changed (2026-12-31; user's request)
+- VC++, Delphi, Visual Basic and Turbo Pascal use the CRT; Sketchbook uses the zoom outline and
+  pixel dissolve; Hand Drawn keeps the fold. Player and Base Converter keep Genie.
+- **Checked:** `flutter analyze` clean, `flutter test` passed. **Open:** hand check; not committed.
+
+### Music player review and Tux checklist (2026-12-31; Claude, no subagents)
+- **Tux:** `docs/TUX_CHECKLIST.md`; Run cases all passed with real tools. One Debug case fails: C
+  `abort()` / `assert` stops inside libc, the stop is dropped and the session stays "running".
+- **Player, found and not yet fixed:** (1) seeking to the very end while playing can leave it
+  "playing" with no next song (`MainFlutterWindow.swift`, `play` with nothing left; from the
+  code); (2) after an error such as an unreadable folder, pause then play is heard but shows
+  stopped (`MusicService.togglePlay`; reproduced with a fake backend).
+- **Player, by design to confirm:** with repeat off the playlist starts over after the last song.
+- **Next:** fix the three faults if approved, the app part of the checklist, then the final test.
+
+### Player and abort fixes, Memory tab headings (2026-12-31; user's request, Claude)
+- **Done:** a seek to the very end now ends the song; Play after Pause clears an older error; a
+  crash inside a library (`abort`, `assert`) is shown on the user's calling line; the Memory tab
+  headings have their own color in every theme (`MemoryStyle.heading`).
+- **Checked:** `flutter analyze` clean, `flutter test` 1141 passed / 35 skipped, the three real
+  frames tests passed, the Swift file type-checks. **Open:** hand check of the seek to the end and
+  of the colors (needs a new `flutter run`); not committed.
+- **Seen, not changed:** the Memory tab lists assembler local labels (`L0` with a box).
+
+### End of this session (2026-12-31): committed, not pushed
+- **Waiting for the user's answer on two mockups** (`build/mockups/`, made with a temporary test,
+  code not changed; the white bar background is an artifact of the test, the app paints paper):
+  1. Quest: bold menu titles (`_buildMenuHeader` in `retro_menu_bar.dart`, Quest only).
+  2. Menu bar player: the song name between the list name and the time, about 150 px wide,
+     `CMUTypewriter` 12, green (`mini_player_bar.dart`); check a narrow window.
+- **Open:** hand checks (seek to the end, Memory colors, theme animations, the app part of
+  `docs/TUX_CHECKLIST.md`); the `L0` label rows in the Memory tab (not approved yet).
+- **Then:** final test (`flutter analyze`, `flutter test`, every real-tool test file one at a time),
+  show the unpushed commits and propose a squash, wait for approval, push and release.
+- Keep `CHANGES_FOR_GIT.txt` and `windows/` out of commits.
+- Third mockup approved and applied: Neon Concrete sliders are square (`VolumeSlider`). Hand check open.
+
+### Quest bold menus and the song name in the menu bar (2026-12-31; user's decision)
+- **Done:** menu titles are bold in Quest only; the menu bar player shows the song's name between
+  the list name and the time, light blue (`PlayerPalette.songBlue`), at most 110 px, cut with
+  ` ....` (`fitSongName`).
+- **Checked:** `flutter analyze` clean, `flutter test` passed. **Open:** hand check; not committed.
+- **Memory tab `L0` rows:** they are assembler local labels (`L0` + U+0001 in `nm` output). Pictures
+  of both states: `build/mockups/6_l0_keep.png`, `7_l0_remove.png`. Waiting for the user's choice.
+- **Shortcuts reviewed, nothing changed:** missing are Find / Replace (no such feature yet), Stop
+  (Shift + F5) and tab switching.
+
+### L0 rows removed, Stop and tab shortcuts (2026-12-31; user's request)
+- **Done:** the Memory tab drops the assembler's local labels (`parseNmOutput`); Shift+F5 stops the
+  run and the debugger; Ctrl+Tab / Ctrl+Shift+Tab switch tabs; both are in Help > Keyboard
+  Shortcuts. Run > Stop now stops the debugger too, like the toolbar's Stop.
+- **Checked:** `flutter analyze` clean, `flutter test` passed; a temporary test (deleted) switched
+  tabs from the editor and checked the label filter. **Open:** hand check; not committed.
+- **Next (new session):** Find / Replace; user-defined shortcuts if not hard; `README.md` shortcut
+  list (Shift+F5, Ctrl+Tab); the user's small touches; hand checks; final test; squash, push,
+  release.
+
+### Find / Replace (2026-12-31; user's approval, Claude)
+- **Done:** a retro bar at the top right of the editor replaces the package's search box: Cmd+F,
+  Cmd+Option+F (Replace), Enter / Shift+Enter, Cmd+G / Cmd+Shift+G, Esc, match case, Replace and
+  Replace All (one Undo). Also in the Edit menu and Help > Keyboard Shortcuts. No regex or whole
+  word. New: `utils/text_search.dart`, `ui/editor/find_replace_bar.dart`.
+- **Checked:** `flutter analyze` clean, `flutter test` 1144 passed / 35 skipped (3 new in
+  `find_replace_test.dart`); a temporary test (deleted) opened it from the menu and by key in the
+  whole app. **Open:** hand check in the app; not committed.
+- **Next (this session):** user-defined shortcuts (assess first), then the `README.md` shortcut list.
+  **Later session:** small touches, hand checks, final test, squash, push, release.
+
+### User-defined shortcuts (2026-12-31; user's approval, Claude)
+- **Done:** Tools > Customize Shortcuts...: a key per menu / shell command, saved in
+  `shortcuts.json`, conflict warning with Move / Cancel, Reset and Reset All. Undo, Redo,
+  clipboard keys, macOS keys and letter chords are fixed. Menus, tooltips and Help show the live
+  keys. Keys work with a Persian layout and Option. The menu shortcut column is wider (it cut
+  long keys). New: `utils/shortcut_registry.dart`, `services/shortcut_service.dart`,
+  `ui/retro/shortcuts_dialog.dart`; the shell's key listener is now one command switch.
+- **Checked:** `flutter analyze` clean, `flutter test` passed (new tests for the service and the
+  window). **Open:** hand check in the app; not committed.
+- **README:** the shortcut list matches the app and says Live Values floats while the Console is
+  closed. Test counts in `README.md` > Testing are old (not changed).
+- **Next (new session):** the user's small touches, hand checks, final test, squash, push, release.
+
+### Final checks before release (2026-12-31; user's approval, Claude)
+- **Done:** removed the unused `lib/utils/app_shortcuts.dart`, its test and their tree rows in
+  `AGENTS.md` and `README.md`. No commit, no push, no release.
+- **Checked:** `flutter analyze` clean; `flutter test` 1145 passed / 35 skipped; all 17 real-tool
+  test files passed one at a time; no leftover processes.
+- **Smoke test in the app (clicks only):** C run and debug (breakpoint, step, continue, stop),
+  Python run, Edit menu, Find bar opens, Customize Shortcuts window, Base Converter, Terminal and
+  Source Control tabs, all nine themes. User settings were backed up and restored.
+- **Not checked (needs a person):** typing in Find, recording a key, player sound / seek / song
+  name, Memory tab colors, Shift+F5, Ctrl+Tab, animations by eye, app part of
+  `docs/TUX_CHECKLIST.md`.
+- **Found, not fixed:** after a C debug session ends normally the Console shows
+  `error: Process must be launched.` (Animate already hides this line).
+- **Open (user's choice):** delete looks-only tests; a ladybug instead of the debug bug icon.
+  `README.md` test counts wait for the test decision.
+- **Next:** those choices, the hand checks, then squash, push and release.
+
+### Test cleanup and two fixes (2026-12-31; user's approval, Claude)
+- **Done:** deleted ten looks-only test files (toolbar icons, About dialog, theme frame, language
+  logo, visualizer levels, console line kind, completion badge, Tux monitor layout, Earth and
+  Colorful colors); C debug no longer prints `Process must be launched` after a normal exit;
+  README test count updated. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; a temporary real
+  lldb test (deleted) showed the error line without the fix and not with it.
+- **Open:** ladybug Debug icon (mockup shown, waiting for approval); a mute button in the player
+  and shortcuts for play / pause, stop, previous, next, mute (plan proposed, waiting).
+
+### Ladybug Debug icon (2026-12-31; user's approval, Claude)
+- **Done:** the Debug button shows a 22 px ladybug instead of the cockroach (`_BugPainter`, chalk
+  outlines on the dark theme); README updated. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; seen in the app
+  (Neon Concrete). **Open:** look at Chalkboard by eye; the music mute button and shortcuts wait
+  for approval.
+
+### Toolbar icon sizes (2026-12-31; user's request, Claude)
+- **Done:** the ladybug is 18 px in its own box (button 2 px wider), so the 4 px padding stays clear
+  inside the frame; the Live Values drawing is 22 px instead of 18. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; both buttons seen
+  in all nine themes; theme setting restored. **Open:** music mute button and shortcuts.
+
+### Mute button and music shortcuts (2026-12-31; user's request, Claude)
+- **Done:** a mute button beside the menu bar's volume slider (not in the side panel, user's
+  choice); shortcuts Cmd/Ctrl+Option + P (play / pause), S (stop), B (previous), N (next),
+  U (mute), re-bindable, listed in Help, Customize Shortcuts and `README.md`. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped (no new tests); the
+  button is seen in the running app. **Open:** hand check of the button and the five keys.
+- **Next:** hand checks, then squash, push and release.
+
+### One play / stop key in the menu bar (2026-12-31; user's request, Claude)
+- **Done:** the menu bar player has one key for play and stop (the picture follows the state).
+  Pause stays on Cmd+Option+P and in the player panels. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped. **Open:** hand
+  check with a song playing.
+
+### Uneven toolbar icons on a 1x screen (2026-12-31; user's report, Claude)
+- **Done:** in Sketchbook and Neon Concrete the shadow frame moved toolbar icons by 1.5 px, so the
+  Paste icon's thin lines came out uneven; the shift is now whole pixels, and the Hand Drawn
+  toolbar is 1 px taller for the same reason. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; temporary tests
+  (deleted) measured whole-pixel icon positions in all nine themes. **Open:** hand check.
+
+### Session end: committed, not pushed (2026-12-31; user's request)
+- **Left, for a new session:** hand checks (Find / Replace, Customize Shortcuts, the mute button
+  and the five music keys, the one play / stop key, seek to the end of a song, Quest bold menus,
+  the song name, Memory tab headings, theme animations, Shift+F5 and Ctrl+Tab, the Paste icon in
+  Sketchbook and Neon Concrete, the ladybug in Chalkboard, the app part of
+  `docs/TUX_CHECKLIST.md`); confirm that repeat off should start the playlist over.
+- **Then:** final test, propose one squash of the unpushed commits, wait for approval, push and
+  release (version to be agreed; `pubspec.yaml` says 2.0.0+15). Keep `CHANGES_FOR_GIT.txt` and
+  `windows/` out.
+
+### Neon Concrete splitter outline (2026-12-31; user's request, Claude)
+- **Done:** the black outline of the blue and yellow splitters is 2 px (was 1); the splitters keep
+  their size, so the colored band is 2 px narrower. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped. **Open:** hand check.
+
+### Song name, hour times and ARM64 registers (2026-12-31; user's approval, Claude)
+- **Done:** a cut song name ends in `...` (Arial dots); times from one hour are `h:mm:ss` and the
+  extra width comes out of the name. ARM64 Registers tab: changed registers marked, `N Z C V` row,
+  signed values (`-1`, `w: -1`), eight stack words from `sp`. No commit.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped, the two real asm
+  test files passed; a temporary real lldb test (deleted) stepped `array_sum_arm64.s`.
+  **Open:** hand check of both.
+- **Bytes tab for ARM64 (user's approval):** takes `sp`, a register, a label or `0x...`, with
+  `+N` / `-N`; no expression is evaluated. A temporary real lldb test (deleted) read them all.
+- **Next:** hand checks, final test, squash, push, release.
+
+### Final test before release (2026-12-31; Claude)
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped, all 16 real-tool
+  test files passed one at a time, no leftover processes, release build made.
+- **Waiting for approval:** squash the 16 unpushed commits and today's changes into one commit,
+  push, release `v2.0.0` (latest on GitHub is `v1.6.2`) with a DMG and `.sha256`; before that,
+  update `CHANGELOG.md` and the README's ARM64 lines.
+
+### Later ideas (2026-12-31; user's notes, not scheduled, nothing approved)
+- Split `lib/ui/editor/code_editor_panel.dart` (about 4000 lines) into smaller files without
+  changing behaviour, in its own session.
+- Separate the music player into its own part.
+- Possibly two or three editions: an electronics / embedded one focused on C, C++ and ARM
+  assembly; a general one with more Python features plus one more language (Rust, or Kotlin
+  and Java). To decide later: one code base with build variants or separate apps.
+
+### Session end: committed, not pushed (2026-12-31; user's request)
+- Today's changes are committed on `main`. Nothing pushed or released.
+- **Next (new session):** update `CHANGELOG.md` (move Unreleased into 2.0.0) and the README's
+  ARM64 lines; back up with `git bundle`; squash the unpushed commits into one; push without
+  force; build the DMG and `.sha256`; release `v2.0.0`. Ask before pushing and publishing.
+- Keep `CHANGES_FOR_GIT.txt` and `windows/` out of commits.
+
+### ARM64 Step Over fault found (2026-12-31; Claude) — fix before release
+- The user said: do not publish until told.
+- **Fault:** `thread step-inst-over` on the instruction before a local label (`loop:`) takes the
+  label as another function and runs the whole program (seen with `samples/hello_arm64.s`; Step
+  Into is right). The fault is older than today's changes.
+- **Proposed, waiting:** use `step-inst-over` only on a call (`bl` / `blr`), else `step-inst`.
+  Step Out after a label is not checked yet.
+
+### Step Over / Step Out fixed; playlist window (2026-12-31; user's approval, Claude)
+- **Done:** ARM64 Step Over uses `step-inst-over` only on `bl` / `blr` (a local label made lldb run
+  the whole program); Step Out in `_main` continues (lldb refused it and the session hung);
+  returning from `_main` lets the program end. Playlist window: title, list keys and the two word
+  keys are vertically centered, `+ SONGS` / `+ FOLDER` are 13 px, a click outside closes it.
+- **Checked:** `flutter analyze` clean, `flutter test` passed, real asm test files passed;
+  temporary tests (deleted) stepped all three samples to the end with Step Over, Step Into and
+  Step Out, and covered the outside click. No commit; the user said not to publish until told.
+- **Next:** the user's hand check, commit when asked, then the release steps above.
+
+### Hand check passed; committed, not pushed (2026-12-31; user's request)
+- The user checked the ARM64 test (stepping and Bytes) in the app: all correct. Committed.
+  Nothing pushed; publish only when the user says so.
+
+### Next: larger drop-down menu text (2026-12-31; user's idea, new session)
+- Menu rows (seen in Sketchbook and Turbo Pascal) read small: raise their font one size in every
+  theme. Check that the long View menu still fits a small window.
+- The release steps above stay on hold until the user asks.
+
+### Larger drop-down menu text (2026-12-31; user's approval, Claude)
+- **Done:** `RetroMenuMetrics.uiFontSize` 12 → 13 (menu bar drop-downs, theme list, right-click
+  menus; all themes), `maxMenuWidth` 320 → 360. Row heights unchanged (22; editor menu 26).
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; a temporary
+  probe (deleted) measured long labels in the real app (Arial and Liga Comic Mono): they fit.
+  By calculation the View menu (about 562 px) scrolls a few px at 800x600, as before.
+- **Open:** user's hand check. No Release build, commit or push until the user asks.
+
+### Mini player: pause instead of stop (2026-12-31; user's approval, Claude)
+- **Done:** the menu bar player's play key now pauses (two bars) and resumes from the same place,
+  in every theme. The larger players keep their separate pause and stop keys.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped. The user checked
+  the larger menu text and an over-one-hour song: both good.
+- **Open:** user's hand check of the pause key. No Release build, push or publish until asked.
+
+### Unpushed commits squashed into one (2026-12-31; user's request, Claude)
+- **Done:** the 20 unpushed commits are now one local commit on `main`; the old history is kept in
+  `../classic_code_editor-pre-squash-2026-12-31.bundle`. Nothing pushed or released.
+- **Next, only when the user asks:** move `CHANGELOG.md` Unreleased into 2.0.0 and update the
+  README's ARM64 lines, `flutter analyze` / `flutter test`, push without force, build the DMG and
+  `.sha256`, release `v2.0.0`. Ask before pushing and before publishing.
+
+### Release page to-do list approved (2026-12-31; user's approval); work not started
+- **Images:** screenshots for all nine themes and the new features; new GIFs; the three diagrams.
+- **Text:** README badges, version, ARM64, fonts, structure, roadmap; website `docs/index.html`;
+  CHANGELOG 2.0.0 and release notes; test counts in `docs/RELEASE.md`.
+- **CI:** no failure e-mails. The two failed runs checked had no GitHub macOS runner
+  ("job was not acquired"), so no step ran.
+- **Order (one session each):** images; text; test, push, CI check, DMG, release.
+- **Next:** the user sends the diagram prompt and an OpenCode sample first.
+
+### Diagram prompt for v2.0.0 written (2026-12-31; user's request, Claude)
+- `docs/prompts/diagrams_v2.0.0.md` (for OpenCode; diagrams not redrawn yet). Version `v2.0.0+15`,
+  no phase count on the diagrams.
+- **Next:** run it in OpenCode, then Claude checks overlaps and numbers in the SVGs.
+
+### About dialog texts updated (2026-12-31; user's approval, Claude)
+- **Done:** version 2.0.0 (build 15), ARM64 in the description, the three language servers, the theme
+  list read from `ThemeType.values`. Shortcuts tab already comes from the registry. No new test.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; rebuilt and installed
+  in `/Applications`. Not committed. The version string is still typed by hand in the dialog.
+- **Note:** "Dart 3.13.2+" is the `pubspec.yaml` minimum, so it is not outdated.
+- **Follow-up (same day):** About > System Info now shows the build versions, Flutter 3.50.0 and
+  Dart 3.14.0 (typed by hand; update after any Flutter upgrade). Flutter 3.50.4 is available, not
+  installed. `flutter analyze` / `flutter test` passed again.
+
+### README star line chosen (2026-12-31; user's choice)
+- Add near the download links in the text stage:
+  `⭐ **Used it and didn't star? May all your wires be the same color.** 🔌`
+
+### Diagrams redrawn for v2.0.0 (2026-12-31; user's request, Claude)
+- **Done:** OpenCode (DeepSeek) wrote `tool/diagrams/generate.py` but stopped before the last run; Claude
+  finished it. Heights under 1300, fonts 20 px or more, tree with drawn branches, data flow redrawn as a
+  level-1 DFD after the user's Country Info Sync sample. Copies in the Obsidian vault
+  (`classic-code-editor/`, old ones in `old-v1.6.2/`). Not committed.
+- **Checked:** the script's overlap rules pass; previews looked at. Test numbers are typed in the script.
+- **Open:** user's look at the three pictures. **Next:** GIFs, screenshots, texts.
+
+### Session handover (2026-12-31)
+- **Diagram style changes applied, not looked at yet:** 3D page frame, Rockwell subtitle, direction marks
+  on the data-flow lines, more colour in the tree, coloured footer. The script's checks pass. The
+  Obsidian copies are older than these changes.
+- **Uncommitted:** `TASKS.md`, three SVGs, `tool/diagrams/generate.py`, `docs/prompts/diagrams_v2.0.0.md`,
+  `retro_about_dialog.dart` (analyze and test passed; installed in `/Applications`). Local commit
+  `0181314` is not pushed. Keep `CHANGES_FOR_GIT.txt` and `windows/` out.
+- **Next:** look at the three diagrams and copy them to Obsidian; four short GIF recordings; screenshots
+  of nine themes; texts (README with the star line, website, CHANGELOG 2.0.0); test, commit and squash,
+  push, CI, DMG, release (ask first).
+- **Later:** Tux message edits; Flutter 3.50.4 after the release; tidy the other GitHub repositories.
+
+### Diagrams approved (2026-12-31; user's approval, Claude)
+- **Done:** footer of the three diagrams is now a square navy title bar (`tool/diagrams/generate.py`;
+  the script's checks pass). User approved; the SVGs are copied to the Obsidian vault. Not committed.
+- **Screenshots, started:** a second app instance with `CFFIXED_USER_HOME` and `HOME` set to a temp
+  folder gets its own empty settings (the user's app and files stay untouched).
+  `screencapture -l<windowid>` fails: "could not create image from window" (most likely Screen
+  Recording is not allowed for Claude). No image made yet; the second instance is stopped.
+- **Open, in order:** screenshots (nine themes, new features); four short GIFs; texts (README with the
+  star line, website, CHANGELOG 2.0.0, release notes, test counts in `docs/RELEASE.md`); analyze and
+  test, commit and squash (ask); push, CI, DMG, release `v2.0.0` (ask).
+
+### Screenshot setup ready (2026-12-31; user's request, Claude)
+- User allowed Screen Recording, but `CGPreflightScreenCaptureAccess()` is still false: the Claude app
+  (started before the change) must be quit and reopened.
+- **Ready in `/tmp/cce_shots/`** (lost on a reboot): `CCE Shots.app` (copy of the installed build, own
+  bundle id, own settings), demo project `home/RetroDemo`, `launch.sh <theme id> [file]`. Computer use
+  can drive it in the background (double-click opens a file; Run works; window resized once, kept).
+  Theme ids: vc6, delphi, vb6, turbopascal, sketchbook, handdrawn, neonconcrete, chalkboard, quest.
+- **Next:** check the permission, then `screencapture -l<windowid>` for nine themes and the new
+  features; GIFs from repeated captures with `ffmpeg`.
+- Later (2026-12-31): five sample songs and a playlist added to the demo copy. Permission still false:
+  the Claude app had not been quit (same process since 19:50).
+
+### Release screenshots and GIFs made (2026-12-31; user's request, Claude)
+- **Done:** `assets/screenshots/theme-<id>.png` (nine themes, full code and console output) and
+  `feature-{debugger,memory,player,lightshow-bottom}.png`; `assets/demo/demo-{themes,debugger,player,
+  lightshow,lightshow-bottom}.gif`. Taken from a separate app copy with sample data
+  (`/tmp/cce_shots/`, lost on a reboot). Old screenshots and `demo.gif` kept; README and website do
+  not use the new files yet. Not committed. User asked: console output visible, a light-show GIF,
+  the light show also at the bottom.
+- **Seen, not fixed:** the Console's output disappears when the light show is docked to the bottom.
+- **Open:** user's look at the pictures. **Next:** texts (README, website, CHANGELOG 2.0.0, release
+  notes, test counts), then analyze/test, commit (ask), push, CI, DMG, release (ask).
+
+### Release media, second pass (waiting for the user's review)
+- Theme screenshots retaken with mixed editor fonts and syntax schemes; Liga Comic Mono
+  is used only on Hand Drawn. `assets/demo/demo-themes.gif` rebuilt from them.
+- Light show: `demo-lightshow.gif` is now the box alone; `demo-lightshow-move.gif` shows
+  the small box without its control strip being dragged around the window.
+  `demo-lightshow-bottom.gif` and `feature-lightshow-bottom.png` removed (user disliked
+  how much room the panel took).
+- Seen, not fixed: the Console's text disappears when the light show is docked into or
+  out of the bottom area.
+- Next: the user reviews all GIFs and screenshots before any push; then README, website,
+  CHANGELOG, release notes, analyze/test, commit (ask), push (ask), CI, DMG, release (ask).
+
+### Player demo recorded from inside the app (2026-12-31; user's request, Claude)
+- **Done:** `assets/demo/demo-player-new.gif` (800 px, 10 fps, 46 s, 5.9 MB), recorded with
+  `tool/demo_player.dart` from a copy of the project in `/tmp/cce_demo2.*` (lost on a reboot), because
+  another session was working on the same script. Older GIFs kept. Not committed.
+- **Checked:** contact sheet and one full frame. The explorer path field shows the temp folder; the
+  Console is empty in part of the film (the light-show console bug noted above is a likely cause,
+  not verified).
+- **Open:** user's look at the GIF. **Next:** texts, test, commit (ask), push (ask), release (ask).
+
+### Player demo re-recorded by script (2026-12-31; waiting for the user's review)
+- `tool/demo_player.dart` plays the agreed scenario inside the real app (Quest theme) and records
+  its own frames through ffmpeg: no clicking, no screen recording permission. Usage is in the file
+  header; the demo home was `/tmp/cce_demo_home` (lost on a reboot).
+- Result: `assets/demo/demo-player-v2.gif` (46 s, 6.4 MB). `demo-player.gif` and
+  `demo-player-draft.gif` are kept until the user picks. Not committed.
+- Visible in the GIF: the random Tux success message of that run (it names a real person).
+- Open: user's review. Then texts (README, website, CHANGELOG 2.0.0, release notes, test counts),
+  analyze/test, commit (ask), push (ask), CI, DMG, release (ask).
+
+### Player GIF, lighter copy (2026-12-31; Claude)
+- `assets/demo/demo-player-v2-small.gif` (720 px, 8 fps, 4.1 MB) made from `demo-player-v2.gif`; original kept.
+- **Open:** user picks one; the Tux message in both names a real person (needs a new recording to change).
+  About 20 sessions got the same request; keep only one working on the demo.
+
+### Player demo GIF (2026-12-31; Claude)
+- `assets/demo/demo-player-final.gif` is a kept copy of `demo-player-v2.gif` (860x736, 46 s, 6.7 MB),
+  made with `tool/demo_player.dart`. Sampled frames checked. Many parallel sessions were working on
+  the same task. **Open:** user's approval; Console text is empty in part of the film. Not committed.
+
+### Player demo: several sessions recording at once (2026-12-31)
+- `assets/demo/demo-player-v2.gif` (46 s) covers the requested scenes (12 sampled frames checked); copy kept as
+  `demo-player-v2-keep.gif`. Waiting for the user's review. Do not record again while another session records:
+  they share the build folder and the demo home.
+
+### Player demo, second take from a parallel session (2026-12-31; user's request, Claude)
+- **Done:** `assets/demo/demo-player-b.gif` (about 46 s, 860 px, 6.5 MB), recorded with
+  `tool/demo_player.dart` from a separate copy in `/tmp/cce_demo2/`. No code change. Not committed.
+- **Open:** another session made `demo-player-final.gif` / `-full.gif` / `-v2*.gif` at the same time;
+  the user picks one, the rest are removed before any commit. README does not use them yet.
+
+### Player demo without the real name in the Tux message (2026-12-31; Claude)
+- `assets/demo/demo-player-clean.gif` (720 px, 10 fps, 46 s, 5.0 MB), from a second recording; sampled
+  frames show only neutral Tux messages. Console is still empty for part of the film. Waiting for review.
+
+### Player demo, one more take (2026-12-31; Claude)
+- `assets/demo/demo-player-full.gif` (720 px, 6 fps, 4.2 MB, 46 s), recorded in a private copy. Same scenario as `demo-player-v2.gif`.
+- **Open:** user picks one player GIF, then the extra copies can be removed. Not committed.
+
+### Player demo takes compared (2026-12-31; Claude)
+- The player demo is recorded; **do not record again**. Suggested: `assets/demo/demo-player-clean.gif`
+  (720 px, 46 s, 5.0 MB; 6 sampled frames checked: no real person named in the Tux message).
+  `-v2`, `-v2-keep` and `-final` are identical files and show that name.
+- **Open:** the user picks one; then the other takes are removed and the texts are updated.
+
+### Player demo chosen (2026-12-31; user's approval, Claude)
+- **Final:** `assets/demo/demo-player-short.gif` (17 s, 720 px, 8 fps, 1.9 MB). The user said it is good.
+  It replaces every other player take; **do not record again**.
+- Its scenario is now in `tool/demo_player.dart`: mostly the small box without drawer or strip, each
+  move once. GIF step: `ffmpeg -i out.mp4 -vf "fps=8,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"`.
+- **Open:** remove the other `demo-player*.gif` takes (ask first); then README, website, CHANGELOG 2.0.0,
+  release notes, analyze/test, commit (ask), push, CI, DMG, release (ask). Not committed.
+
+### Release texts for 2.0.0 (2026-12-31; Claude)
+- **Done:** `README.md` (star line, new screenshots and GIFs, badges Flutter 3.50.0 / Dart 3.14.0, new
+  features, test counts), `docs/index.html`, `CHANGELOG.md` (Unreleased folded into 2.0.0, missing
+  features added), `docs/RELEASE_NOTES_2.0.0.md` (new), `docs/RELEASE.md`. Old screenshots and `demo.gif` kept.
+- **Checked:** `flutter analyze` clean, `flutter test` 1093 passed / 35 skipped; linked local images exist.
+  Pages not viewed rendered.
+- **Open:** user's look at the other GIFs and screenshots; delete the 11 spare player takes (ask); commit
+  and squash (ask), push, CI, DMG, release `v2.0.0` (ask). Keep `windows/`, `CHANGES_FOR_GIT.txt` and the
+  spare takes out of the commit.
+- **Committed (user's request):** squashed with the earlier unpushed commit; not pushed. Spare player
+  takes left untracked. Next: push, CI, DMG, release `v2.0.0` (ask first).

@@ -16,10 +16,15 @@ class ConsolePanel extends StatefulWidget {
   final DartRunnerService dartRunnerService;
   final String? currentLanguage; // NEW: language badge info
 
+  /// Opens the file that ran a memory check at [line] (the shell switches to
+  /// its tab). Null keeps the memory-check bar inert.
+  final void Function(String path, int line)? onOpenMemoryLine;
+
   const ConsolePanel({
     super.key,
     required this.dartRunnerService,
     this.currentLanguage,
+    this.onOpenMemoryLine,
   });
 
   /// Whether [line] (trimmed) is one of the IDE's own Console messages
@@ -115,6 +120,51 @@ class _ConsolePanelState extends State<ConsolePanel> {
 
     // Normal program output - Richer, bolder green
     return dark ? const Color(0xFFCCFF00) : const Color(0xFF006600);
+  }
+
+  /// The memory-check summary above the output: `Memory check: kind, line N`.
+  /// A click opens that line when the report has one.
+  Widget _buildMemoryBar() {
+    return ListenableBuilder(
+      listenable: widget.dartRunnerService,
+      builder: (context, _) {
+        final summary = widget.dartRunnerService.memoryReport;
+        if (summary == null) return const SizedBox.shrink();
+        final path = widget.dartRunnerService.memoryReportPath;
+        final line = summary.line;
+        final onOpen = widget.onOpenMemoryLine;
+        void Function()? open;
+        if (line != null && path != null && onOpen != null) {
+          open = () => onOpen(path, line);
+        }
+        final label = Text(
+          'Memory check: ${summary.text}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: PanelText.error.copyWith(fontWeight: FontWeight.bold),
+        );
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: RetroBorder.sunken(
+              backgroundColor: ThemeService.instance.colors.editorBackground,
+            ),
+            child: open == null
+                ? label
+                : MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: open,
+                      child: label,
+                    ),
+                  ),
+          ),
+        );
+      },
+    );
   }
 
   void _copyAll() {
@@ -287,6 +337,7 @@ class _ConsolePanelState extends State<ConsolePanel> {
             ),
           ),
           const SizedBox(height: 6),
+          _buildMemoryBar(),
           Expanded(
             child: Listener(
               onPointerSignal: _onPointerSignal,

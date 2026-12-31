@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/breakpoint_condition.dart';
 import '../utils/dart_value_format.dart';
 import '../utils/vm_service_client.dart';
 import '../utils/watch_expression.dart';
@@ -41,6 +42,24 @@ const Duration _kDartWatchTimeout = Duration(seconds: 1);
 /// Longest error line shown for a watch expression, in characters.
 const int _kDartWatchErrorMaxLength = 160;
 
+/// The outcome of a breakpoint condition at a Dart pause.
+enum DartConditionOutcome { stop, resume, error }
+
+/// A [DartConditionOutcome] with the reason an error shows on the Console.
+class DartConditionVerdict {
+  const DartConditionVerdict.stop()
+    : outcome = DartConditionOutcome.stop,
+      message = null;
+  const DartConditionVerdict.resume()
+    : outcome = DartConditionOutcome.resume,
+      message = null;
+  const DartConditionVerdict.error(String this.message)
+    : outcome = DartConditionOutcome.error;
+
+  final DartConditionOutcome outcome;
+  final String? message;
+}
+
 /// A debugger for Dart programs, driven by the official Dart VM Service
 /// protocol.
 ///
@@ -73,6 +92,11 @@ class DartDebugger extends BaseDebugger {
   /// Sequence number of the newest stop. Answers and fetches belonging to an
   /// older stop are dropped once this moves on.
   int _stopSequence = 0;
+
+  /// The step of the last resume (`None` for Continue, or null before any
+  /// resume). A conditional breakpoint is only checked after a Continue: a
+  /// stop reached by stepping is always shown.
+  String? _lastResumeStep;
 
   /// Sequence number of the newest watch evaluation. An evaluation answering
   /// after a newer one started, or for an older list of expressions, is
@@ -114,6 +138,7 @@ class DartDebugger extends BaseDebugger {
   @override
   Future<void> startDebugging(String filePath, {String? content}) async {
     if (state != DebugState.inactive) return;
+    _lastResumeStep = null;
 
     // Unit tests must never spawn a real process.
     if (DebuggerEnvironment.shouldShortCircuit) {
@@ -218,7 +243,8 @@ class DartDebugger extends BaseDebugger {
 
   void _watchExit(Process process) {
     process.exitCode.then((code) {
-      if (_disposed) return;
+      // Stop drops the process first: its kill is not the program's result.
+      if (_disposed || _process != process) return;
       _invalidateStops();
       _process = null;
       if (state != DebugState.inactive) {
@@ -226,9 +252,11 @@ class DartDebugger extends BaseDebugger {
         currentPausedLine = null;
         variables.clear();
         callStack.clear();
-        emitOutput('[Dart debugging session ended (exit code $code)]');
         notifyListeners();
       }
+      // Printed even when the VM's exit event already ended the session: it is
+      // the only line that carries the program's exit code.
+      emitOutput('[Dart debugging session ended (exit code $code)]');
     });
   }
 
@@ -460,6 +488,7 @@ class DartDebugger extends BaseDebugger {
     final kind = event['kind'] as String? ?? '';
     switch (kind) {
       case 'PauseBreakpoint':
+        unawaited(_onBreakpointPause(event));
       case 'PauseInterrupted':
       case 'PauseException':
       case 'PausePostRequest':
@@ -481,6 +510,87 @@ class DartDebugger extends BaseDebugger {
       case 'IsolateStart':
         break;
     }
+  }
+
+  /// A breakpoint pause. After a Continue, a breakpoint with a condition is
+  /// evaluated in the top frame first: a false result resumes silently (the
+  /// UI never shows that stop), a true, failing or non-bool result publishes
+  /// the pause, and a failing one says why on the Console.
+  Future<void> _onBreakpointPause(Map<String, dynamic> event) async {
+    final client = _client;
+    final isolateId = _isolateId;
+    final bp = _conditionalBreakpointAt(event);
+    final step = _lastResumeStep;
+    if (bp == null ||
+        client == null ||
+        isolateId == null ||
+        (step != null && step != 'None')) {
+      return _refreshPausedState();
+    }
+
+    final condition = bp.condition!;
+    final refusal = conditionRefusal(condition, watchLanguage);
+    if (refusal != null) {
+      _announceConditionError(condition, refusal);
+      return _refreshPausedState();
+    }
+
+    final stopId = _beginStop();
+    VmCallResult reply;
+    try {
+      reply = await _evaluateInFrame(isolateId, condition);
+    } catch (e) {
+      reply = VmCallResult.failure('$e');
+    }
+    // A Stop, a resume or a newer stop makes this answer stale: nothing is
+    // resumed or published then.
+    if (_disposed || stopId != _stopSequence) return;
+
+    final verdict = dartConditionVerdict(
+      reply.result,
+      reply.errorDetails ?? reply.errorMessage,
+    );
+    switch (verdict.outcome) {
+      case DartConditionOutcome.stop:
+        return _refreshPausedState();
+      case DartConditionOutcome.resume:
+        if (_disposed || _client == null) return;
+        await client.call('resume', <String, dynamic>{
+          'isolateId': isolateId,
+          'step': 'None',
+        });
+      case DartConditionOutcome.error:
+        _announceConditionError(condition, verdict.message!);
+        return _refreshPausedState();
+    }
+  }
+
+  void _announceConditionError(String condition, String reason) {
+    emitOutput(
+      '[Dart debugger: condition "$condition" could not be evaluated: '
+      '$reason]',
+    );
+  }
+
+  /// The breakpoint with a condition that caused the pause in [event], or
+  /// null (the VM breakpoint ids are mapped back through [_vmBreakpointIds]).
+  Breakpoint? _conditionalBreakpointAt(Map<String, dynamic> event) {
+    final pause = event['pauseBreakpoints'];
+    if (pause is! List) return null;
+    for (final entry in pause) {
+      if (entry is! Map || entry['id'] is! String) continue;
+      final id = entry['id'] as String;
+      for (final key in _vmBreakpointIds.keys) {
+        if (_vmBreakpointIds[key] != id) continue;
+        for (final bp in breakpoints) {
+          if (bp.condition != null &&
+              _breakpointKey(bp.filePath, bp.line) == key) {
+            return bp;
+          }
+        }
+      }
+    }
+    return null;
   }
 
   /// Moves to a new stop, cancelling any fetch still in flight for the old
@@ -716,6 +826,30 @@ class DartDebugger extends BaseDebugger {
     }, _kDartWatchTimeout);
   }
 
+  /// What a condition's answer means at a breakpoint pause.
+  @visibleForTesting
+  static DartConditionVerdict dartConditionVerdict(
+    Map<String, dynamic>? ref,
+    String? errorText,
+  ) {
+    if (ref == null) {
+      return DartConditionVerdict.error(
+        shortWatchError(errorText ?? 'No answer from the program.'),
+      );
+    }
+    if (ref['type'] == '@Error' || ref['type'] == 'Error') {
+      return DartConditionVerdict.error(
+        shortWatchError(ref['message'] as String?),
+      );
+    }
+    if (ref['kind'] != 'Bool') {
+      return const DartConditionVerdict.error('it is not a bool');
+    }
+    return ref['valueAsString'] == 'false'
+        ? const DartConditionVerdict.resume()
+        : const DartConditionVerdict.stop();
+  }
+
   /// The one line of a compile or runtime error that a watch shows: the first
   /// line naming an `XxxError:` or `XxxException:`, else the first non-empty
   /// line, cut to [_kDartWatchErrorMaxLength] characters.
@@ -899,13 +1033,27 @@ class DartDebugger extends BaseDebugger {
     notifyListeners();
   }
 
+  /// Marks a frame in the debugged script as openable at its line; frames of
+  /// other scripts and packages stay inert.
+  StackFrame _withOpenPath(StackFrame frame) {
+    final script = _debuggedScriptPath;
+    final openPath = script != null && frame.filePath == script ? script : null;
+    return StackFrame(
+      name: frame.name,
+      filePath: frame.filePath,
+      line: frame.line,
+      column: frame.column,
+      openPath: openPath,
+    );
+  }
+
   /// Publishes a pause. [watches] are the evaluated expressions, or null to
   /// keep the watch results already shown.
   void _publishParsedStop(_ParsedStack parsed, {List<WatchResult>? watches}) {
     if (watches != null) publishWatchResults(watches);
     callStack
       ..clear()
-      ..addAll(parsed.userFrames);
+      ..addAll(parsed.userFrames.map(_withOpenPath));
     variables
       ..clear()
       ..addAll(
@@ -983,6 +1131,7 @@ class DartDebugger extends BaseDebugger {
     final isolateId = _isolateId;
     if (client == null || isolateId == null || _disposed) return;
 
+    _lastResumeStep = step;
     _invalidateStops();
     state = DebugState.running;
     currentPausedLine = null;
@@ -1140,6 +1289,7 @@ class DartDebugger extends BaseDebugger {
   @override
   Future<void> stopDebugging() async {
     _invalidateStops();
+    _lastResumeStep = null;
     await _eventSubscription?.cancel();
     _eventSubscription = null;
 

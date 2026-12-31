@@ -87,6 +87,15 @@ the same `FileService` path *Open Recent* uses (open tabs are reused).
 - `json_rpc_client.dart` — Content-Length framing + JSON encode/decode for LSP
 - `vm_service_client.dart` — minimal JSON-RPC 2.0 client over a `dart:io`
   `WebSocket`, used by `DartDebugger` to talk to the Dart VM Service
+- `watch_expression.dart`, `breakpoint_condition.dart` — refuse expressions that
+  could assign to the debugged program
+- `partial_line_splitter.dart` — splits lldb output into lines and releases a
+  prompt without a newline after 100 ms (protocol lines are never released early)
+- `number_format.dart`, `byte_view.dart`, `dart_value_format.dart` — values as
+  numbers in several bases, hex/ASCII rows and Dart object text
+- `chip_output_parser.dart`, `chip_symbols.dart`, `struct_layout.dart`,
+  `c_heap_calls.dart`, `c_source_strip.dart` — pure parsing for the Memory tab
+- `sanitizer_report.dart` — the summary of an ASan / UBSan report
 - `completion_filter.dart` — client-side completion matching/ranking plus a
   per-language offline fallback list
 - `completion_docs.dart` — `completionItem` documentation (String or
@@ -323,6 +332,9 @@ the shell never needs to know which languages exist. See
 | `debug_animator.dart` | `Run > Animate`: on every pause of the active debugger it waits `AnimationSpeed.delay` (1200/700/300 ms) and calls `stepInto()`. Only uses the `BaseDebugger` API; stops itself when the session ends, and any manual Step/Continue/Stop calls `pause()` first. Never more than one step queued. Debuggers opt out through `BaseDebugger.supportsAnimation` (false for `AsmDebugger`). |
 | `debugger_snapshot.dart` | One shared JSON decoder for the `@@BORLAND_SNAP` / `@@BORLAND_PAUSED` stop payloads (optionally `returned: {function, value}`). |
 | `base_debugger.dart` (Animate) | `animatedSession` marks a session started by Run > Animate: `emitOutput` then passes each line through `quietLine` (C/C++ drops lldb chatter and rewrites banners to Run's wording), `PanelLayout` keeps the sidebar closed. `LiveValuesPanel` (right quarter of the bottom area) is independent of Animate: its open state is `LiveValuesController`, shared by the toolbar button, `View > Live Values` and `PanelLayout`; an animated session also opens it, and the panel keeps its own copy of the last stop so it survives the session's end. `lastReturn` is sticky until another function returns. The lldb helper formats structs/arrays from their children and reads the return register (`x0`/`s0`/`d0`, `rax` on x86_64) when a finished step leaves a function. |
+| `watch_service.dart`, `bytes_service.dart` | The Watch expressions and the Bytes request, kept in memory and handed to the active debugger. |
+| `utils/watch_expression.dart`, `utils/breakpoint_condition.dart` | Refuse expressions that could assign; quote or encode a breakpoint condition per engine. |
+| `ui/debugger/` | `debugger_sidebar` (Call Stack, Watch, Bytes, Breakpoints, Registers), `live_values_*` (docked or floating). |
 | `debugger_environment.dart` | Test seam: short-circuits real process spawns while `FLUTTER_TEST` is set (`BORLAND_REAL_VM_TEST=1` opts back in). |
 | `utils/vm_service_client.dart` | Minimal JSON-RPC client over `dart:io` `WebSocket` for the VM Service. |
 
@@ -366,6 +378,20 @@ debugger and forwards each line to `LanguageRunnerService.emitOutput`, the strea
 `ConsolePanel` already listens to — so debug output appears alongside program
 output and a session is never silent.
 
+## Chip memory and memory check
+
+`Memory` tab (C and C++): `MemoryController` → `ChipMemoryService`, which writes
+the editor buffer to a temporary folder, compiles it for a `ChipProfile`
+(ATmega328P, ATmega2560, ATmega32, STM32F103C8, STM32F103RB, ESP32) and reads
+`size`, `nm` and the `.su` files; ARM also reads struct layouts with
+`arm-none-eabi-gdb`. AVR measures the linked program, ARM and ESP32 only the
+user's object file. Nothing runs while typing.
+
+`Run > Run with Memory Check` (C and C++): `LanguageRunnerService` adds
+`kMemoryCheckFlags` (ASan + UBSan) and `utils/sanitizer_report.dart` turns the
+output into the clickable summary above the Console. Apple's ASan does not check
+leaks.
+
 ## Approved Dependencies
 
 | Package | Purpose | Status |
@@ -394,6 +420,9 @@ output and a session is never silent.
 | LspServerManager | 23 | ✅ | One warm server per language; follows the active tab |
 | CompileFlagsEnsurer | 23 | ✅ | Creates `compile_flags.txt` for clangd when missing (repairs its own old format) |
 | UnsavedBufferWorkspace | 24 | ✅ | `untitled.<ext>` documents in a temp workspace so servers can analyze unsaved buffers |
+| ChipMemoryService / MemoryController | — | ✅ | Flash, RAM, stack and struct sizes of the buffer for a chip |
+| WatchService / BytesService | — | ✅ | Watch expressions and Bytes request of the debug session |
+| WindowPinService | — | ✅ | Keeps the window above other apps |
 | TerminalService | 12 | ✅ | Integrated terminal |
 | LanguageRunnerService | 14 | ✅ | Execute Python/C/C++ (C/C++ stdout unbuffered by a helper compiled alongside, never inside, the user's file; Python runs as `python3 -u`) |
 | DartDebugger | 13/15 | ✅ | Dart debugging via the VM Service |
@@ -407,16 +436,17 @@ output and a session is never silent.
 | EditorMetrics | 18/22 | ✅ | Font-size + family driven line-height / gutter metrics |
 | CodeEditorPanel rows | 22 | ✅ | Renderer-owned gutter rows, grid-snapped full-line band, Ln/Col reporting |
 | TuxStatusService | — | ✅ | Tux monitor state + random message (`setTuxState`), `enabled` for covered languages |
-| TuxActivityTracker | — | ✅ | Run banners + 60 s idle → Tux state; diagnostics read only when a build fails |
+| TuxActivityTracker | — | ✅ | Run / Debug output + 60 s idle → Tux state; idle off while busy |
 | TuxSoundService | — | ✅ | Plays the state's `.wav` via `afplay` on a state switch, unless muted or hidden |
 
 ### Tux status monitor data flow
-`LanguageRunnerService.outputStream` (banners), the Diagnostics counts
+`LanguageRunnerService.outputStream` (banners and compiler messages, Run and
+Debug), the busy flag of the runner and debuggers, the Diagnostics warning count
 (`resolveDiagnostics`, the same resolver as the panel and status bar) and
 keystrokes (`IDEShell._onFileServiceChanged`) → `TuxActivityTracker` →
 `TuxStatusService.setTuxState()` → `TuxStatusMonitor` (the strip under the
 bottom tabs, `PanelLayout`) and `TuxSoundService`. The shell sets
-`TuxStatusService.enabled` from the active tab's language (off for Python and
+`TuxStatusService.enabled` from the active tab's language (off for
 ARM64); the strip shows only when that and `View > Tux Status Monitor` are on,
 and the bottom area grows by the strip's height so the Console keeps its space.
 Assets: `assets/tux_states/` (GIFs + `LICENSE_TUX.txt`), `assets/tux_sounds/`,
@@ -662,7 +692,6 @@ no controller recreation.
 | `RetroTheme` | `ThemeData(useMaterial3: false)` + global `TextTheme` |
 | `LanguageLogo` | Per-language icon: tries `assets/icons/{lang}.png` (`dart` / `python` / `c` / `cpp` / `asm`), falls back to a vector `CustomPainter` |
 | `showRetroAboutDialog()` | Retro Help → About dialog (About & Developer / Shortcuts / System Info) |
-| `RetroWatchWindow` | Variables watch window (sunken panel bound to `DebugService`) |
 
 ### Music player
 - **Service.** `lib/services/music_service.dart` holds up to ten playlists

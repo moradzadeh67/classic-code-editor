@@ -49,6 +49,9 @@ const Color kEditorBackgroundColor = Color(0xFFE9E9E8);
 
 /// The music player's neon colors, the same in every theme.
 abstract final class PlayerPalette {
+  /// The song's name in the menu bar, 8:1 on the black screen.
+  static const Color songBlue = Color(0xFF4DB8FF);
+
   static const Color ice = Color(0xFFDDEEFA);
   static const Color keyPressed = Color(0xFFC0C0C0);
   static const Color keyFace = Color(0xFFE6E6E6);
@@ -133,6 +136,10 @@ class ThemeColorsData {
 
   /// Face of a button; the panel color when null.
   final Color? buttonFace;
+
+  /// One color for all four outer edges of the base converter gauge; the
+  /// two bevel colors when null.
+  final Color? gaugeFrame;
 
   /// Face of the active tab in both tab strips.
   final Color? activeTab;
@@ -251,6 +258,22 @@ class ThemeColorsData {
   /// null.
   final Color? toolbarTopShade;
 
+  /// Color of both lines of the `|` separators; null keeps the etched pair.
+  final Color? separator;
+
+  /// Size of the names on the menu bar, and the space on each side of one.
+  final double menuFontSize;
+  final double menuTitlePadding;
+
+  /// Extra width of the splitter between the explorer and the editor, and of
+  /// the space on each side of it.
+  final double explorerSplitterGrow;
+
+  /// Extra height of the splitter above the Console, and how much lower it
+  /// sits. The bottom area gives up both, so the editor keeps its size.
+  final double rowSplitterGrow;
+  final double rowSplitterDrop;
+
   /// Added to the Console's font sizes; its buttons grow to match.
   final double consoleTextBump;
 
@@ -321,6 +344,7 @@ class ThemeColorsData {
     required this.fileIcon,
     this.frame = const ThemeFrame.bevel(),
     this.buttonFace,
+    this.gaugeFrame,
     this.activeTab,
     this.activeTabText,
     this.banner,
@@ -364,6 +388,12 @@ class ThemeColorsData {
     this.toolbarColor,
     this.tabStripColor,
     this.toolbarTopShade,
+    this.separator,
+    this.menuFontSize = 17,
+    this.menuTitlePadding = 6,
+    this.explorerSplitterGrow = 0,
+    this.rowSplitterGrow = 0,
+    this.rowSplitterDrop = 0,
     this.consoleTextBump = 0,
     this.splitterWidth = 6,
     this.columnMargin = 2,
@@ -468,6 +498,10 @@ class ThemeService extends ChangeNotifier {
       instance.colors.dark ? statusRenamedDark : statusRenamed;
 
   /// Backgrounds of the bracket pair at the caret: `( )`, `{ }` and `[ ]`.
+  /// Behind every Find match, and behind the selected one.
+  static const Color searchMatch = Color(0xFFFFE8A3);
+  static const Color searchCurrent = Color(0xFFFF9D2E);
+
   static const Color bracketPairRound = Color(0xFFFFE14D);
   static const Color bracketPairCurly = Color(0xFF93E49A);
   static const Color bracketPairSquare = Color(0xFFFFAFD2);
@@ -667,6 +701,8 @@ class ThemeService extends ChangeNotifier {
           pausedLine: Color(0xFFFFE97A),
           folderIcon: Color(0xFF111111),
           fileIcon: Color(0xFF111111),
+          menuFontSize: 18.5,
+          menuTitlePadding: 6,
           frame: ThemeFrame.brutalist(
             ink: Color(0xFF111111),
             shadowColor: Color(0xFF151515),
@@ -727,6 +763,7 @@ class ThemeService extends ChangeNotifier {
           pausedLine: Color(0xFFEEFF66),
           folderIcon: Color(0xFF000000),
           fileIcon: Color(0xFF4A6FA5),
+          menuTitlePadding: 8,
           frame: ThemeFrame.brutalist(
             ink: Color(0xFF000000),
             shadowColor: Color(0xFF6E6E73),
@@ -798,6 +835,9 @@ class ThemeService extends ChangeNotifier {
             shadowColor: Color(0xFF000000),
           ),
           buttonFace: Color(0xFFFFFFFF),
+          // The indigo of the file explorer: its light edges would otherwise
+          // be the panel's own gray.
+          gaugeFrame: Color(0xFF4338CA),
           activeTab: Color(0xFF00D4FF),
           banner: Color(0xFF00D4FF),
           bannerText: Color(0xFF000000),
@@ -808,6 +848,9 @@ class ThemeService extends ChangeNotifier {
           explorerText: Color(0xFFFFFFFF),
           rowSplitter: Color(0xFFFFE500),
           columnSplitter: Color(0xFF00D4FF),
+          explorerSplitterGrow: 2,
+          rowSplitterGrow: 2,
+          rowSplitterDrop: 3,
           consoleHeader: Color(0xFF4338CA),
           consoleHeaderText: Color(0xFFFFFFFF),
           consoleHeaderShadow: Color(0xFFFFE500),
@@ -856,6 +899,9 @@ class ThemeService extends ChangeNotifier {
           pausedLine: Color(0xFF4A3A00),
           folderIcon: Color(0xFFFFAB00),
           fileIcon: Color(0xFFF4F1EA),
+          separator: Color(0xFFCCFF00),
+          menuFontSize: 18.5,
+          menuTitlePadding: 7,
           frame: ThemeFrame.brutalist(
             ink: Color(0xFFF4F1EA),
             shadowColor: Color(0xFFF4F1EA),
@@ -912,6 +958,7 @@ class ThemeService extends ChangeNotifier {
           pausedLine: Color(0xFFF2D675),
           folderIcon: Color(0xFF8A6A22),
           fileIcon: Color(0xFF1F4D32),
+          separator: Color(0xFF4C715B),
           frame: ThemeFrame.brutalist(
             ink: Color(0xFF1F4D32),
             shadowColor: Color(0xFF8A6A22),

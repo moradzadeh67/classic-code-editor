@@ -31,17 +31,17 @@ class RetroMenuMetrics {
 
   /// Shortcut column is sized from the real text width, within these bounds.
   static const double minShortcutWidth = 48;
-  static const double maxShortcutWidth = 68;
+  static const double maxShortcutWidth = 140;
 
   static const double minMenuWidth = 160;
-  static const double maxMenuWidth = 320;
+  static const double maxMenuWidth = 360;
 
   static const double dividerInset = 6;
 
   static const String uiFontFamily = 'Arial';
-  static const double uiFontSize = 12;
+  static const double uiFontSize = 13;
 
-  /// Base label/shortcut style: Arial 12 w500, like the rest of the chrome.
+  /// Base label/shortcut style: Arial 13 w500, one size above the chrome.
   /// The color is supplied per state by [RetroMenuItem].
   static TextStyle get textStyle => TextStyle(
     fontFamily: ThemeService.instance.colors.uiFont ?? uiFontFamily,

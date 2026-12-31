@@ -4,33 +4,19 @@ All notable changes to Classic Code Editor are documented here. The format follo
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-31
 
 ### Added
+- **Find and Replace.** `Cmd` + `F` opens a retro bar at the top of the editor, `Cmd` + `Option` + `F` adds Replace; **Replace All** is one Undo.
+- **Your own shortcuts.** *Tools > Customize Shortcuts...* gives any menu or shell command a key and warns before taking one in use.
+- **Music keys and a mute button** in the menu bar player; `Shift` + `F5` stops, `Ctrl` + `Tab` walks the tabs.
+- **Chip memory tab** (C, C++): Flash and static RAM for ATmega328P / 2560 / 32, STM32F103C8 / RB and ESP32, largest symbols, stack per function, `malloc` calls and struct layout.
+- **Run with Memory Check** (C, C++): AddressSanitizer and UBSan with a clickable summary.
+- **Watch tab**, **conditional breakpoints**, a **Bytes view** (C, C++, ARM64), DEC / HEX / BIN in Live Values and a **base converter**.
+- **ARM64 views:** changed registers marked, the `N Z C V` flags, signed values and stack words.
+- **Window pin button** and **panel animations** that match each theme.
 - **`J` + `F`** pressed together moves the closing bracket at the caret past the next expression.
 - **Indent on save for code a formatter cannot cope with:** C / C++ with unmatched brackets and Dart with errors are indented by `{}` depth; ARM64 files are indented too.
-
-### Fixed
-- The selection highlight has the same height as the current-line band, in every font and size.
-- A missing `)` no longer stops `{ }` from highlighting its partner.
-- A plain `int` leads `int8_t` and friends inside a `for` header.
-- No automatic completion inside quotes.
-
-### Changed
-- **Bold brackets** `( ) [ ] { }` at editor sizes 11 to 16.
-- String interpolation marks (`$`, `${ }`, f-string `{ }`) have their own color.
-- **Graphics improvements.**
-- **Larger chrome text in every theme:** menu bar titles and the File Explorer (title, path bar, file names, folder arrows) are one size up.
-- **Hand Drawn:** the toolbar has the window color and the editor tab strip is blue-green; the Console's text is 1 px larger with taller buttons; the File Explorer paper is wider, with larger punched holes and no wire rings.
-- **Ruled paper:** the printed lines sit a little lower for Menlo, Monaco and Recursive Mono Casual, so the text stands midway between them.
-- **Chalkboard:** more room between the editor tabs, the bottom panel tabs and the Console buttons; a taller menu bar.
-- **Neon Concrete:** a light blue (`#DCE7FA`) editor and Console background.
-- **Sketchbook:** light blue File Explorer, Console frame, status bar and editor tab strip.
-- **Quest:** a dark green shade along the top of the toolbar and more room in the Console title band.
-
-## [2.0.0] - 2026-12-25
-
-### Added
 - **Bracket pair highlighting.** With the caret next to a bracket, it and its partner get a background: yellow for `( )`, green for `{ }`, pink for `[ ]`. With no bracket beside the caret, the bracket the current line leaves open is shown. Brackets inside strings and comments are ignored (Dart `${...}` interpolations count). `lib/utils/bracket_match.dart`.
 - **Line editing shortcuts.** `J` + `H` pressed together goes to the first character of the line. `J` + `L` goes to the code on the next line: a blank line gets the block's indentation, and on the last line a new line is opened. `Option` + `Up` / `Down` moves the current or selected lines. `Cmd` + `Shift` + `K` deletes them.
 - **Debugger keys, as in Visual C++.** `F9` toggles a breakpoint on the caret line; `F10`, `F11` and `Shift` + `F11` are Step Over, Step Into and Step Out while paused. A Mac may need `Fn` with the function keys.
@@ -51,8 +37,8 @@ All notable changes to Classic Code Editor are documented here. The format follo
 - **Two paper themes: Sketchbook and Hand Drawn.** Hand-drawn frames on paper; Hand Drawn adds colored-pencil hatching, patterned editor and console backgrounds, a shaded File Explorer, its own penguin and language logos and Liga Comic Mono in menus, buttons and tabs.
 - **Two bundled code fonts with ligatures: Fira Code and Liga Comic Mono.** `View > Font` now offers five faces: Menlo, Monaco, Recursive Mono Casual, Liga Comic Mono and Fira Code. Fira Code and Liga Comic Mono render their programming ligatures (`=>`, `!=`, `->`, `>=` ...; both under `calt`), Menlo and Monaco keep every character separate. Both ship Regular + Bold only to keep the app small (comments get a synthesized italic), under the aliases `FiraCode` / `LigaComicMono` so an installed copy can never shadow them. Licenses ship next to the fonts and inside the app (`LICENSE_FIRA_CODE.txt`, SIL OFL 1.1; `LICENSE_LIGA_COMIC_MONO.txt`, MIT base glyphs with Fira Code ligature glyphs), with sections in `THIRD_PARTY_NOTICES.md` and a font credit line on *Help > About* (`kFontsCredit`). The gutter stays aligned with the code for every face: measured on the real app with `tool/probe_font_drift.dart` (1000 ASCII / Persian / mixed lines) and `tool/probe_baseline.dart` at sizes 8/13/32.
 - **`main` starter templates for every language.** Typing `main` in an empty file offers a ready-to-run entry point through the completion popup: Dart `void main(List<String> args) { }`, C `#include <stdio.h>` + `int main(int argc, char *argv[]) { return 0; }`, C++ the same with `<iostream>`, Python `def main():` + the `if __name__ == "__main__":` guard, ARM64 `.globl _main` with a frame record and `ret`. The caret lands inside the body. Each template was compiled/run with the real `clang`, `clang++`, `python3` and `clang -arch arm64`.
-- **`View > Font Size...`** picks the editor size directly: one-click buttons for 10, 12, 13, 14, 16, 18, 20, 24, 28 and 32 (the current size drawn pressed), or type any whole size from 8 to 32. The size is shared by all five fonts and saved; invalid input keeps the prompt open with an error, Cancel changes nothing.
-- **Tux Status Monitor.** A 44 px strip under the bottom panel tabs: an animated 40 × 40 Tux on the right and a two-line message (Liga Comic Mono 14, bold) in an even double frame on the left. Six states with 11 to 13 messages each (`idle`, `success`, `syntax_error`, `compile_error`, `runtime_crash`, `warning`), driven only by real events (`TuxActivityTracker`): exit code 0 → `success`; a failed C/C++ build or Dart exit code 254 → `syntax_error` when Diagnostics lists errors, else `compile_error`; any other non-zero exit or signal → `runtime_crash`; Stop → `idle` (not a crash). Diagnostics never change it while you type. 60 s without typing → `warning`; coming back after more than 5 minutes shows a wake-up message (six in the pool) for 5 s. `idle` follows the theme's panel and text colors, the other states keep fixed colors, and `syntax_error` / `runtime_crash` shake. Hidden and silent for Python and ARM64 tabs; `View > Tux Status Monitor` (on by default, saved) hides it everywhere.
+- **`View > Font Size...`** picks the editor size directly: one-click buttons for 10, 12, 13, 14, 16, 18, 20, 24, 28 and 32 (the current size drawn pressed), or type any whole size from 8 to 32. The size is shared by all the fonts and saved; invalid input keeps the prompt open with an error, Cancel changes nothing.
+- **Tux Status Monitor.** A 44 px strip under the bottom panel tabs: an animated 40 × 40 Tux on the right and a two-line message (Liga Comic Mono 14, bold) in an even double frame on the left. Six states with 11 to 13 messages each (`idle`, `success`, `syntax_error`, `compile_error`, `runtime_crash`, `warning`), driven only by real events (`TuxActivityTracker`): exit code 0 → `success`; a failed C/C++ build or Dart exit code 254 → `syntax_error` when Diagnostics lists errors, else `compile_error`; any other non-zero exit or signal → `runtime_crash`; Stop → `idle` (not a crash). Diagnostics never change it while you type. 60 s without typing → `warning`; coming back after more than 5 minutes shows a wake-up message (six in the pool) for 5 s. `idle` follows the theme's panel and text colors, the other states keep fixed colors, and `syntax_error` / `runtime_crash` shake. Hidden and silent for ARM64 tabs; `View > Tux Status Monitor` (on by default, saved) hides it everywhere.
 - **Tux sounds.** Six original retro `.wav` files in `assets/tux_sounds/` (synthesized with Python's `wave` / `math` / `struct`, no third-party audio), played with macOS `afplay` on a state change only (idle only on a wake-up). The speaker button on the strip mutes them; the choice is saved (`tuxSoundMuted`).
 - **Recursive Mono Casual renders its code ligatures** (`calt`, `liga`, `dlig`); Menlo and Monaco keep ligatures off.
 - **New syntax categories in all three schemes:** doc comments (`///` and `/** */` in Dart, `/** */` in C/C++), string interpolation (`$name`, `${expr}`, Python f-strings), annotations (Dart `@override`, Python `@decorator`) apart from preprocessor lines (`#include`, assembler directives, which keep their old color). Test: `test/utils/new_syntax_categories_test.dart`.
@@ -60,7 +46,7 @@ All notable changes to Classic Code Editor are documented here. The format follo
 - **`S` + `D` pressed together moves the caret exactly one character back** (the mirror of `F` + `D`; `D` is shared, the held partner decides). Nothing is added to the text; at the start of a line the step lands on the previous line.
 - **`F` + `D` pressed together moves the caret exactly one character forward.** Nothing is added to the text, the key order does not matter, and it is a physical-key chord (layout- and case-independent), like `J` + `K`. At the end of a line the step lands on the next line.
 - **Live Values has its own toolbar button and `View > Live Values` (checked while open).** It no longer depends on Animate: open it before or during any Debug session (Dart, Python, C, C++) and it shows the variables of the current stop (`LiveValuesController` is shared by the button, the menu and `PanelLayout`). It opens even when the Console and Diagnostics are hidden, keeps the last values after the session ends, and closes only with the button, the menu or its ×. An Animate session still opens it automatically.
-- **Animate: watch the program run line by line.** A new toolbar button (green arrow with motion lines) and *Run > Animate* start a debug session and press Step Into automatically, so the `▶` marker and the paused-line band move through the code in execution order while the Variables panel updates. *Run > Speed* chooses Slow / Normal / Fast (1.2 s / 0.7 s / 0.3 s per line). The button turns into a pause icon while animating; a manual Step, Continue or Stop takes over. Dart, Python, C and C++; not ARM64 assembly. An Animate session is a "watch it run" view: the debugger sidebar stays closed, the Console reads like Run's (`[Compiling C code with clang...]`, `[Running C executable...]`, the program's output, `[Process exited with code: 0]` — no lldb chatter, C/C++), and a **Live Values** pane on the right quarter of the bottom area (it stays with the last values after the animation or the session ends and closes only with its ×) shows the variables of the current frame and, for C/C++, what the function that just returned returned (`add() → 21`). Structs and arrays show their contents (`p = {x = 1, y = 2}`, `arr = {10, 20, 30}`; they used to be empty). The return value is read from the return register right after the step (lldb only reports it for step-out); void and struct returns are not shown, and Dart/Python have no return value yet. Verified against the real debuggers by the opt-in `test/integration/debug_animator_real_test.dart` (`BORLAND_REAL_ANIMATE_TEST=1`).
+- **Animate: watch the program run line by line.** A new toolbar button (green arrow with motion lines) and *Run > Animate* start a debug session and press Step Into automatically, so the `▶` marker and the paused-line band move through the code in execution order while the Variables panel updates. *Run > Speed* chooses Slow / Normal / Fast (3.6 s / 2.1 s / 0.9 s per line). The button turns into a pause icon while animating; a manual Step, Continue or Stop takes over. Dart, Python, C and C++; not ARM64 assembly. An Animate session is a "watch it run" view: the debugger sidebar stays closed, the Console reads like Run's (`[Compiling C code with clang...]`, `[Running C executable...]`, the program's output, `[Process exited with code: 0]` — no lldb chatter, C/C++), and a **Live Values** pane on the right quarter of the bottom area (it stays with the last values after the animation or the session ends and closes only with its ×) shows the variables of the current frame and, for C/C++, what the function that just returned returned (`add() → 21`). Structs and arrays show their contents (`p = {x = 1, y = 2}`, `arr = {10, 20, 30}`; they used to be empty). The return value is read from the return register right after the step (lldb only reports it for step-out); void and struct returns are not shown, and Dart/Python have no return value yet. Verified against the real debuggers by the opt-in `test/integration/debug_animator_real_test.dart` (`BORLAND_REAL_ANIMATE_TEST=1`).
 - **Monaco is back in `View > Font`** (Menlo, Monaco, Recursive Mono Casual). It is the macOS system face, used by name and not bundled. The Persian-glyph row-height drift that got it removed is prevented by the forced strut; it still has no real bold/italic (macOS synthesizes both).
 - **Console font size.** *View > Increase / Decrease / Reset Console Font Size*, and `Cmd` / `Ctrl` + mouse wheel over the Console. The size is separate from the editor's and is saved in `editor_settings.json` (`consoleFontSize`).
 - **Explorer path bar.** The open folder's full path (from `/`) is shown in an editable box under the Explorer header. Typing a folder path and pressing `Enter` opens it (`~` expands to the home folder); a path that is not a folder is refused with a message. Folders typed here are saved in the session like the Open Folder dialog.
@@ -68,8 +54,20 @@ All notable changes to Classic Code Editor are documented here. The format follo
 - **Open Folder button in the Explorer header**, always visible when a folder is open.
 
 ### Changed
+- Live Values docks in the bottom area or floats; a click on a Call Stack row opens its line.
+- Editor tabs share one width, shrink and then scroll; the File Explorer and bottom area can be collapsed.
+- Nested brackets are colored by depth; wrapped lines hang-indent.
+- A taller top bar, larger menu text and a ladybug Debug button.
+- **Bold brackets** `( ) [ ] { }` at editor sizes 11 to 16.
+- String interpolation marks (`$`, `${ }`, f-string `{ }`) have their own color.
+- **Larger chrome text in every theme:** menu bar titles and the File Explorer (title, path bar, file names, folder arrows) are one size up.
+- **Hand Drawn:** the toolbar has the window color and the editor tab strip is blue-green; the Console's text is 1 px larger with taller buttons; the File Explorer paper is wider, with larger punched holes and no wire rings.
+- **Ruled paper:** the printed lines sit a little lower for Menlo, Monaco and Recursive Mono Casual, so the text stands midway between them.
+- **Chalkboard:** more room between the editor tabs, the bottom panel tabs and the Console buttons; a taller menu bar.
+- **Neon Concrete:** a light blue (`#DCE7FA`) editor and Console background.
+- **Sketchbook:** light blue File Explorer, Console frame, status bar and editor tab strip.
+- **Quest:** a dark green shade along the top of the toolbar and more room in the Console title band.
 - **Graphics improvements** across the editor, gutter, status bar, panels and themes.
-- **Larger names on the menu bar** (14 px).
 - **Fira Code is the default editor font.** A fresh install, an old settings file without a font, or an unknown/corrupt value now opens in Fira Code instead of Menlo (`EditorFontFamily.defaultFamily`). Menlo stays in `View > Font` and remains the last-resort fallback for glyphs a bundled face lacks.
 - **Comic Mono was replaced by Liga Comic Mono** for the Tux messages; the same family is now also an editor font. `ComicMono*.ttf` and `LICENSE_COMIC_MONO.txt` were removed.
 - **Numbers, operators and brackets are never bold**, in any scheme, theme or font (Recursive Mono Casual resolved Standard's `w600` numbers to its Bold face). Only `main` and its own `( )` / `{ }` stay bold.
@@ -83,6 +81,18 @@ All notable changes to Classic Code Editor are documented here. The format follo
 - **Editor tabs are taller.** The tab height is 34 px (the tab bar 36 px), with a larger file name, `×`, and `+` button. The unsaved-changes `*` is drawn larger than the file name.
 
 ### Fixed
+- **ARM64 Step Over** ran the whole program before a local label; **Step Out** in `_main` hung the session.
+- Debug stops were lost after output without a newline; `char *` shows its text; Dart breakpoints set before Debug are hit.
+- The selection highlight has the same height as the current-line band, in every font and size.
+- A missing `)` no longer stops `{ }` from highlighting its partner.
+- **Tux** reports the same way in Run and Debug, covers Python, reads the kind of error
+  from the compiler's output, shows compiler warnings, and no longer calls a waiting or
+  debugged program idle.
+- A seek to the very end of a song now moves on; Play after Pause no longer shows as stopped
+  after an older error. A C `abort()` / `assert` in the debugger is shown on the calling line.
+- The Memory tab headings have their own color; panel animations were reassigned by theme.
+- A plain `int` leads `int8_t` and friends inside a `for` header.
+- No automatic completion inside quotes.
 - **Python programs looked hung in the Console.** Run started `python3` without `-u`; the Console is a pipe, so Python block-buffered every `print` and a menu printed before `sys.stdin.readline()` (or a prompt with `end=""`) never appeared. Run now starts `python3 -u` (`pythonRunArguments`), as the Python debugger already did. Test: `test/services/language_runner_stdin_prompt_test.dart` runs a real menu program and asserts the prompt arrives before `sendInput`.
 - **Switching to a tab of another language threw "setState() called during build".** The editor applied the new tab's text inside `didUpdateWidget`; moving the caret notified the status bar (`Ln/Col`) and clearing an empty file's breakpoints notified `PanelLayout` in the middle of the build. Those outward notifications now run right after the frame (`_outsideBuild`); the text itself still switches at once. Regression test: `test/ui/editor/editor_language_switch_rebuild_test.dart`.
 - **C/C++ prompts only appeared after the program exited.** Run hands the program a **pipe**, and C stdio fully buffers a pipe, so `printf("Enter two numbers: ")` (no newline) reached the Console only when the process ended — the Console looked hung while the program sat in `scanf`. `_runC` / `_runCpp` now compile a tiny helper (`ide_unbuffer.c` / `ide_unbuffer.cpp`, an `__attribute__((constructor))` that calls `setvbuf(stdout, NULL, _IONBF, 0)`) as a **second** translation unit next to the user's file, so stdout is unbuffered before `main`. The user's source is never modified or prepended to, so a compile error still names its own line. Tests: `test/services/language_runner_stdin_prompt_test.dart` drives the real `clang`/`clang++` (skipped when absent) and asserts the prompt arrives before `sendInput`, `4 5` produces `20`, exit code 0, and `main.c:3:` is still the reported line for a broken line 3.

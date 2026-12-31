@@ -84,17 +84,12 @@ enum TuxState {
     "AI didn't just replace developers. It also let people like you become one!",
   ]),
 
-  /// Compiler warnings, or no typing for a while.
+  /// Compiler warnings, or (with [idleTimeoutMessages]) no typing for a while.
   warning('warning', 0xFFB8860B, 0xFF000000, <String>[
-    'Typed two lines and exhausted? Take a break, hero!',
     "I'll pretend I didn't see that warning.",
     'Unused variable... lonely forever.',
-    'Hello? Anybody still coding?',
-    'Going to sleep... Zzz...',
     'Technical debt is growing...',
     'Warnings today, mystery bugs tomorrow morning.',
-    'Still thinking, or did you fall asleep?',
-    'Your progress bar is moving backwards!',
     "Coffee won't fix your code. Probably.",
     'Warnings are just bugs wearing formal clothes!',
   ]);
@@ -112,6 +107,15 @@ enum TuxState {
 
   /// The messages one is picked from at random.
   final List<String> messages;
+
+  /// Shown (in the [warning] state) when nothing was typed for a while.
+  static const List<String> idleTimeoutMessages = <String>[
+    'Typed two lines and exhausted? Take a break, hero!',
+    'Hello? Anybody still coding?',
+    'Going to sleep... Zzz...',
+    'Still thinking, or did you fall asleep?',
+    'Your progress bar is moving backwards!',
+  ];
 
   /// Shown (in the [idle] state) for the first seconds after the user comes
   /// back from a long idle timeout.

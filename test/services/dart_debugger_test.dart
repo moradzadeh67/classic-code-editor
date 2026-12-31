@@ -29,6 +29,40 @@ void main() {
       expect(debugger.callStack, isEmpty);
     });
 
+    test('a breakpoint condition answer maps to stop, resume or error', () {
+      Map<String, dynamic> ref(String kind, {String? value}) => {
+        'type': '@Instance',
+        'kind': kind,
+        'valueAsString': ?value,
+      };
+
+      expect(
+        DartDebugger.dartConditionVerdict(
+          ref('Bool', value: 'true'),
+          null,
+        ).outcome,
+        DartConditionOutcome.stop,
+      );
+      expect(
+        DartDebugger.dartConditionVerdict(
+          ref('Bool', value: 'false'),
+          null,
+        ).outcome,
+        DartConditionOutcome.resume,
+      );
+      final notBool = DartDebugger.dartConditionVerdict(
+        ref('Int', value: '3'),
+        null,
+      );
+      expect(notBool.outcome, DartConditionOutcome.error);
+      expect(notBool.message, 'it is not a bool');
+      final failed = DartDebugger.dartConditionVerdict(<String, dynamic>{
+        'type': '@Error',
+        'message': 'NoSuchMethodError: x',
+      }, null);
+      expect(failed.message, 'NoSuchMethodError: x');
+    });
+
     test('startDebugging transitions to running', () async {
       await debugger.startDebugging(
         '/tmp/borland_does_not_exist.dart',

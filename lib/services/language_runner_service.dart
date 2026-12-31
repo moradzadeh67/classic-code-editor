@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/language_config.dart';
+import '../utils/sanitizer_report.dart';
 import 'file_service.dart';
 import 'tool_path_resolver.dart';
 
@@ -27,6 +28,23 @@ List<String> pythonRunArguments(String scriptPath) => <String>[
   '-u',
   scriptPath,
 ];
+
+/// Extra compiler flags of `Run with Memory Check`: AddressSanitizer and
+/// UndefinedBehaviorSanitizer, with frame pointers and line numbers for the
+/// report. Apple's ASan does not check leaks, so none are promised.
+const List<String> kMemoryCheckFlags = <String>[
+  '-g',
+  '-O1',
+  '-fno-omit-frame-pointer',
+  '-fsanitize=address,undefined',
+];
+
+/// Most program output kept for the sanitizer report of a checked run.
+const int kMemoryCaptureLimit = 200000;
+
+/// How long a checked run waits for stdout and stderr to close after the
+/// process has exited, so a stream that never closes cannot hang the Console.
+const Duration kMemoryStreamGrace = Duration(seconds: 2);
 
 const String kStdoutUnbufferSource = '''
 #include <stdio.h>
@@ -52,7 +70,24 @@ class LanguageRunnerService extends ChangeNotifier {
   int? _exitCode;
   String _preferredLanguage = 'Auto';
 
+  /// The sanitizer summary of the last `Run with Memory Check`, or null.
+  SanitizerSummary? _memoryReport;
+  String? _memoryReportPath;
+
+  /// The name of the tab being run when it has no path yet, so the memory
+  /// check link can still find it.
+  String? _unsavedTabName;
+
+  /// Set by [stopExecution]: a run the user stopped reports no memory check.
+  bool _stoppedByUser = false;
+
   Stream<String> get outputStream => _outputController.stream;
+
+  /// The summary of the last checked run, null when it was clean or not run.
+  SanitizerSummary? get memoryReport => _memoryReport;
+
+  /// The file that the checked run executed, for the Console's link.
+  String? get memoryReportPath => _memoryReportPath;
 
   /// Emits whenever the Console should be emptied (before a new run starts).
   Stream<void> get clearStream => _clearController.stream;
@@ -85,6 +120,10 @@ class LanguageRunnerService extends ChangeNotifier {
   /// `[Running C++ ...]` banner that belongs to it — can never sit above the new
   /// program's output, even when the language changed in between.
   void clearConsole() {
+    final hadReport = _memoryReport != null;
+    _memoryReport = null;
+    _memoryReportPath = null;
+    if (hadReport) notifyListeners();
     if (!_clearController.isClosed) {
       _clearController.add(null);
     }
@@ -94,10 +133,14 @@ class LanguageRunnerService extends ChangeNotifier {
   /// read, so the shell can save an edited Python file first.
   Future<void> Function()? beforeRun;
 
-  Future<void> runActiveFile(FileService fileService) async {
+  Future<void> runActiveFile(
+    FileService fileService, {
+    bool memoryCheck = false,
+  }) async {
     await beforeRun?.call();
     final tab = fileService.activeTab;
     final content = tab?.content ?? fileService.fileContent;
+    _unsavedTabName = tab?.filePath == null ? tab?.fileName : null;
     if (content.isNotEmpty) {
       // The tab's own choice, not an app-wide one: another tab's dropdown
       // value can never be applied to this buffer.
@@ -105,6 +148,7 @@ class LanguageRunnerService extends ChangeNotifier {
         tab?.filePath ?? fileService.currentFilePath,
         content,
         preferredLanguage: tab?.languageOverride ?? 'Auto',
+        memoryCheck: memoryCheck,
       );
     }
   }
@@ -196,10 +240,15 @@ class LanguageRunnerService extends ChangeNotifier {
 
   /// Executes code for the given [filePath] and [content].
   /// Supports Dart, Python, C, and C++.
+  ///
+  /// With [memoryCheck] (C and C++ only) the program is built with
+  /// AddressSanitizer and UBSan, and its output is parsed afterwards into
+  /// [memoryReport]. A normal run is unchanged.
   Future<void> runCode(
     String? filePath,
     String content, {
     String? preferredLanguage,
+    bool memoryCheck = false,
   }) async {
     debugPrint('=== LanguageRunnerService.runCode called ===');
     debugPrint('File path: $filePath, content length: ${content.length}');
@@ -209,8 +258,10 @@ class LanguageRunnerService extends ChangeNotifier {
       return;
     }
 
-    // A new run starts from a clean Console (see [clearConsole]).
+    // A new run starts from a clean Console (see [clearConsole]), which also
+    // drops the previous memory report.
     clearConsole();
+    _stoppedByUser = false;
 
     // A buffer whose content clearly belongs to another language is never
     // compiled or run: one line instead of a compiler shouting at foreign text.
@@ -231,11 +282,17 @@ class LanguageRunnerService extends ChangeNotifier {
       return;
     }
 
+    final config = resolution.language;
+    final memory = _memoryRunFor(config, filePath, memoryCheck: memoryCheck);
+    if (memoryCheck && memory == null) {
+      _outputController.add('[Memory check is for C and C++ only.]\n');
+      return;
+    }
+
     _isRunning = true;
     _exitCode = null;
     notifyListeners();
 
-    final config = resolution.language;
     debugPrint('Using language config: ${config.displayName}');
 
     Directory? tempDir;
@@ -250,10 +307,10 @@ class LanguageRunnerService extends ChangeNotifier {
           await _runPython(tempDir, filePath, content);
           break;
         case '.c':
-          await _runC(tempDir, content);
+          await _runC(tempDir, content, memory: memory);
           break;
         case '.cpp':
-          await _runCpp(tempDir, content);
+          await _runCpp(tempDir, content, memory: memory);
           break;
         case '.s':
           await _runAsm(tempDir, content);
@@ -373,7 +430,29 @@ class LanguageRunnerService extends ChangeNotifier {
     await _listenToProcess(_process!);
   }
 
-  Future<void> _runC(Directory tempDir, String content) async {
+  /// The checked run for [config], or null when no check applies (a normal run,
+  /// or a language other than C and C++).
+  _MemoryRun? _memoryRunFor(
+    LanguageConfig config,
+    String? filePath, {
+    required bool memoryCheck,
+  }) {
+    if (!memoryCheck) return null;
+    switch (config.extension) {
+      case '.c':
+        return _MemoryRun('main.c', filePath ?? _unsavedTabName);
+      case '.cpp':
+        return _MemoryRun('main.cpp', filePath ?? _unsavedTabName);
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _runC(
+    Directory tempDir,
+    String content, {
+    _MemoryRun? memory,
+  }) async {
     final clangExec = await _findExecutable('clang');
 
     final sourceFile = File('${tempDir.path}/main.c');
@@ -390,7 +469,13 @@ class LanguageRunnerService extends ChangeNotifier {
     try {
       final compileProcess = await Process.run(
         clangExec,
-        ['-o', execFile, sourceFile.path, unbufferFile.path],
+        [
+          if (memory != null) ...kMemoryCheckFlags,
+          '-o',
+          execFile,
+          sourceFile.path,
+          unbufferFile.path,
+        ],
         workingDirectory: tempDir.path,
         environment: await _childEnvironment(),
       );
@@ -425,10 +510,14 @@ class LanguageRunnerService extends ChangeNotifier {
       includeParentEnvironment: true,
     );
 
-    await _listenToProcess(_process!);
+    await _listenToProcess(_process!, memory: memory);
   }
 
-  Future<void> _runCpp(Directory tempDir, String content) async {
+  Future<void> _runCpp(
+    Directory tempDir,
+    String content, {
+    _MemoryRun? memory,
+  }) async {
     final clangCppExec = await _findExecutable('clang++');
 
     final sourceFile = File('${tempDir.path}/main.cpp');
@@ -443,7 +532,14 @@ class LanguageRunnerService extends ChangeNotifier {
     try {
       final compileProcess = await Process.run(
         clangCppExec,
-        ['-std=c++17', '-o', execFile, sourceFile.path, unbufferFile.path],
+        [
+          '-std=c++17',
+          if (memory != null) ...kMemoryCheckFlags,
+          '-o',
+          execFile,
+          sourceFile.path,
+          unbufferFile.path,
+        ],
         workingDirectory: tempDir.path,
         environment: await _childEnvironment(),
       );
@@ -478,7 +574,7 @@ class LanguageRunnerService extends ChangeNotifier {
       includeParentEnvironment: true,
     );
 
-    await _listenToProcess(_process!);
+    await _listenToProcess(_process!, memory: memory);
   }
 
   Future<bool> _isAppleSilicon() async {
@@ -552,30 +648,82 @@ class LanguageRunnerService extends ChangeNotifier {
     await _listenToProcess(_process!);
   }
 
-  Future<int> _listenToProcess(Process process) async {
-    process.stdout.transform(const Utf8Decoder(allowMalformed: true)).listen((
-      output,
-    ) {
-      _outputController.add(output);
-    });
+  /// Streams the process to the Console. A checked run ([memory] set) also keeps
+  /// a bounded copy of the output and parses it once both streams are closed.
+  Future<int> _listenToProcess(Process process, {_MemoryRun? memory}) async {
+    final captured = StringBuffer();
+    final stdoutDone = Completer<void>();
+    final stderrDone = Completer<void>();
 
-    process.stderr.transform(const Utf8Decoder(allowMalformed: true)).listen((
-      output,
-    ) {
-      _outputController.add(output);
-    });
+    void capture(String output) {
+      if (memory == null) return;
+      final room = kMemoryCaptureLimit - captured.length;
+      if (room <= 0) return;
+      captured.write(output.length > room ? output.substring(0, room) : output);
+    }
+
+    process.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(
+          (output) {
+            _outputController.add(output);
+            capture(output);
+          },
+          onDone: () {
+            if (!stdoutDone.isCompleted) stdoutDone.complete();
+          },
+        );
+
+    process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(
+          (output) {
+            _outputController.add(output);
+            capture(output);
+          },
+          onDone: () {
+            if (!stderrDone.isCompleted) stderrDone.complete();
+          },
+        );
 
     final code = await process.exitCode;
+    if (!_stoppedByUser) {
+      // The last error lines may still be in the pipes, and the exit line must
+      // come after them: wait for both to close, but never longer than the
+      // grace period.
+      await Future.wait<void>([stdoutDone.future, stderrDone.future])
+          .timeout(kMemoryStreamGrace, onTimeout: () => const <void>[]);
+    }
     _exitCode = code;
     _outputController.add('\n[Process exited with code: $_exitCode]\n');
     _isRunning = false;
     notifyListeners();
+    if (memory != null && !_stoppedByUser) {
+      _finishMemoryCheck(memory, captured.toString());
+    }
     return code;
+  }
+
+  /// Parses the output of a checked run: a summary for the Console link, or
+  /// the one clean line when the sanitizers reported nothing.
+  void _finishMemoryCheck(_MemoryRun memory, String output) {
+    final summary = parseSanitizerReport(
+      output,
+      sourceFileName: memory.sourceName,
+    );
+    if (summary == null) {
+      _outputController.add('[Memory check: no errors found]\n');
+      return;
+    }
+    _memoryReport = summary;
+    _memoryReportPath = memory.path;
+    notifyListeners();
   }
 
   /// Stops the currently running execution process if active.
   void stopExecution() {
     if (_process != null && _isRunning) {
+      _stoppedByUser = true;
       _process!.kill();
       _isRunning = false;
       _outputController.add('\n[Process stopped by user]\n');
@@ -590,4 +738,13 @@ class LanguageRunnerService extends ChangeNotifier {
     _clearController.close();
     super.dispose();
   }
+}
+
+/// One checked run: the file name the sanitizer report cites (`main.c` or
+/// `main.cpp`) and the file the user ran, for the Console's link.
+class _MemoryRun {
+  const _MemoryRun(this.sourceName, this.path);
+
+  final String sourceName;
+  final String? path;
 }

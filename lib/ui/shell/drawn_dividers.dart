@@ -21,9 +21,10 @@ class DrawnDividerPainter extends CustomPainter {
   /// The [CustomPaint] that uses this painter.
   final GlobalKey host;
 
-  /// The vertical splitters, and the horizontal one they run down into.
+  /// The vertical splitters, and the horizontal one they run down into. Only
+  /// those on screen: one that is leaving the tree cannot be asked where it is.
   final List<GlobalKey> columns;
-  final GlobalKey row;
+  final GlobalKey? row;
   final Color fill;
   final Color ink;
 
@@ -44,7 +45,9 @@ class DrawnDividerPainter extends CustomPainter {
 
     // Centered in the space seen: the panels above cast their shadow into the
     // gap, and the tabs below stand a little clear of it.
-    final across = rectOf(row)?.shift(const Offset(0, 2));
+    final across = (row == null ? null : rectOf(row!))?.shift(
+      const Offset(0, 2),
+    );
     final strips = <Rect>[?across];
     for (final key in columns) {
       final strip = rectOf(key);
@@ -152,9 +155,10 @@ class StitchedDividerPainter extends CustomPainter {
   /// The [CustomPaint] that uses this painter.
   final GlobalKey host;
 
-  /// The vertical splitters, and the horizontal one they run down into.
+  /// The vertical splitters, and the horizontal one they run down into. Only
+  /// those on screen: one that is leaving the tree cannot be asked where it is.
   final List<GlobalKey> columns;
-  final GlobalKey row;
+  final GlobalKey? row;
   final Color leather;
   final Color thread;
   final Color brass;
@@ -176,7 +180,9 @@ class StitchedDividerPainter extends CustomPainter {
     }
 
     // Centered in the space seen: the panels cast their shadow into the gap.
-    final across = rectOf(row)?.shift(const Offset(0, 1));
+    final across = (row == null ? null : rectOf(row!))?.shift(
+      const Offset(0, 1),
+    );
     final junctions = <Offset>[];
     for (final key in columns) {
       final strip = rectOf(key);
@@ -224,7 +230,7 @@ class StitchedDividerPainter extends CustomPainter {
 
     _drawRivet(canvas, from + along * _rivet);
     // A strip that runs into the row gets its rivet at the junction instead.
-    if (from.dy == to.dy || row.currentContext == null) {
+    if (from.dy == to.dy || row?.currentContext == null) {
       _drawRivet(canvas, to - along * _rivet);
     }
   }

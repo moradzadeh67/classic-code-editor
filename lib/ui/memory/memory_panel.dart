@@ -258,7 +258,7 @@ class _Results extends StatelessWidget {
     final widgets = <Widget>[];
     if (own.isNotEmpty) {
       widgets.add(const SizedBox(height: 8));
-      widgets.add(Text('Largest in your file', style: PanelText.columnHeader));
+      widgets.add(Text('Largest in your file', style: MemoryStyle.headingText));
       for (final symbol in own) {
         final section = sectionOf(symbol.type);
         final line = symbol.line;
@@ -286,7 +286,7 @@ class _Results extends StatelessWidget {
     if (other.isNotEmpty) {
       widgets.add(const SizedBox(height: 8));
       widgets.add(
-        Text('Runtime, libraries and headers', style: PanelText.columnHeader),
+        Text('Runtime, libraries and headers', style: MemoryStyle.headingText),
       );
       for (final symbol in other) {
         widgets.add(
@@ -419,7 +419,7 @@ class _MemoryBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: PanelText.columnHeader),
+        Text(label, style: MemoryStyle.headingText),
         Text(
           '$used / $total bytes   ${percent.toStringAsFixed(1)} %   $word',
           style: PanelText.body,

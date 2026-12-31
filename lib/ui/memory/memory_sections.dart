@@ -6,6 +6,7 @@ import '../../services/theme_service.dart';
 import '../../utils/c_heap_calls.dart';
 import '../../utils/struct_layout.dart';
 import '../retro/panel_text.dart';
+import 'memory_style.dart';
 
 /// The three sections under the symbol lists of a successful measurement: the
 /// stack per function, the heap calls and the struct layouts.
@@ -184,7 +185,7 @@ class MemorySections extends StatelessWidget {
   Widget _structTitle(StructLayout layout) => Text(
     '${layout.name}: ${layout.size} bytes, '
     '${layout.holeBytes} bytes of holes',
-    style: PanelText.columnHeader,
+    style: MemoryStyle.headingText,
   );
 
   /// One member, hole or padding: offset, size and text, indented by depth.
@@ -210,7 +211,7 @@ class MemorySections extends StatelessWidget {
   static const Widget _gap = SizedBox(height: 8);
 
   static Widget _header(String text) =>
-      Text(text, style: PanelText.columnHeader);
+      Text(text, style: MemoryStyle.headingText);
 }
 
 /// A row that jumps on click when [onTap] is set and is inert otherwise.

@@ -475,6 +475,8 @@ class MusicService extends ChangeNotifier {
       await _guard(_backend.pause);
       _setPlaying(false);
     } else if (_loaded) {
+      // An older message, e.g. about a folder, says nothing about this play.
+      _error = null;
       await _guard(_backend.play);
       _setPlaying(_error == null);
     } else {

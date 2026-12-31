@@ -6,29 +6,31 @@ import 'tux_status_service.dart';
 
 /// Turns real editor events into Tux states.
 ///
-/// The shell forwards three kinds of events and nothing else; every rule about
-/// *which* state they mean lives here. **Only a Run decides a result**: while
-/// the user is still writing, an unfinished line is not an error yet.
+/// The shell forwards four kinds of events and nothing else; every rule about
+/// *which* state they mean lives here. **Only a Run or a debug session decides
+/// a result**: while the user is still writing, an unfinished line is not an
+/// error yet.
 ///
-/// * **Runner output** ([attachRunnerOutput]) - the banners
-///   `LanguageRunnerService` already prints:
-///   * `[Compilation failed with code N]` (C, C++), or
-///     `[Process exited with code: 254]` after `[Running Dart...]` (`dart run`
-///     exits 254 when the program does not compile) -> [TuxState.syntaxError]
-///     when the Diagnostics panel lists errors for the document, else
-///     [TuxState.compileError];
-///   * `[Process exited with code: 0]` -> [TuxState.success];
-///   * any other exit code (an exception, `exit(1)`, a signal such as
-///     SIGSEGV) -> [TuxState.runtimeCrash];
-///   * `[Process stopped by user]` -> [TuxState.idle], and the exit line the
-///     kill produces right after it is ignored: Stop is not a crash.
-///   * Python and ARM64 runs are ignored: the monitor is not shown for those
-///     languages.
-/// * **Diagnostics** ([reportDiagnostics]) - only *remembered*, never shown on
-///   their own; a failed run reads them to tell a syntax error from another
-///   build failure.
+/// * **Console output** ([attachRunnerOutput]) - the banners and compiler or
+///   interpreter messages of `LanguageRunnerService` and the debuggers:
+///   * C / C++: a failed build is [TuxState.syntaxError] when clang reports a
+///     parse error, else [TuxState.compileError]. A program that ends with 0
+///     is [TuxState.success], or [TuxState.warning] when the build printed
+///     warnings, or [TuxState.runtimeCrash] when UBSan reported an error;
+///   * Dart: exit code 254 means it did not compile (syntax or compile error,
+///     from the compiler's message). A clean run is a warning when the
+///     Diagnostics panel lists warnings ([reportDiagnostics]);
+///   * Python: `SyntaxError`, `IndentationError` and `TabError` are syntax
+///     errors, every other failure a crash;
+///   * any other exit code, or a debug stop on a signal or memory fault, is
+///     [TuxState.runtimeCrash];
+///   * Stop is [TuxState.idle]; it is not a crash;
+///   * ARM64 runs are ignored: the monitor is not shown for assembly.
+/// * **Busy** ([reportBusy]) - a program is running or being debugged: the
+///   idle timer is off until it ends.
 /// * **Typing** ([reportTyping]) - restarts the [idleTimeout]; when it fires
-///   the state becomes [TuxState.warning]. Typing again goes back to
+///   the state becomes [TuxState.warning] with one of
+///   [TuxState.idleTimeoutMessages]. Typing again goes back to
 ///   [TuxState.idle] from any other state: the user is working on it.
 /// * **Waking up** - when the idle-timeout warning has lasted more than
 ///   [longIdle], the first keystroke shows [TuxState.idle] with one of
@@ -67,12 +69,42 @@ class TuxActivityTracker {
   final DateTime Function() _now;
   final Random _random;
 
+  /// The end of a run (`Process exited`) or of a debug session.
   static final RegExp _exitLine = RegExp(
-    r'\[Process exited with code: (-?\d+)\]',
+    r'^\[(?:Process exited with code:|(?:C|C\+\+) program exited with code|'
+    r'(?:Dart|Python) debugging session ended \(exit code) (-?\d+)\)?\]',
+  );
+
+  static final RegExp _debugStopped = RegExp(
+    r'^\[(?:C|C\+\+|Dart|Python) debugging stopped\]',
+  );
+
+  /// lldb stop reasons 5 (signal) and 6 (memory or other exception).
+  static final RegExp _debugCrash = RegExp(r'^\[Paused at .*:\d+ \([56]\)\]');
+
+  static final RegExp _clangSyntax = RegExp(
+    r'error: (?:expected |extraneous |missing terminating|unterminated )',
+  );
+  static final RegExp _clangWarning = RegExp(r'\bwarning: ');
+  static final RegExp _dartSyntax = RegExp(
+    r"Error: (?:Expected |Can't find '|String starting with|Unterminated|"
+    r'Unexpected token)',
+  );
+  static final RegExp _pythonSyntax = RegExp(
+    r'^(?:SyntaxError|IndentationError|TabError):',
+    multiLine: true,
+  );
+
+  /// An UBSan report in a checked run, which still ends with exit code 0.
+  static final RegExp _ubsanError = RegExp(
+    r'main\.c(?:pp)?:\d+:\d+: runtime error: ',
   );
 
   /// `dart run` exit code for a program that failed to compile.
   static const int dartCompileErrorExitCode = 254;
+
+  /// Most output kept to classify one run; the end of it matters most.
+  static const int _outputLimit = 100000;
 
   StreamSubscription<String>? _runnerSubscription;
   Timer? _idleTimer;
@@ -81,17 +113,22 @@ class TuxActivityTracker {
   /// When the current idle-timeout warning appeared.
   DateTime? _idleWarningSince;
 
-  bool _runIsDart = false;
+  _RunKind _run = _RunKind.ignored;
+  bool _debugRun = false;
   bool _stoppedByUser = false;
+  bool _busy = false;
 
-  /// Whether the current run is in a language the monitor does not cover.
-  bool _ignoredRun = false;
+  /// Compiler or program output since the last banner.
+  String _output = '';
+
+  /// Whether the build of the current C / C++ run printed warnings.
+  bool _buildWarnings = false;
 
   /// Whether the current [TuxState.warning] came from the idle timer.
   bool _idleWarning = false;
 
-  /// Error count of the active document, as the Diagnostics panel shows it.
-  int _errors = 0;
+  /// Warning count of the active document, as the Diagnostics panel shows it.
+  int _warnings = 0;
 
   /// Listens to the runner's Console stream. Replaces any earlier stream.
   void attachRunnerOutput(Stream<String> output) {
@@ -100,61 +137,118 @@ class TuxActivityTracker {
   }
 
   void _onRunnerOutput(String chunk) {
-    if (chunk.contains('[Running Python') ||
-        chunk.contains('[Compiling ARM64') ||
-        chunk.contains('[Running ARM64')) {
-      _ignoredRun = true;
-      _stoppedByUser = false;
-      return;
-    }
-    if (chunk.contains('[Running Dart...]')) {
-      _ignoredRun = false;
-      _runIsDart = true;
-      _stoppedByUser = false;
-    } else if (chunk.contains('[Running ') || chunk.contains('[Compiling ')) {
-      _ignoredRun = false;
-      _runIsDart = false;
-      _stoppedByUser = false;
-    }
-    if (_ignoredRun) return;
+    final line = chunk.trimLeft();
+    if (_readStartBanner(line)) return;
+    if (_run == _RunKind.ignored) return;
 
-    if (chunk.contains('[Process stopped by user]')) {
+    if (line.startsWith('[Process stopped by user]')) {
       _stoppedByUser = true;
-      _set(TuxState.idle);
+      _finish(TuxState.idle);
+      return;
+    }
+    if (_debugStopped.hasMatch(line)) {
+      _finish(TuxState.idle);
+      return;
+    }
+    if (line.startsWith('[Compilation failed with code')) {
+      _finish(
+        _clangSyntax.hasMatch(_output)
+            ? TuxState.syntaxError
+            : TuxState.compileError,
+      );
+      return;
+    }
+    if (_debugCrash.hasMatch(line)) {
+      _finish(TuxState.runtimeCrash);
       return;
     }
 
-    if (chunk.contains('[Compilation failed with code')) {
-      _set(_buildFailure());
+    final exit = _exitLine.firstMatch(line);
+    if (exit != null) {
+      if (_stoppedByUser) {
+        // The exit code of the kill Stop just sent.
+        _stoppedByUser = false;
+        return;
+      }
+      _finish(_resultOf(int.parse(exit.group(1)!)));
       return;
     }
 
-    final exit = _exitLine.firstMatch(chunk);
-    if (exit == null) return;
-    if (_stoppedByUser) {
-      // The exit code of the kill Stop just sent.
-      _stoppedByUser = false;
-      return;
-    }
-    final code = int.parse(exit.group(1)!);
-    if (code == 0) {
-      _set(TuxState.success);
-    } else if (_runIsDart && code == dartCompileErrorExitCode) {
-      _set(_buildFailure());
-    } else {
-      _set(TuxState.runtimeCrash);
+    // Debuggers send single lines without the newline.
+    _output += _debugRun ? '$chunk\n' : chunk;
+    if (_output.length > _outputLimit) {
+      _output = _output.substring(_output.length - _outputLimit);
     }
   }
 
-  /// A build that failed: a syntax error when the document has diagnostic
-  /// errors, any other build failure otherwise.
-  TuxState _buildFailure() =>
-      _errors > 0 ? TuxState.syntaxError : TuxState.compileError;
+  /// Handles the banner that opens a build, a run or a debug session.
+  bool _readStartBanner(String line) {
+    final compiling = line.startsWith('[Compiling ');
+    final running = line.startsWith('[Running ');
+    final debugging = line.startsWith('[Debugging ');
+    if (!compiling && !running && !debugging) return false;
 
-  /// Reports the active document's diagnostic counts. They are remembered for
-  /// the next run and never change the state by themselves.
-  void reportDiagnostics({required int errors, required int warnings}) {
-    _errors = errors;
+    if (line.contains('ARM64')) {
+      _run = _RunKind.ignored;
+    } else if (line.contains('Dart')) {
+      _run = _RunKind.dart;
+    } else if (line.contains('Python')) {
+      _run = _RunKind.python;
+    } else {
+      // C and C++, including the debugger's `[Compiling with clang...]`,
+      // which the assembly debugger prints too.
+      _run = status.enabled ? _RunKind.c : _RunKind.ignored;
+    }
+    // What the build printed decides the warnings of the run that follows.
+    _buildWarnings = !compiling && _clangWarning.hasMatch(_output);
+    _output = '';
+    _stoppedByUser = false;
+    _debugRun = debugging || line.startsWith('[Compiling with ');
+    if (_run != _RunKind.ignored) _idleTimer?.cancel();
+    return true;
+  }
+
+  /// What a program that ended with [code] means.
+  TuxState _resultOf(int code) {
+    if (code == 0) {
+      if (_run == _RunKind.c && _ubsanError.hasMatch(_output)) {
+        return TuxState.runtimeCrash;
+      }
+      final warned =
+          (_run == _RunKind.c && _buildWarnings) ||
+          (_run == _RunKind.dart && _warnings > 0);
+      return warned ? TuxState.warning : TuxState.success;
+    }
+    if (_run == _RunKind.dart && code == dartCompileErrorExitCode) {
+      return _dartSyntax.hasMatch(_output)
+          ? TuxState.syntaxError
+          : TuxState.compileError;
+    }
+    if (_run == _RunKind.python && _pythonSyntax.hasMatch(_output)) {
+      return TuxState.syntaxError;
+    }
+    return TuxState.runtimeCrash;
+  }
+
+  /// Shows the result of a run; the idle timeout counts from here.
+  void _finish(TuxState state) {
+    _set(state);
+    _restartIdleTimer();
+  }
+
+  /// Reports the active document's warning count. It is remembered for the next
+  /// Dart run and never changes the state by itself.
+  void reportDiagnostics({required int warnings}) {
+    _warnings = warnings;
+  }
+
+  /// Reports whether a program is running or being debugged. Nobody is idle
+  /// while waiting for, or stepping through, their own program.
+  void reportBusy(bool busy) {
+    if (busy == _busy) return;
+    _busy = busy;
+    if (busy && _idleWarning) _set(TuxState.idle);
+    _restartIdleTimer();
   }
 
   /// Reports a keystroke in the editor.
@@ -183,11 +277,13 @@ class TuxActivityTracker {
 
   void _restartIdleTimer() {
     _idleTimer?.cancel();
+    if (_busy) return;
     _idleTimer = Timer(idleTimeout, _onIdleTimeout);
   }
 
   void _onIdleTimeout() {
-    _set(TuxState.warning);
+    const pool = TuxState.idleTimeoutMessages;
+    _set(TuxState.warning, message: pool[_random.nextInt(pool.length)]);
     _idleWarning = true;
     _idleWarningSince = _now();
   }
@@ -208,3 +304,6 @@ class TuxActivityTracker {
     unawaited(_runnerSubscription?.cancel());
   }
 }
+
+/// The language of the run being reported; [ignored] is not covered.
+enum _RunKind { c, dart, python, ignored }

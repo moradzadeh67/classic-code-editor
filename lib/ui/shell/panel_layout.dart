@@ -5,6 +5,8 @@ import 'package:flutter_code_editor/flutter_code_editor.dart';
 
 import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
+import '../../services/shortcut_service.dart';
+import '../../utils/shortcut_registry.dart';
 import '../../services/dart_runner_service.dart';
 import '../../services/analyzer_service.dart';
 import '../../services/diagnostics_source.dart';
@@ -29,6 +31,7 @@ import '../debugger/live_values_panel.dart';
 import '../debugger/watch_panel.dart';
 import '../memory/memory_panel.dart';
 import '../explorer/file_explorer_panel.dart';
+import '../fx/panel_fx.dart';
 import '../player/player_strip.dart';
 import '../player/player_view.dart';
 import '../player/visualizer_box.dart';
@@ -146,6 +149,14 @@ class PanelLayout extends StatefulWidget {
   /// clicked. Null keeps the rows inert.
   final void Function(int line)? onMemoryGoToLine;
 
+  /// Console link to a memory-check finding: the shell activates the tab that
+  /// ran the program and jumps to the line. Null keeps the link inert.
+  final void Function(String path, int line)? onOpenMemoryLine;
+
+  /// Opens a Call Stack frame's source line in the editor (the shell activates
+  /// the tab). Null keeps the frames inert.
+  final void Function(String path, int line)? onOpenSourceLine;
+
   const PanelLayout({
     super.key,
     required this.showFileExplorer,
@@ -173,6 +184,8 @@ class PanelLayout extends StatefulWidget {
     this.watchService,
     this.bytesService,
     this.onMemoryGoToLine,
+    this.onOpenMemoryLine,
+    this.onOpenSourceLine,
   });
 
   @override
@@ -358,11 +371,16 @@ class PanelLayoutState extends State<PanelLayout> {
     if (!widget.showFileExplorer) {
       return widget.onToggleExplorer == null ? 0 : _explorerStripWidth + 2;
     }
+    return _explorerExtent + _explorerGap;
+  }
+
+  /// The explorer's splitter with the space on both of its sides.
+  double get _explorerGap {
     final colors = ThemeService.instance.colors;
-    return _explorerExtent +
-        colors.columnMargin +
+    return colors.columnMargin +
         colors.splitterWidth +
-        (colors.columnMarginAfter ?? colors.columnMargin);
+        (colors.columnMarginAfter ?? colors.columnMargin) +
+        3 * colors.explorerSplitterGrow;
   }
 
   void _onExplorerResize(double delta) {
@@ -386,10 +404,7 @@ class PanelLayoutState extends State<PanelLayout> {
   double _fitDebuggerWidth(BoxConstraints constraints) {
     final colors = ThemeService.instance.colors;
     final explorer = widget.showFileExplorer
-        ? _explorerExtent +
-              colors.columnMargin +
-              colors.splitterWidth +
-              (colors.columnMarginAfter ?? colors.columnMargin)
+        ? _explorerExtent + _explorerGap
         : widget.onToggleExplorer != null
         ? _explorerStripWidth + 2
         : 0.0;
@@ -450,10 +465,9 @@ class PanelLayoutState extends State<PanelLayout> {
     // An Animate session shows its values next to the Console instead of in
     // the debugger sidebar, so the bottom area must be there to hold them.
     final animated = _animatedSessionActive;
+    // Live Values never opens it: with the Console closed the pane floats.
     final showBottom =
-        widget.showConsole ||
-        (_live.isOpen && _live.isDocked) ||
-        _player.place == VisualizerPlace.console;
+        widget.showConsole || _player.place == VisualizerPlace.console;
     // Only an actual debug session earns the sidebar. Breakpoints alone are a
     // gutter concept - clicking one while merely editing used to pop the whole
     // debugger panel open, which read as "why did the debugger open?".
@@ -493,28 +507,35 @@ class PanelLayoutState extends State<PanelLayout> {
                     if (widget.showFileExplorer) ...[
                       SizedBox(
                         width: _explorerExtent,
-                        child: FileExplorerPanel(
-                          service: widget.explorerService,
-                          activeFilePath: widget.activeFilePath,
-                          onOpenFile: widget.onOpenFile,
-                          onOpenFolder: widget.onOpenFolder,
-                          onOpenPath: widget.onOpenFolderPath,
-                          onPathMoved: widget.onExplorerPathMoved,
-                          onBeforeDelete: widget.onExplorerBeforeDelete,
-                          onCollapse: widget.onToggleExplorer,
+                        child: FxTarget(
+                          slot: FxSlot.explorer,
+                          child: FileExplorerPanel(
+                            service: widget.explorerService,
+                            activeFilePath: widget.activeFilePath,
+                            onOpenFile: widget.onOpenFile,
+                            onOpenFolder: widget.onOpenFolder,
+                            onOpenPath: widget.onOpenFolderPath,
+                            onPathMoved: widget.onExplorerPathMoved,
+                            onBeforeDelete: widget.onExplorerBeforeDelete,
+                            onCollapse: widget.onToggleExplorer,
+                          ),
                         ),
                       ),
                       SizedBox(
-                        width: ThemeService.instance.colors.columnMargin,
+                        width:
+                            ThemeService.instance.colors.columnMargin +
+                            ThemeService.instance.colors.explorerSplitterGrow,
                       ),
                       VerticalSplitter(
                         key: _explorerSplitterKey,
+                        grow: ThemeService.instance.colors.explorerSplitterGrow,
                         onDragUpdate: _onExplorerResize,
                       ),
                       SizedBox(
                         width:
-                            ThemeService.instance.colors.columnMarginAfter ??
-                            ThemeService.instance.colors.columnMargin,
+                            (ThemeService.instance.colors.columnMarginAfter ??
+                                ThemeService.instance.colors.columnMargin) +
+                            ThemeService.instance.colors.explorerSplitterGrow,
                       ),
                     ],
                     if (showDebugger) ...[
@@ -522,6 +543,7 @@ class PanelLayoutState extends State<PanelLayout> {
                         debugger: widget.debugger!,
                         width: _fitDebuggerWidth(constraints),
                         bytesService: _bytes,
+                        onOpenFrame: widget.onOpenSourceLine,
                       ),
                       SizedBox(
                         width: ThemeService.instance.colors.columnMargin,
@@ -573,9 +595,14 @@ class PanelLayoutState extends State<PanelLayout> {
             ),
           ),
           if (showBottom) ...[
-            SizedBox(height: ThemeService.instance.colors.rowMarginAbove),
+            SizedBox(
+              height:
+                  ThemeService.instance.colors.rowMarginAbove +
+                  ThemeService.instance.colors.rowSplitterDrop,
+            ),
             HorizontalSplitter(
               key: _consoleSplitterKey,
+              grow: ThemeService.instance.colors.rowSplitterGrow,
               onDragUpdate: _onConsoleResize,
             ),
             if (ThemeService.instance.colors.rowSplitterUnderline != null)
@@ -600,10 +627,14 @@ class PanelLayoutState extends State<PanelLayout> {
                   listenable: Listenable.merge([
                     EditorSettingsService.instance,
                     TuxStatusService.instance,
+                    ThemeService.instance,
                   ]),
                   builder: (context, _) => SizedBox(
                     height: math.max(
-                      _consoleHeight + _tuxStripExtent,
+                      _consoleHeight +
+                          _tuxStripExtent -
+                          ThemeService.instance.colors.rowSplitterDrop -
+                          ThemeService.instance.colors.rowSplitterGrow,
                       _playerExtent,
                     ),
                     child: ListenableBuilder(
@@ -614,7 +645,13 @@ class PanelLayoutState extends State<PanelLayout> {
                         if (widget.gitController != null) widget.gitController!,
                         ThemeService.instance,
                       ]),
-                      builder: (context, _) => _withPlayer(_buildBottomPanel()),
+                      builder: (context, _) => _withPlayer(
+                        FxTarget(
+                          slot: FxSlot.console,
+                          visible: showBottom,
+                          child: _buildBottomPanel(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -626,14 +663,19 @@ class PanelLayoutState extends State<PanelLayout> {
     );
     final colors = ThemeService.instance.colors;
     final leather = colors.stitchedLeather;
+    final columns = [
+      if (widget.showFileExplorer) _explorerSplitterKey,
+      if (showDebugger) _debuggerSplitterKey,
+    ];
+    final row = showBottom ? _consoleSplitterKey : null;
     // Always in the tree, so a theme change keeps the panels' state.
     return CustomPaint(
       key: _dividerHostKey,
       foregroundPainter: colors.drawnDividers
           ? DrawnDividerPainter(
               host: _dividerHostKey,
-              columns: [_explorerSplitterKey, _debuggerSplitterKey],
-              row: _consoleSplitterKey,
+              columns: columns,
+              row: row,
               fill: colors.selection,
               ink: colors.frame.ink,
               inkWidth: colors.dividerInkWidth ?? colors.frame.borderWidth,
@@ -642,8 +684,8 @@ class PanelLayoutState extends State<PanelLayout> {
           : leather != null
           ? StitchedDividerPainter(
               host: _dividerHostKey,
-              columns: [_explorerSplitterKey, _debuggerSplitterKey],
-              row: _consoleSplitterKey,
+              columns: columns,
+              row: row,
               leather: leather,
               thread: colors.frame.ink,
               brass: colors.frame.shadowColor,
@@ -681,7 +723,8 @@ class PanelLayoutState extends State<PanelLayout> {
     Widget button(Key key) => _buildPanelButton(
       key: key,
       icon: Icons.keyboard_double_arrow_right_sharp,
-      tooltip: 'Show File Explorer (Cmd + B)',
+      tooltip:
+          'Show File Explorer (${ShortcutService.instance.label(AppCommand.toggleExplorer)})',
       onPressed: widget.onToggleExplorer!,
     );
     return Column(
@@ -695,7 +738,8 @@ class PanelLayoutState extends State<PanelLayout> {
     Widget button(Key key) => _buildPanelButton(
       key: key,
       icon: Icons.keyboard_double_arrow_up_sharp,
-      tooltip: 'Show Console (Cmd + J)',
+      tooltip:
+          'Show Console (${ShortcutService.instance.label(AppCommand.toggleConsole)})',
       onPressed: widget.onToggleConsole!,
     );
     return Padding(
@@ -717,15 +761,18 @@ class PanelLayoutState extends State<PanelLayout> {
         const SizedBox(width: 2),
         SizedBox(
           width: VisualizerBox.widthFor(small: _player.small),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              VisualizerBox(service: MusicService.instance),
-              if (_player.small) ...[
-                const SizedBox(height: 2),
-                Expanded(child: PlayerStrip(service: MusicService.instance)),
+          child: FxTarget(
+            slot: FxSlot.visualizer,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VisualizerBox(service: MusicService.instance),
+                if (_player.small) ...[
+                  const SizedBox(height: 2),
+                  Expanded(child: PlayerStrip(service: MusicService.instance)),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -818,7 +865,7 @@ class PanelLayoutState extends State<PanelLayout> {
               // Pinned outside the scroll view: the Base Converter gauge stays
               // visible however many tabs the strip holds.
               const SizedBox(width: 6),
-              BaseConverterGauge(),
+              FxAnchor(slot: FxSlot.baseConverter, child: BaseConverterGauge()),
               // The area stays while the visualizer sits in it, so there is
               // nothing to collapse then.
               if (widget.onToggleConsole != null &&
@@ -827,7 +874,8 @@ class PanelLayoutState extends State<PanelLayout> {
                 _buildPanelButton(
                   key: kBottomCollapseKey,
                   icon: Icons.keyboard_double_arrow_down_sharp,
-                  tooltip: 'Hide Console (Cmd + J)',
+                  tooltip:
+                      'Hide Console (${ShortcutService.instance.label(AppCommand.toggleConsole)})',
                   onPressed: widget.onToggleConsole!,
                 ),
               ],
@@ -857,7 +905,8 @@ class PanelLayoutState extends State<PanelLayout> {
   }
 
   /// Puts the Live Values pane on the right quarter of the bottom area while
-  /// it is docked. Below 560 px the pane floats instead (see `LiveValuesDock`);
+  /// it is docked. With the area collapsed, or below 560 px, the pane floats
+  /// instead (see `LiveValuesDock`);
   /// it goes back to docked only above 600 px, so resizing around the limit
   /// does not flicker. The effective mode is computed here and stored in the
   /// controller after the frame, never during build.
@@ -869,29 +918,37 @@ class PanelLayoutState extends State<PanelLayout> {
             ? true
             : width < 560
             ? false
-            : _live.isDocked;
-        if (_live.isDocked != docked) {
+            : _live.fitsDocked;
+        if (_live.fitsDocked != docked) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _live.setDocked(docked);
           });
         }
         final debugger = widget.debugger;
-        if (!_live.isOpen || debugger == null || !docked) return body;
+        final show =
+            _live.isOpen && debugger != null && docked && !_live.bottomHidden();
         final panelWidth = (width * 0.25).clamp(220.0, 420.0);
+        // Always a Row with the body first: another shape around it would
+        // build the Console and the Terminal anew and lose their output.
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: body),
-            const SizedBox(width: 2),
-            SizedBox(
-              width: panelWidth,
-              child: LiveValuesPanel(
-                key: ObjectKey(debugger),
-                debugger: debugger,
-                controller: _live,
-                onClose: _live.hide,
+            if (show) ...[
+              const SizedBox(width: 2),
+              SizedBox(
+                width: panelWidth,
+                child: FxTarget(
+                  slot: FxSlot.liveDocked,
+                  child: LiveValuesPanel(
+                    key: ObjectKey(debugger),
+                    debugger: debugger,
+                    controller: _live,
+                    onClose: _live.hide,
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
         );
       },
@@ -905,6 +962,7 @@ class PanelLayoutState extends State<PanelLayout> {
           child: switch (tab) {
             BottomTab.console => ConsolePanel(
               dartRunnerService: widget.dartRunnerService,
+              onOpenMemoryLine: widget.onOpenMemoryLine,
             ),
             BottomTab.diagnostics => DiagnosticsPanel(
               diagnostics: diagnosticsView.diagnostics,

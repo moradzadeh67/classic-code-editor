@@ -229,7 +229,14 @@ class PlayerPanel extends StatelessWidget {
                   Icons.stop_sharp,
                   () => unawaited(service.stop()),
                 ),
-                _icon('eject', Icons.queue_music_sharp, view.togglePlaylist),
+                TapRegion(
+                  groupId: kPlaylistTapGroup,
+                  child: _icon(
+                    'eject',
+                    Icons.queue_music_sharp,
+                    view.togglePlaylist,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),

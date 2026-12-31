@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/file_node.dart';
+import '../../services/shortcut_service.dart';
+import '../../utils/shortcut_registry.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/theme_service.dart';
 import '../retro/language_logo.dart';
@@ -228,7 +230,8 @@ class _FileExplorerPanelState extends State<FileExplorerPanel> {
                       padding: const EdgeInsets.symmetric(horizontal: 3),
                       onPressed: widget.onCollapse,
                       child: Tooltip(
-                        message: 'Hide File Explorer (Cmd + B)',
+                        message:
+                            'Hide File Explorer (${ShortcutService.instance.label(AppCommand.toggleExplorer)})',
                         child: Icon(
                           Icons.keyboard_double_arrow_left_sharp,
                           size: 16,

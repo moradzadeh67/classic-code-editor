@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/breakpoint_condition.dart';
+import '../utils/partial_line_splitter.dart';
 import '../utils/watch_expression.dart';
 import 'base_debugger.dart';
 import 'tool_path_resolver.dart';
@@ -57,6 +59,10 @@ class CDebugger extends BaseDebugger {
   /// Prefix of the line `borland_bytes` prints when the Bytes view memory is
   /// read while the program is stopped.
   static const String bytesMarker = '@@BORLAND_BYTES ';
+
+  /// `@@BORLAND_FRAME <json>`: the locals, watches and Bytes of a frame the user
+  /// selected in the Call Stack. Not a stop, so the stop state is left alone.
+  static const String frameMarker = '@@BORLAND_FRAME ';
 
   /// Compilers and debugger used for a session (overridable for tests).
   final String clangPath;
@@ -193,6 +199,10 @@ class CDebugger extends BaseDebugger {
 
   @protected
   void resyncBreakpoints() => _resyncBreakpoints();
+
+  /// Breakpoint conditions are sent to lldb as `--condition`.
+  @override
+  bool get supportsBreakpointConditions => true;
 
   @protected
   void watchStreams(Process process) => _watchStreams(process);
@@ -339,6 +349,7 @@ class CDebugger extends BaseDebugger {
       'command script add -f borland_lldb.borland_snapshot borland_snapshot',
       'command script add -f borland_lldb.borland_watch borland_watch',
       'command script add -f borland_lldb.borland_bytes borland_bytes',
+      'command script add -f borland_lldb.borland_frame borland_frame',
       'target stop-hook add -o borland_snapshot',
       ..._resyncCommands(),
       // The watch list set before the session; evaluated at the first stop.
@@ -368,9 +379,10 @@ class CDebugger extends BaseDebugger {
     _stdoutSubscription = process.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         // Raw chunks first: the readiness gate and the ack sentinel live in the
-        // chunk boundaries, which `LineSplitter` would hide.
+        // chunk boundaries, which line splitting would hide.
         .map(_handleRawChunk)
-        .transform(const LineSplitter())
+        // Releases a prompt without a newline while the program waits.
+        .transform(const PartialLineSplitter())
         .listen(
           // Route through the virtual [handleStdoutLine] so a subclass can take
           // over the stop protocol. For this class it is a plain delegate to
@@ -385,6 +397,13 @@ class CDebugger extends BaseDebugger {
         .transform(const LineSplitter())
         .listen(
           (line) {
+            _noteConditionLine(line);
+            // The shutdown's `process kill` finds no process once the program
+            // has ended; lldb's complaint about it is not the user's error.
+            if (exitHandled &&
+                line.startsWith('error: Process must be launched')) {
+              return;
+            }
             if (line.trim().isNotEmpty) emitOutput(line);
           },
           onError: (Object error) =>
@@ -418,7 +437,41 @@ class CDebugger extends BaseDebugger {
       _handleBytesResult(line.substring(bytesAt + bytesMarker.length));
       return;
     }
+    final frameAt = line.indexOf(frameMarker);
+    if (frameAt != -1) {
+      if (frameAt > 0) _handleOutputLine(line.substring(0, frameAt));
+      _handleFramePayload(line.substring(frameAt + frameMarker.length));
+      return;
+    }
     _handleOutputLine(line);
+  }
+
+  /// Publishes the variables, watches and Bytes of the frame the user selected.
+  /// The paused line, the stack, the returned value and the change baselines
+  /// belong to the stop and are not touched, so going back to frame 0 shows
+  /// what it showed before. A reply for an older selection is dropped.
+  void _handleFramePayload(String jsonPayload) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(jsonPayload);
+    } on FormatException {
+      emitOutput('[C debugger received a malformed frame payload]');
+      return;
+    }
+    final snapshot = DebugSnapshot.tryParse(jsonPayload);
+    if (decoded is! Map || snapshot == null) {
+      emitOutput('[C debugger received a malformed frame payload]');
+      return;
+    }
+    // A resume can overtake the reply: the stop is then gone, nothing to show.
+    if (state != DebugState.paused) return;
+    if (decoded['index'] != _selectedNativeFrame) return;
+    variables
+      ..clear()
+      ..addAll(snapshot.variables);
+    publishWatchResults(snapshot.watches ?? const <WatchResult>[]);
+    publishBytes(snapshot.bytes, newStop: false);
+    notifyListeners();
   }
 
   /// Publishes the Bytes view memory of one `@@BORLAND_BYTES` payload. It
@@ -460,6 +513,7 @@ class CDebugger extends BaseDebugger {
 
   /// Handles one ordinary lldb stdout line (everything but the stop marker).
   void _handleOutputLine(String line) {
+    _noteConditionLine(line);
     final breakpointId = parseBreakpointId(line);
     if (breakpointId != null) {
       if (_awaitingEntryBreakpointId) {
@@ -531,13 +585,27 @@ class CDebugger extends BaseDebugger {
       emitOutput('[C debugger received a malformed stop payload]');
       return;
     }
+    var filePath = snapshot.filePath;
+    var stopLine = snapshot.line;
+    bool usable(String file, int line) =>
+        file.isNotEmpty && line > 0 && line != invalidLineNumber;
+    // A crash inside a library (`abort`, `assert`): the stop itself has no
+    // source, so it is shown on the innermost line of the user's code.
+    if (!usable(filePath, stopLine) &&
+        const {'5', '6'}.contains(snapshot.reason)) {
+      for (final frame in snapshot.stack) {
+        if (usable(frame.filePath, frame.line)) {
+          filePath = frame.filePath;
+          stopLine = frame.line;
+          break;
+        }
+      }
+    }
     // Stops without debug info - the dynamic-loader entry and shared-library
     // events - report LLDB_INVALID_LINE_NUMBER and no file. They fire at the
     // start of every session, so skipping them is what keeps the gutter from
     // being asked to highlight a line that does not exist.
-    if (snapshot.filePath.isEmpty ||
-        snapshot.line <= 0 ||
-        snapshot.line == invalidLineNumber) {
+    if (!usable(filePath, stopLine)) {
       // A user step can also land here: Step Into/Over on `main`'s last line
       // returns into `dyld`start`. The process is really stopped, but nothing
       // is published, so the session hung with the toolbar saying "running".
@@ -557,14 +625,19 @@ class CDebugger extends BaseDebugger {
 
     // The same bogus location also shows up as an outer frame (the C runtime's
     // `start`), so drop any frame that has no usable source location.
-    final frames = snapshot.stack
-        .where(
-          (frame) =>
-              frame.filePath.isNotEmpty &&
-              frame.line > 0 &&
-              frame.line != invalidLineNumber,
-        )
-        .toList();
+    // Each kept frame remembers its lldb number: dropping frames (a `qsort`
+    // between a comparator and `main`) must not renumber the ones below.
+    final frames = <StackFrame>[
+      for (final (index, frame) in snapshot.stack.indexed)
+        if (frame.filePath.isNotEmpty &&
+            frame.line > 0 &&
+            frame.line != invalidLineNumber)
+          nativeFrame(frame, index),
+    ];
+    // A new stop shows lldb's frame 0, which may be one of the dropped frames.
+    selectedFrameIndex = frames.isEmpty || frames.first.nativeIndex == 0
+        ? 0
+        : -1;
 
     callStack
       ..clear()
@@ -579,10 +652,10 @@ class CDebugger extends BaseDebugger {
     // Always, even when the payload has no bytes: a new stop starts the Bytes
     // view empty and makes the previous stop's bytes the change baseline.
     publishBytes(snapshot.bytes, newStop: true);
-    currentPausedLine = snapshot.line;
+    currentPausedLine = stopLine;
     state = DebugState.paused;
     emitOutput(
-      '[Paused at ${_basename(snapshot.filePath)}:${snapshot.line}'
+      '[Paused at ${_basename(filePath)}:$stopLine'
       ' (${snapshot.reason})]',
     );
     notifyListeners();
@@ -618,6 +691,68 @@ class CDebugger extends BaseDebugger {
   }
 
   @override
+  bool get supportsFrameSelection => true;
+
+  /// The lldb number of the selected frame; 0 when no listed row is selected.
+  int get _selectedNativeFrame {
+    final row = selectedFrameIndex;
+    if (row < 0 || row >= callStack.length) return 0;
+    return callStack[row].nativeIndex ?? row;
+  }
+
+  /// Selects frame [index] of the paused program: the helper prints that
+  /// frame's locals, watches and Bytes. The paused arrow stays on frame 0.
+  /// `borland_frame` only selects and prints, so a repeat is harmless.
+  @override
+  void selectFrame(int index) {
+    if (state != DebugState.paused || _lldb == null) return;
+    if (index < 0 || index >= callStack.length) return;
+    if (index == selectedFrameIndex) return;
+    selectedFrameIndex = index;
+    final frame = _selectedNativeFrame;
+    enqueueLldbUnit('frame $frame', <String>['borland_frame $frame']);
+    notifyListeners();
+  }
+
+  /// Maps a native frame to the editor: [StackFrame.openPath] is the debugged
+  /// tab when the frame is the compiled file (a temp copy for untitled buffers),
+  /// otherwise null and the frame is inert.
+  @protected
+  StackFrame nativeFrame(StackFrame frame, [int? nativeIndex]) {
+    final openPath = openPathForFrame(frame.filePath);
+    return StackFrame(
+      name: frame.name,
+      filePath: openPath ?? frame.filePath,
+      line: frame.line,
+      column: frame.column,
+      openPath: openPath,
+      nativeIndex: nativeIndex,
+    );
+  }
+
+  @protected
+  String? openPathForFrame(String framePath) {
+    final compiled = _compiledSource;
+    final source = _sourcePath;
+    if (compiled == null || source == null || framePath.isEmpty) return null;
+    if (framePath == compiled || _sameFile(framePath, compiled)) return source;
+    return null;
+  }
+
+  /// Same base name and the same file on disk (macOS reports `/private/var`
+  /// for the `/var` temp directory).
+  static bool _sameFile(String a, String b) =>
+      _basename(a) == _basename(b) && _resolvedPath(a) == _resolvedPath(b);
+
+  static String _resolvedPath(String path) {
+    try {
+      return File(path).resolveSymbolicLinksSync();
+    } on FileSystemException {
+      return path;
+    }
+  }
+
+  @override
   Future<void> continueExecution() async {
     _resumeWith('continue');
   }
@@ -641,14 +776,16 @@ class CDebugger extends BaseDebugger {
     // Only meaningful while paused; queuing a command while lldb is already
     // running would fire it at the *next* unrelated stop.
     if (state != DebugState.paused || _lldb == null) return;
+    // lldb acts on the *selected* frame (`thread step-out` finishes it), so a
+    // step from another frame first selects frame 0 again, in the same unit.
+    final commands = <String>[
+      if (_selectedNativeFrame != 0) 'borland_frame 0',
+      command,
+    ];
+    selectedFrameIndex = 0;
     // Jumps the queue so a pending breakpoint resync cannot delay a Continue,
     // and is never retried: sending `continue` twice would skip a stop.
-    enqueueLldbUnit(
-      command,
-      <String>[command],
-      userAction: true,
-      retryOnTimeout: false,
-    );
+    enqueueLldbUnit(command, commands, userAction: true, retryOnTimeout: false);
     _steppingFromUser = command != 'continue';
     state = DebugState.running;
     currentPausedLine = null;
@@ -703,6 +840,15 @@ class CDebugger extends BaseDebugger {
   /// installing them, so a retry can never leave duplicates behind.
   List<String> _resyncCommands() {
     if (_lldb == null) return const <String>[];
+    return _buildResyncCommands();
+  }
+
+  /// The resync commands without the "lldb is running" guard, so the
+  /// command text can be checked without a process.
+  @visibleForTesting
+  List<String> resyncCommandsForTesting() => _buildResyncCommands();
+
+  List<String> _buildResyncCommands() {
     final commands = <String>[];
     final entryId = _entryBreakpointId;
     for (final id in _lldbBreakpointIds) {
@@ -714,13 +860,85 @@ class CDebugger extends BaseDebugger {
     final source = _compiledSource;
     if (source == null) return commands;
     for (final line in _linesFor(source)) {
-      commands.add('breakpoint set --file "${_basename(source)}" --line $line');
+      final condition = supportsBreakpointConditions
+          ? _conditionForLine(source, line)
+          : null;
+      if (condition == null) {
+        commands.add(
+          'breakpoint set --file "${_basename(source)}" --line $line',
+        );
+      } else if (conditionRefusal(condition, watchLanguage) == null) {
+        commands.add(
+          'breakpoint set --file "${_basename(source)}" --line $line'
+          ' --condition ${quoteLldbCondition(condition)}',
+        );
+      }
+      // A refused condition is not installed: the line is left without a
+      // breakpoint, and [onBreakpointConditionChanged] says why once.
     }
     return commands;
   }
 
+  /// The condition of the gutter breakpoint on [line] of [source], or null.
+  String? _conditionForLine(String source, int line) {
+    final path = _sourcePath;
+    for (final bp in breakpoints) {
+      if (bp.line != line) continue;
+      if (path != null && !pathsMatch(bp.filePath, path)) continue;
+      if (bp.condition != null) return bp.condition;
+    }
+    return null;
+  }
+
   void _resyncBreakpoints() {
     enqueueLldbUnit('breakpoints', _resyncCommands());
+  }
+
+  @override
+  void onBreakpointConditionChanged(Breakpoint bp) {
+    final condition = bp.condition;
+    if (condition != null && supportsBreakpointConditions) {
+      final refusal = conditionRefusal(condition, watchLanguage);
+      if (refusal != null) {
+        emitOutput(
+          '[$debuggerLabel debugger: condition "$condition" was not set: '
+          '$refusal]',
+        );
+      }
+    }
+    resyncBreakpoints();
+  }
+
+  /// lldb prints a stop with "error evaluating condition of breakpoint N.M"
+  /// followed by the quoted expression, and on the next line the reason. The pair is turned
+  /// into one Console line. The program stays paused as for any stop.
+  static final RegExp _conditionStopLine = RegExp(
+    r'error: stopped due to an error evaluating condition of breakpoint '
+    r'[\d.]+: "(.*)"$',
+  );
+  static final RegExp _conditionReasonLine = RegExp(
+    r'^error: <user expression \d+>:\d+:\d+: (.*)$',
+  );
+
+  String? _pendingConditionError;
+
+  void _noteConditionLine(String line) {
+    final trimmed = line.trim();
+    final stop = _conditionStopLine.firstMatch(trimmed);
+    if (stop != null) {
+      _pendingConditionError = stop.group(1);
+      return;
+    }
+    final pending = _pendingConditionError;
+    if (pending == null) return;
+    final reason = _conditionReasonLine.firstMatch(trimmed);
+    if (reason != null) {
+      _pendingConditionError = null;
+      emitOutput(
+        '[$debuggerLabel debugger: condition "$pending" could not be '
+        'evaluated: ${reason.group(1)}]',
+      );
+    }
   }
 
   @override
@@ -780,6 +998,8 @@ class CDebugger extends BaseDebugger {
   @override
   Future<void> stopDebugging() async {
     final wasActive = state != DebugState.inactive;
+    // The exit status of the kill below is not a result of the program.
+    exitHandled = true;
     await _finalize();
     if (wasActive) {
       emitOutput('[$debuggerLabel debugging stopped]');
@@ -842,6 +1062,7 @@ class CDebugger extends BaseDebugger {
     currentPausedLine = null;
     variables.clear();
     callStack.clear();
+    selectedFrameIndex = 0;
     _entryBreakpointId = null;
     _awaitingEntryBreakpointId = false;
     // Drop the ids of the session that just ended: they belong to an lldb
@@ -930,7 +1151,8 @@ class CDebugger extends BaseDebugger {
     RegExp(r'^Breakpoint \d+:'),
     RegExp(r'^Process \d+ (launched|resuming|exited)'),
     RegExp(r'^error: Process must be launched'),
-    RegExp(r'^\[Paused at '),
+    // A stop on a signal or memory fault stays: it is why Animate ended.
+    RegExp(r'^\[Paused at (?!.*\([56]\)\]$)'),
     RegExp(r'^-> \d+'),
     RegExp(r'^\S+`\S+:$'), // dyld`start:
     RegExp(r'^\s*(->)?\s+0x[0-9a-fA-F]+ <\+\d+>:'), // disassembly
@@ -990,6 +1212,7 @@ class CDebugger extends BaseDebugger {
 /// It defines the `borland_snapshot` command that a target stop-hook runs after
 /// every stop, printing one `@@BORLAND_SNAP <json>` line the Dart side decodes.
 const String _lldbHelperSource = r'''import json
+import os
 import resource
 import sys
 
@@ -1401,6 +1624,70 @@ def borland_bytes(debugger, command, result, internal_dict):
     sys.stdout.flush()
 
 
+def _full_path(spec):
+    # The directory and name lldb recorded for a line, for the IDE to match.
+    return os.path.join(spec.GetDirectory() or "", spec.GetFilename() or "")
+
+
+def _variable_entries(frame):
+    # The locals of one frame, as the Variables panel shows them.
+    variables = []
+    if frame is None:
+        return variables
+    current_line = frame.GetLineEntry().GetLine()
+    for var in frame.GetVariables(True, True, False, True):
+        name = var.GetName()
+        if not name or name.startswith("__"):
+            continue
+        # C reserves every local's stack slot at function entry, so a local
+        # declared on (or below) the line about to run holds stack garbage
+        # (h = 4294967297). Report it as not set instead of a fake number.
+        declared = var.GetDeclaration().GetLine()
+        entry = {
+            "name": name,
+            "value": "",
+            "type": var.GetTypeName() or "",
+        }
+        if declared and current_line and declared >= current_line:
+            entry["value"] = "(not set yet)"
+        else:
+            entry["value"] = _format(var)
+            entry.update(_raw_fields(var))
+        variables.append(entry)
+    return variables
+
+
+def borland_frame(debugger, command, result, internal_dict):
+    # `borland_frame <index>`: selects that frame of the paused thread and prints
+    # its locals, watches and Bytes. Only the selection changes: the stop-hook
+    # still reads frame 0 at the next real stop, and the return register and
+    # `_previous` are left alone.
+    try:
+        index = int(command.strip())
+    except ValueError:
+        return
+    target = debugger.GetSelectedTarget()
+    process = target.GetProcess() if target else None
+    if process is None or process.GetState() != lldb.eStateStopped:
+        return
+    thread = process.GetSelectedThread()
+    if thread is None or index < 0 or index >= thread.GetNumFrames():
+        return
+    thread.SetSelectedFrame(index)
+    frame = thread.GetSelectedFrame()
+    if frame is None:
+        return
+    payload = {
+        "index": index,
+        "vars": _variable_entries(frame),
+        "watches": _watch_results(frame),
+    }
+    if _bytes_request is not None:
+        payload["bytes"] = _bytes_entry(frame, _bytes_request)
+    sys.stdout.write("@@BORLAND_FRAME " + json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
 def borland_snapshot(debugger, command, result, internal_dict):
     target = debugger.GetSelectedTarget()
     process = target.GetProcess() if target else None
@@ -1411,28 +1698,7 @@ def borland_snapshot(debugger, command, result, internal_dict):
         return
     frame = thread.GetSelectedFrame()
 
-    variables = []
-    if frame is not None:
-        current_line = frame.GetLineEntry().GetLine()
-        for var in frame.GetVariables(True, True, False, True):
-            name = var.GetName()
-            if not name or name.startswith("__"):
-                continue
-            # C reserves every local's stack slot at function entry, so a local
-            # declared on (or below) the line about to run holds stack garbage
-            # (h = 4294967297). Report it as not set instead of a fake number.
-            declared = var.GetDeclaration().GetLine()
-            entry = {
-                "name": name,
-                "value": "",
-                "type": var.GetTypeName() or "",
-            }
-            if declared and current_line and declared >= current_line:
-                entry["value"] = "(not set yet)"
-            else:
-                entry["value"] = _format(var)
-                entry.update(_raw_fields(var))
-            variables.append(entry)
+    variables = _variable_entries(frame)
 
     stack = []
     for index in range(thread.GetNumFrames()):
@@ -1441,6 +1707,7 @@ def borland_snapshot(debugger, command, result, internal_dict):
         stack.append({
             "name": item.GetFunctionName() or "<unknown>",
             "file": entry.GetFileSpec().GetFilename(),
+            "path": _full_path(entry.GetFileSpec()),
             "line": entry.GetLine(),
         })
 

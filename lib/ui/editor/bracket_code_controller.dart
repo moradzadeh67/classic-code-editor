@@ -8,6 +8,7 @@ import '../../services/editor_settings_service.dart';
 import '../../services/theme_service.dart';
 import '../../utils/bracket_match.dart';
 import '../../utils/multi_language_highlighter.dart';
+import '../../utils/text_search.dart';
 import '../../utils/wrap_indent.dart';
 
 /// A [CodeController] that colors nested brackets by depth, lights up the
@@ -16,6 +17,44 @@ import '../../utils/wrap_indent.dart';
 /// The bracket pair only gets a background, so no metric of the editor moves.
 class BracketCodeController extends CodeController {
   BracketCodeController({super.text, super.language});
+
+  /// The package's own search box is never shown: the app has its Find bar.
+  @override
+  void showSearch() {}
+
+  String _query = '';
+  bool _caseSensitive = false;
+  Object? _matchesKey;
+  List<int> _matches = const <int>[];
+
+  /// What the Find bar looks for. Empty marks nothing.
+  String get searchQuery => _query;
+
+  /// Marks every match of [query] in the text.
+  void setSearch(String query, {required bool caseSensitive}) {
+    if (query == _query && caseSensitive == _caseSensitive) return;
+    _query = query;
+    _caseSensitive = caseSensitive;
+    notifyListeners();
+  }
+
+  /// Where the matches of [searchQuery] start in the current text.
+  List<int> get searchMatches {
+    final key = (text, _query, _caseSensitive);
+    if (key != _matchesKey) {
+      _matchesKey = key;
+      _matches = findMatches(text, _query, caseSensitive: _caseSensitive);
+    }
+    return _matches;
+  }
+
+  /// Index in [searchMatches] of the match that is selected, or -1.
+  int get currentSearchMatch {
+    if (_query.isEmpty || selection.end - selection.start != _query.length) {
+      return -1;
+    }
+    return searchMatches.indexOf(selection.start);
+  }
 
   String? _matchedText;
   int? _matchedCaret;
@@ -67,7 +106,10 @@ class BracketCodeController extends CodeController {
     }
     final nested = _paintDepths(span);
     final pair = _pairAtCaret();
-    final painted = pair == null ? nested : _paint(nested, pair, 0).$1;
+    final bracketed = pair == null ? nested : _paint(nested, pair, 0).$1;
+    final painted = searchMatches.isEmpty
+        ? bracketed
+        : _mark(bracketed, currentSearchMatch, 0).$1;
     return applyWrapBreaks(painted, _wrapBreaks(context, style));
   }
 
@@ -197,6 +239,72 @@ class BracketCodeController extends CodeController {
       _match = findBracketPair(text: text, caret: caret, language: name);
     }
     return _match;
+  }
+
+  /// Rebuilds [span], which starts at [offset], with a background behind every
+  /// search match; the one at index [current] stands out. Like the bracket
+  /// pair, it moves no metric of the editor.
+  (TextSpan, int) _mark(TextSpan span, int current, int offset) {
+    final children = <InlineSpan>[];
+    var end = offset;
+    var changed = false;
+
+    final own = span.text;
+    if (own != null) {
+      final length = _query.length;
+      var from = 0;
+      // The first match that ends after this span starts.
+      var low = 0;
+      var high = _matches.length;
+      while (low < high) {
+        final middle = (low + high) ~/ 2;
+        if (_matches[middle] + length <= offset) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      for (var i = low; i < _matches.length; i++) {
+        var start = _matches[i] - offset;
+        if (start >= own.length) break;
+        if (start < from) start = from;
+        var stop = _matches[i] + length - offset;
+        if (stop > own.length) stop = own.length;
+        if (start > from) {
+          children.add(TextSpan(text: own.substring(from, start)));
+        }
+        children.add(
+          TextSpan(
+            text: own.substring(start, stop),
+            style: TextStyle(
+              backgroundColor: i == current
+                  ? ThemeService.searchCurrent
+                  : ThemeService.searchMatch,
+              color: const Color(0xFF000000),
+            ),
+          ),
+        );
+        from = stop;
+        changed = true;
+      }
+      if (from < own.length) children.add(TextSpan(text: own.substring(from)));
+      end += own.length;
+    }
+
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      if (child is TextSpan) {
+        final (painted, next) = _mark(child, current, end);
+        changed = changed || !identical(painted, child);
+        children.add(painted);
+        end = next;
+      } else {
+        children.add(child);
+        end++;
+      }
+    }
+
+    if (!changed) return (span, end);
+    return (TextSpan(style: span.style, children: children), end);
   }
 
   /// Rebuilds [span], which starts at [offset], with the two brackets of [pair]

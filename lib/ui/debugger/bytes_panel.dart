@@ -89,6 +89,11 @@ class _BytesPanelState extends State<BytesPanel> {
     );
   }
 
+  /// What the field takes: assembly has no expressions to evaluate.
+  String get _what => widget.debugger.showsRegisters
+      ? 'sp, x0, a label or 0x'
+      : 'a variable, an expression or 0x';
+
   Widget _inputRow() {
     return Padding(
       padding: const EdgeInsets.all(4),
@@ -108,7 +113,7 @@ class _BytesPanelState extends State<BytesPanel> {
             border: InputBorder.none,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 4),
-            hintText: 'Enter a variable, an expression or 0x...',
+            hintText: 'Enter $_what...',
             hintStyle: PanelText.secondary,
           ),
         ),
@@ -180,9 +185,7 @@ class _BytesPanelState extends State<BytesPanel> {
       return _message('Bytes are not available for this language.');
     }
     if (service.expression.isEmpty) {
-      return _message(
-        'Enter a variable, an expression or 0x... and press Enter.',
-      );
+      return _message('Enter $_what... and press Enter.');
     }
     if (debugger.state != DebugState.paused) {
       return _message('Pause the program to read its memory.');

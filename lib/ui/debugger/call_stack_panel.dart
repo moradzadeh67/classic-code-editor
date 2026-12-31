@@ -10,7 +10,25 @@ import '../retro/retro_border.dart';
 class CallStackPanel extends StatelessWidget {
   final BaseDebugger debugger;
 
-  const CallStackPanel({super.key, required this.debugger});
+  /// Opens a frame's source line in the editor. Frames without one are inert.
+  final void Function(String path, int line)? onOpenFrame;
+
+  const CallStackPanel({super.key, required this.debugger, this.onOpenFrame});
+
+  /// A click on a frame: a C/C++ frame also shows its variables, then the line
+  /// opens. Inert frames (no [StackFrame.openPath]) do nothing.
+  void _activate(int index, StackFrame frame) {
+    final path = frame.openPath;
+    if (path == null || frame.line <= 0) return;
+    if (debugger.supportsFrameSelection) debugger.selectFrame(index);
+    onOpenFrame?.call(path, frame.line);
+  }
+
+  static String _baseName(String path) {
+    final normalized = path.replaceAll(r'\', '/');
+    final index = normalized.lastIndexOf('/');
+    return index == -1 ? normalized : normalized.substring(index + 1);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +88,10 @@ class CallStackPanel extends StatelessWidget {
                         itemCount: callStack.length,
                         itemBuilder: (context, index) {
                           final frame = callStack[index];
-                          return Container(
+                          final selected = index == debugger.selectedFrameIndex;
+                          final openable =
+                              frame.openPath != null && frame.line > 0;
+                          final row = Container(
                             constraints: const BoxConstraints(
                               minHeight: PanelText.minRowHeight,
                             ),
@@ -79,9 +100,27 @@ class CallStackPanel extends StatelessWidget {
                               horizontal: 8,
                               vertical: 2,
                             ),
-                            child: Text(
-                              '${frame.name} at ${frame.filePath}:${frame.line}',
-                              style: PanelText.code,
+                            color: selected
+                                ? ThemeService.instance.colors.selection
+                                : null,
+                            child: Tooltip(
+                              message: frame.filePath,
+                              child: Text(
+                                '${frame.name} at '
+                                '${_baseName(frame.filePath)}:${frame.line}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: PanelText.code,
+                              ),
+                            ),
+                          );
+                          if (!openable) return row;
+                          return MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _activate(index, frame),
+                              child: row,
                             ),
                           );
                         },

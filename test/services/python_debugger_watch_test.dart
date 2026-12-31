@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:classic_code_editor/models/debugger_models.dart';
 import 'package:classic_code_editor/services/debugger_environment.dart';
 import 'package:classic_code_editor/services/python_debugger.dart';
-import 'package:classic_code_editor/utils/watch_expression.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Watch expressions on [PythonDebugger]: the driver's answer to `WATCH` is
@@ -20,11 +19,6 @@ void main() {
 
     setUp(() => debugger = PythonDebugger());
     tearDown(() => debugger.dispose());
-
-    test('supports watches and evaluates them as Python', () {
-      expect(debugger.supportsWatch, isTrue);
-      expect(debugger.watchLanguage, WatchLanguage.python);
-    });
 
     test(
       'a WATCH answer fills the results and never reaches the Console',

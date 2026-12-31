@@ -65,44 +65,54 @@ class PlaylistWindow extends StatelessWidget {
           0,
           count - 1,
         );
-        return Container(
-          width: width,
-          height: height,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: PlayerPalette.ice,
-            border: Border.all(color: PlayerPalette.black, width: 2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _titleBar(view),
-              const SizedBox(height: 4),
-              _tabs(view, shown),
-              const SizedBox(height: 4),
-              _nameRow(context, shown),
-              const SizedBox(height: 4),
-              Expanded(child: _songs(shown)),
-              const SizedBox(height: 4),
-              _upNext(),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _wordKey(
-                    'songs',
-                    '+ SONGS',
-                    () => unawaited(service.pickSongs(shown)),
-                  ),
-                  _wordKey(
-                    'folder',
-                    '+ FOLDER',
-                    () => unawaited(service.pickFolder(shown)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-            ],
+        return TapRegion(
+          groupId: kPlaylistTapGroup,
+          // A click anywhere else closes the window; the click still reaches
+          // what is under it. Clicks in its own dialogs do not count.
+          onTapOutside: (_) {
+            if (ModalRoute.of(context)?.isCurrent ?? true) {
+              view.closePlaylist();
+            }
+          },
+          child: Container(
+            width: width,
+            height: height,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: PlayerPalette.ice,
+              border: Border.all(color: PlayerPalette.black, width: 2),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _titleBar(view),
+                const SizedBox(height: 4),
+                _tabs(view, shown),
+                const SizedBox(height: 4),
+                _nameRow(context, shown),
+                const SizedBox(height: 4),
+                Expanded(child: _songs(shown)),
+                const SizedBox(height: 4),
+                _upNext(),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _wordKey(
+                      'songs',
+                      '+ SONGS',
+                      () => unawaited(service.pickSongs(shown)),
+                    ),
+                    _wordKey(
+                      'folder',
+                      '+ FOLDER',
+                      () => unawaited(service.pickFolder(shown)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+              ],
+            ),
           ),
         );
       },
@@ -115,7 +125,7 @@ class PlaylistWindow extends StatelessWidget {
     height: 24,
     shadedAll: true,
     onTap: onTap,
-    child: PlayerWords(text, size: 12),
+    child: PlayerWords(text, size: 13, centered: true),
   );
 
   Widget _titleBar(PlayerViewController view) {
@@ -139,6 +149,7 @@ class PlaylistWindow extends StatelessWidget {
                       'Playlists',
                       size: 12,
                       color: PlayerPalette.white,
+                      centered: true,
                     ),
                   ),
                 ),
@@ -183,7 +194,7 @@ class PlaylistWindow extends StatelessWidget {
                   ? PlayerPalette.yellow
                   : PlayerPalette.keyFace,
               onTap: () => view.showList(i),
-              child: PlayerWords('${i + 1}', size: 12),
+              child: PlayerWords('${i + 1}', size: 12, centered: true),
             ),
           ),
         if (service.playlists.length < MusicService.maxPlaylists)
@@ -193,7 +204,7 @@ class PlaylistWindow extends StatelessWidget {
               key: const ValueKey<String>('playlist-new'),
               width: 28,
               onTap: () => unawaited(_add()),
-              child: const PlayerWords('+', size: 14),
+              child: const PlayerWords('+', size: 14, centered: true),
             ),
           ),
       ],

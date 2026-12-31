@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/music_service.dart';
+import '../fx/panel_fx.dart';
 import 'equalizer_window.dart';
 import 'player_panel.dart';
 import 'player_strip.dart';
@@ -83,19 +84,22 @@ class PlayerDock extends StatelessWidget {
                 Positioned(
                   left: at.dx,
                   top: at.dy,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      VisualizerBox(service: service),
-                      if (view.controlsOpen) ...[
-                        const SizedBox(height: 2),
-                        SizedBox(
-                          width: width,
-                          height: _stripHeight,
-                          child: PlayerStrip(service: service),
-                        ),
+                  child: FxTarget(
+                    slot: FxSlot.visualizer,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        VisualizerBox(service: service),
+                        if (view.controlsOpen) ...[
+                          const SizedBox(height: 2),
+                          SizedBox(
+                            width: width,
+                            height: _stripHeight,
+                            child: PlayerStrip(service: service),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               if (view.playlistOpen)
@@ -125,21 +129,12 @@ class PlayerDock extends StatelessWidget {
               Positioned(
                 top: top,
                 right: 0,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  transitionBuilder: (child, animation) => ClipRect(
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(1, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: view.panelOpen
-                      ? PlayerPanel(service: service)
-                      : const SizedBox.shrink(),
-                ),
+                child: view.panelOpen
+                    ? FxTarget(
+                        slot: FxSlot.playerPanel,
+                        child: PlayerPanel(service: service),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           );

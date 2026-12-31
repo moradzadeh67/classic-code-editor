@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' hide StackFrame;
 
 import '../models/debugger_models.dart';
+import '../utils/breakpoint_condition.dart';
 import '../utils/watch_expression.dart';
 import 'base_debugger.dart';
 import 'tool_path_resolver.dart';
@@ -62,6 +63,10 @@ class PythonDebugger extends BaseDebugger {
   /// The path the caller supplied, used to match gutter breakpoints.
   String? _sourcePath;
 
+  /// The file the driver runs: the saved file, or a temp copy for an untitled
+  /// buffer. Frames in it open [_sourcePath] in the editor.
+  String? _targetPath;
+
   @override
   Future<void> startDebugging(String filePath, {String? content}) async {
     if (state != DebugState.inactive) return;
@@ -77,6 +82,7 @@ class PythonDebugger extends BaseDebugger {
     _sourcePath = filePath;
     try {
       final target = await _prepareScript(filePath, content);
+      _targetPath = target;
       if (target == null) {
         emitOutput(
           '[Python debugging failed: no source available for "$filePath"]',
@@ -126,6 +132,19 @@ class PythonDebugger extends BaseDebugger {
       state = DebugState.stopped;
       notifyListeners();
     }
+  }
+
+  /// Marks a frame in the driven file as openable at its line; other frames
+  /// (the standard library, other modules) stay inert.
+  StackFrame _withOpenPath(StackFrame frame) {
+    final openPath = frame.filePath == _targetPath ? _sourcePath : null;
+    return StackFrame(
+      name: frame.name,
+      filePath: openPath ?? frame.filePath,
+      line: frame.line,
+      column: frame.column,
+      openPath: openPath,
+    );
   }
 
   Future<String?> _prepareScript(String filePath, String? content) async {
@@ -208,12 +227,19 @@ class PythonDebugger extends BaseDebugger {
 
     callStack
       ..clear()
-      ..addAll(snapshot.stack);
+      ..addAll(snapshot.stack.map(_withOpenPath));
     variables
       ..clear()
       ..addAll(snapshot.variables);
     currentPausedLine = snapshot.line;
     state = DebugState.paused;
+    final conditionError = _conditionErrorOf(jsonPayload);
+    if (conditionError != null) {
+      emitOutput(
+        '[Python debugger: condition "${conditionError.$1}" could not be '
+        'evaluated: ${conditionError.$2}]',
+      );
+    }
     if (_watchDirty) {
       // The driver still holds the old list; the answer to this WATCH replaces
       // the results that the payload would have shown.
@@ -322,16 +348,55 @@ class PythonDebugger extends BaseDebugger {
     _pushBreakpoints();
   }
 
+  /// The `BPS` list: `line` or `line:<hex of the UTF-8 condition>` per line.
+  ///
+  /// A line whose condition is refused is left out, so it never stops.
   String _encodeBreakpoints() {
     final path = _sourcePath;
-    final lines =
-        breakpoints
-            .where((bp) => path == null || _pathsMatch(bp.filePath, path))
-            .map((bp) => bp.line)
-            .toSet()
-            .toList()
-          ..sort();
-    return lines.join(',');
+    final conditions = <int, String?>{};
+    for (final bp in breakpoints) {
+      if (path != null && !_pathsMatch(bp.filePath, path)) continue;
+      conditions[bp.line] ??= bp.condition;
+    }
+    final entries = <String>[];
+    for (final line in conditions.keys.toList()..sort()) {
+      final condition = conditions[line];
+      if (condition == null) {
+        entries.add('$line');
+      } else if (conditionRefusal(condition, watchLanguage) == null) {
+        entries.add('$line:${encodePythonCondition(condition)}');
+      }
+    }
+    return entries.join(',');
+  }
+
+  @override
+  void onBreakpointConditionChanged(Breakpoint bp) {
+    final condition = bp.condition;
+    if (condition != null) {
+      final refusal = conditionRefusal(condition, watchLanguage);
+      if (refusal != null) {
+        emitOutput(
+          '[Python debugger: condition "$condition" was not set: $refusal]',
+        );
+      }
+    }
+    _pushBreakpoints();
+  }
+
+  /// The `(condition, reason)` the driver attached to a pause whose condition
+  /// could not be evaluated, or null.
+  static (String, String)? _conditionErrorOf(String jsonPayload) {
+    try {
+      final decoded = jsonDecode(jsonPayload);
+      if (decoded is! Map) return null;
+      final condition = decoded['condition'];
+      final error = decoded['condition_error'];
+      if (condition is String && error is String) return (condition, error);
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 
   void _watchExit(Process process) {
@@ -427,6 +492,7 @@ WATCH_MARKER = "@@BORLAND_WATCH "
 _TARGET = None
 _DRIVER_FILE = os.path.abspath(__file__)
 _breakpoints = set()
+_conditions = {}
 _watches = []
 _step_mode = "none"
 _step_depth = 0
@@ -516,13 +582,24 @@ def _read_command():
 
 
 def _load_breakpoints(raw):
-    global _breakpoints
+    global _breakpoints, _conditions
     lines = set()
+    conditions = {}
     for entry in raw.split(","):
         entry = entry.strip()
-        if entry.isdigit():
-            lines.add(int(entry))
+        number, _, encoded = entry.partition(":")
+        if not number.isdigit():
+            continue
+        lines.add(int(number))
+        if encoded:
+            # The IDE sends UTF-8 hex; _read_command upper-cases it, and
+            # bytes.fromhex accepts either case.
+            try:
+                conditions[int(number)] = bytes.fromhex(encoded).decode("utf-8")
+            except ValueError:
+                sys.stderr.write("borland debug driver: bad condition on line %s\n" % number)
     _breakpoints = lines
+    _conditions = conditions
 
 
 def _collect_variables(frame, limit=200):
@@ -565,16 +642,20 @@ def _depth(frame):
     return count
 
 
-def _pause(frame, reason):
+def _pause(frame, reason, condition=None, error=None):
     global _step_mode, _step_depth, _watches
-    _emit({
+    payload = {
         "file": _TARGET,
         "line": frame.f_lineno,
         "reason": reason,
         "vars": _collect_variables(frame),
         "stack": _collect_stack(frame),
         "watches": _evaluate_watches(frame),
-    })
+    }
+    if error is not None:
+        payload["condition"] = condition
+        payload["condition_error"] = error
+    _emit(payload)
     while True:
         command = _read_command()
         if command == "QUIT":
@@ -598,6 +679,18 @@ def _pause(frame, reason):
             continue
 
 
+def _condition_outcome(frame):
+    # Returns (stop, condition, error). An unevaluable condition stops the
+    # program and reports the exception; a false one lets the program run on.
+    condition = _conditions.get(frame.f_lineno)
+    if condition is None:
+        return True, None, None
+    try:
+        return bool(eval(condition, frame.f_globals, frame.f_locals)), None, None
+    except Exception as error:
+        return True, condition, "%s: %s" % (type(error).__name__, error)
+
+
 def _trace(frame, event, arg):
     global _entered
     if frame.f_code.co_filename != _TARGET:
@@ -612,7 +705,9 @@ def _trace(frame, event, arg):
     elif _step_mode == "out" and _depth(frame) < _step_depth:
         _pause(frame, "step")
     elif frame.f_lineno in _breakpoints:
-        _pause(frame, "breakpoint")
+        stop, condition, error = _condition_outcome(frame)
+        if stop:
+            _pause(frame, "breakpoint", condition, error)
     return _trace
 
 

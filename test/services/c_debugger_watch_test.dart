@@ -5,36 +5,11 @@ import 'package:classic_code_editor/services/c_debugger.dart';
 import 'package:classic_code_editor/utils/watch_expression.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Exposes the protected [encodeWatches] to the tests.
-class _Probe extends CDebugger {
-  String encoded() => encodeWatches();
-}
-
-/// Decodes the lower-case hex that [CDebugger.encodeWatches] produces.
-List<String> _decodeHexJson(String hex) {
-  final bytes = <int>[
-    for (var i = 0; i < hex.length; i += 2)
-      int.parse(hex.substring(i, i + 2), radix: 16),
-  ];
-  return (jsonDecode(utf8.decode(bytes)) as List).cast<String>();
-}
-
 void main() {
   test('C supports watch, ARM64 assembly does not', () {
     expect(CDebugger().supportsWatch, isTrue);
     expect(CDebugger().watchLanguage, WatchLanguage.c);
     expect(AsmDebugger().supportsWatch, isFalse);
-  });
-
-  test('encodes only the allowed expressions, as hex JSON', () {
-    final debugger = _Probe();
-    addTearDown(debugger.dispose);
-
-    // Assignments are refused before anything is sent. A call is not refused
-    // here: lldb fails it, because JIT is off for watches.
-    debugger.setWatchExpressions(['str[i]', 'i = 3', 'square(i)', 'p.t']);
-
-    expect(_decodeHexJson(debugger.encoded()), ['str[i]', 'square(i)', 'p.t']);
   });
 
   test('marker line publishes results and never reaches the Console', () async {

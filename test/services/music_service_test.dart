@@ -47,6 +47,18 @@ class _FakeBackend implements MusicBackend {
 }
 
 void main() {
+  test('play after pause shows as playing despite an older error', () async {
+    final service = MusicService(backend: _FakeBackend());
+    addTearDown(service.dispose);
+    await service.addFiles(0, ['/m/a.mp3']);
+    await service.togglePlay();
+    await service.togglePlay();
+    await service.openFolder('/no/such/folder');
+    expect(service.error, isNotNull);
+    await service.togglePlay();
+    expect(service.isPlaying, isTrue);
+  });
+
   late Directory folder;
   late _FakeBackend backend;
   late MusicService service;

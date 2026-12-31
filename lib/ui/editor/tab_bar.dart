@@ -21,16 +21,11 @@ const Key kNewTabButtonKey = ValueKey<String>('new-tab-button');
 /// Key of the tab at [index] in the strip.
 Key editorTabKey(int index) => ValueKey<String>('editor-tab-$index');
 
-/// Every tab is this wide while there is room, whatever its file is called.
-const double kEditorTabMaxWidth = 180;
-
-/// Tabs shrink together down to this width; past it the strip scrolls.
-const double kEditorTabMinWidth = 120;
+/// Every tab is this wide, whatever its file is called; when they no longer
+/// fit, the strip scrolls.
+const double kEditorTabWidth = 90;
 
 /// The row of open files, with the "+" button right after the last tab.
-///
-/// All tabs share one width. Closing a tab with its "×" keeps that width until
-/// the pointer leaves the strip, so the next "×" arrives under the pointer.
 class TabBarWidget extends StatefulWidget {
   final FileService fileService;
 
@@ -42,14 +37,9 @@ class TabBarWidget extends StatefulWidget {
 
 class _TabBarWidgetState extends State<TabBarWidget> {
   final ScrollController _scroll = ScrollController();
-  bool _hovering = false;
-
-  /// The tab width kept while the pointer closes tabs; null sizes to fit.
-  double? _heldWidth;
-  int _tabCount = 0;
 
   /// What the active tab was last scrolled into view for.
-  (TabFile, double, double)? _revealed;
+  (TabFile, double)? _revealed;
 
   FileService get fileService => widget.fileService;
 
@@ -59,57 +49,39 @@ class _TabBarWidgetState extends State<TabBarWidget> {
     super.dispose();
   }
 
-  void _pointerLeft() {
-    _hovering = false;
-    if (_heldWidth != null) setState(() => _heldWidth = null);
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: fileService,
       builder: (context, child) {
-        final count = fileService.openTabs.length;
-        // A new tab has to be fitted in, so it ends the hold.
-        if (count > _tabCount) _heldWidth = null;
-        _tabCount = count;
-        if (count == 0) {
-          // The strip is gone, so no exit event will follow.
-          _hovering = false;
+        if (fileService.openTabs.isEmpty) {
           _revealed = null;
           return const SizedBox.shrink();
         }
-        return MouseRegion(
-          onEnter: (_) => _hovering = true,
-          onExit: (_) => _pointerLeft(),
-          child: Container(
-            height:
-                kEditorTabHeight +
-                ThemeService.instance.colors.tabTop +
-                ThemeService.instance.colors.tabGap,
-            padding: EdgeInsets.only(
-              bottom: ThemeService.instance.colors.tabGap,
-            ),
-            color:
-                ThemeService.instance.colors.tabStripColor ??
-                RetroColors.chrome,
-            // Brutalist tabs float above the code, so the strip needs its own
-            // lower edge.
-            // Hand Drawn leaves it out: it doubled the tabs' own lower line.
-            foregroundDecoration:
-                ThemeService.instance.colors.frame.isBrutalist &&
-                    !ThemeService.instance.colors.frame.shadowsOnRequest
-                ? BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: ThemeService.instance.colors.frame.ink,
-                        width: 2,
-                      ),
+        return Container(
+          height:
+              kEditorTabHeight +
+              ThemeService.instance.colors.tabTop +
+              ThemeService.instance.colors.tabGap,
+          padding: EdgeInsets.only(bottom: ThemeService.instance.colors.tabGap),
+          color:
+              ThemeService.instance.colors.tabStripColor ?? RetroColors.chrome,
+          // Brutalist tabs float above the code, so the strip needs its own
+          // lower edge.
+          // Hand Drawn leaves it out: it doubled the tabs' own lower line.
+          foregroundDecoration:
+              ThemeService.instance.colors.frame.isBrutalist &&
+                  !ThemeService.instance.colors.frame.shadowsOnRequest
+              ? BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: ThemeService.instance.colors.frame.ink,
+                      width: 2,
                     ),
-                  )
-                : null,
-            child: LayoutBuilder(builder: _buildStrip),
-          ),
+                  ),
+                )
+              : null,
+          child: LayoutBuilder(builder: _buildStrip),
         );
       },
     );
@@ -123,21 +95,23 @@ class _TabBarWidgetState extends State<TabBarWidget> {
     final leading = 2 + colors.tabStripLeft;
     // Quest adds room so the "+" clears the right border.
     final trailing = 2 + colors.tabStripRight;
-    final plusWidth = colors.frame.shadowsOnRequest ? 38.0 : 46.0;
+    // Half the size of a tab-high button.
+    final plusWidth = colors.frame.shadowsOnRequest ? 19.0 : 23.0;
+    final plusHeight = colors.frame.shadowsOnRequest ? 16.0 : 20.0;
     final viewport = math.max(
       0.0,
-      constraints.maxWidth - 2 - plusWidth - trailing,
+      constraints.maxWidth -
+          (colors.frame.crayon ? 1 : 0) -
+          plusWidth -
+          trailing,
     );
-    final width =
-        _heldWidth ??
-        ((viewport - leading) / count - spacing).clamp(
-          kEditorTabMinWidth,
-          kEditorTabMaxWidth,
-        );
+    const width = kEditorTabWidth;
     final overflows = leading + count * (width + spacing) > viewport;
-    _revealActiveTab(leading, width, spacing, viewport);
+    _revealActiveTab(leading, width + spacing, viewport);
 
     return Row(
+      // The "+" sits low, at the foot of the last tab.
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Flexible(
           child: Listener(
@@ -151,8 +125,7 @@ class _TabBarWidgetState extends State<TabBarWidget> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (int i = 0; i < count; i++)
-                    _buildTab(context, i, width, overflows),
+                  for (int i = 0; i < count; i++) _buildTab(context, i),
                 ],
               ),
             ),
@@ -162,12 +135,11 @@ class _TabBarWidgetState extends State<TabBarWidget> {
         // reachable when the tabs overflow. It goes through the same
         // `createNewFile` path as File > New.
         Padding(
-          // In Quest the "+" comes down with the tabs, clear of the frame's
-          // top line.
+          // The last tab's own spacing is the whole gap before the "+". A
+          // crayon shadow runs 1px over its box, so it gets that back.
           padding: EdgeInsets.only(
-            left: 2,
+            left: colors.frame.crayon ? 1 : 0,
             right: trailing,
-            top: colors.stitchedLeather != null ? colors.tabTop : 0,
           ),
           child: Tooltip(
             message: 'New File',
@@ -175,13 +147,13 @@ class _TabBarWidgetState extends State<TabBarWidget> {
               width: plusWidth,
               child: RetroButton(
                 key: kNewTabButtonKey,
-                height: colors.frame.shadowsOnRequest ? 26 : kEditorTabHeight,
+                height: plusHeight,
                 padding: EdgeInsets.zero,
                 onPressed: fileService.createNewFile,
                 // Drawn, so its arms are equally long in every theme.
                 child: Builder(
                   builder: (context) => CustomPaint(
-                    size: const Size.square(18),
+                    size: const Size.square(9),
                     painter: _PlusPainter(
                       DefaultTextStyle.of(context).style.color ??
                           ThemeService.instance.colors.text,
@@ -198,27 +170,20 @@ class _TabBarWidgetState extends State<TabBarWidget> {
   }
 
   /// Scrolls the active tab into view when it, or the room for it, changes.
-  /// Never while a width is held: the tabs must not move under the pointer.
-  void _revealActiveTab(
-    double leading,
-    double width,
-    double spacing,
-    double viewport,
-  ) {
+  void _revealActiveTab(double leading, double step, double viewport) {
     final tab = fileService.activeTab;
-    if (tab == null || _heldWidth != null) return;
-    final wanted = (tab, width, viewport);
+    if (tab == null) return;
+    final wanted = (tab, viewport);
     if (_revealed == wanted) return;
     _revealed = wanted;
     final index = fileService.activeTabIndex;
-    final start = leading + index * (width + spacing);
+    final start = leading + index * step;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
       final position = _scroll.position;
-      final end = start + width + spacing;
       var target = position.pixels;
-      if (end > target + position.viewportDimension) {
-        target = end - position.viewportDimension;
+      if (start + step > target + position.viewportDimension) {
+        target = start + step - position.viewportDimension;
       }
       if (start < target) target = index == 0 ? 0 : start;
       target = target.clamp(0.0, position.maxScrollExtent);
@@ -240,36 +205,11 @@ class _TabBarWidgetState extends State<TabBarWidget> {
     });
   }
 
-  void _closeTab(int index, double width, bool overflows) {
-    if (_hovering) {
-      final count = fileService.openTabs.length;
-      var held = width;
-      // With no tab to the right, the others widen so the new last "×" takes
-      // the old one's place.
-      if (index == count - 1 && count > 1 && !overflows) {
-        final spacing = ThemeService.instance.colors.tabSpacing;
-        held = math.min(
-          kEditorTabMaxWidth,
-          width + (width + spacing) / (count - 1),
-        );
-      }
-      setState(() => _heldWidth = held);
-    }
-    // Going through the shared guard means a modified tab asks
-    // "Save changes to …?" instead of dropping silently.
-    TabCloseGuard.confirmClose(context, fileService: fileService, index: index);
-  }
-
   Color? _ink(bool isActive) =>
       (isActive ? ThemeService.instance.colors.activeTabText : null) ??
       ThemeService.instance.uiColors['text'];
 
-  Widget _buildTab(
-    BuildContext context,
-    int index,
-    double width,
-    bool overflows,
-  ) {
+  Widget _buildTab(BuildContext context, int index) {
     final tab = fileService.openTabs[index];
     final isActive = index == fileService.activeTabIndex;
 
@@ -291,7 +231,7 @@ class _TabBarWidgetState extends State<TabBarWidget> {
         message: tab.filePath ?? tab.fileName,
         waitDuration: const Duration(milliseconds: 500),
         child: Container(
-          width: width,
+          width: kEditorTabWidth,
           height: kEditorTabHeight,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           margin: EdgeInsets.only(
@@ -364,7 +304,13 @@ class _TabBarWidgetState extends State<TabBarWidget> {
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
-                  onTap: () => _closeTab(index, width, overflows),
+                  // Going through the shared guard means a modified tab asks
+                  // "Save changes to …?" instead of dropping silently.
+                  onTap: () => TabCloseGuard.confirmClose(
+                    context,
+                    fileService: fileService,
+                    index: index,
+                  ),
                   child: SizedBox(
                     height: 14,
                     width: 14,
@@ -402,14 +348,17 @@ class _PlusPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Laid out on an 18px square, then fitted to [size].
+    canvas.scale(size.width / 18);
+    const box = Size.square(18);
     final pen = Paint()
       ..color = color
-      ..strokeWidth = 2.6;
+      ..strokeWidth = 3.4;
     if (byHand) {
       pen
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2.3;
+        ..strokeWidth = 3;
       canvas.drawPath(
         Path()
           ..moveTo(2.4, 10.1)
@@ -424,9 +373,9 @@ class _PlusPainter extends CustomPainter {
       );
       return;
     }
-    final centre = size.center(Offset.zero);
-    canvas.drawLine(Offset(0, centre.dy), Offset(size.width, centre.dy), pen);
-    canvas.drawLine(Offset(centre.dx, 0), Offset(centre.dx, size.height), pen);
+    final centre = box.center(Offset.zero);
+    canvas.drawLine(Offset(0, centre.dy), Offset(box.width, centre.dy), pen);
+    canvas.drawLine(Offset(centre.dx, 0), Offset(centre.dx, box.height), pen);
   }
 
   @override

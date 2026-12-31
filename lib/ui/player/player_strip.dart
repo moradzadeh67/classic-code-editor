@@ -129,10 +129,13 @@ class PlayerStrip extends StatelessWidget {
                         Icons.skip_next_sharp,
                         () => unawaited(service.next()),
                       ),
-                      _icon(
-                        'eject',
-                        Icons.queue_music_sharp,
-                        view.togglePlaylist,
+                      TapRegion(
+                        groupId: kPlaylistTapGroup,
+                        child: _icon(
+                          'eject',
+                          Icons.queue_music_sharp,
+                          view.togglePlaylist,
+                        ),
                       ),
                       _icon(
                         'mute',

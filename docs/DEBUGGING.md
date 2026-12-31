@@ -87,6 +87,29 @@ Future<void> continueExecution();
 
 ---
 
+### Data views and capabilities
+
+Each engine says what it can do; the UI offers only that.
+
+| Capability | C / C++ | Python | Dart | ARM64 |
+|------------|:-------:|:------:|:----:|:-----:|
+| Watch (`supportsWatch`) | yes | yes | yes | no |
+| Breakpoint condition (`supportsBreakpointConditions`) | yes | yes | yes | no |
+| Bytes (`supportsBytes`) | yes | no | no | no |
+| Another frame's variables (`supportsFrameSelection`) | yes | jump only | jump only | jump only |
+| Registers (`showsRegisters`) | no | no | no | yes |
+
+- **Watch and conditions** are refused before they are sent when they could assign
+  (`utils/watch_expression.dart`, `utils/breakpoint_condition.dart`). lldb
+  evaluates with JIT off, so a watch cannot call a function.
+- **Conditions:** lldb gets `--condition`, the Python driver gets the text hex
+  encoded in `BPS`, Dart evaluates it at the pause and resumes when it is false.
+  A condition that cannot be evaluated stops the program and says why.
+- **Protocol lines** of the lldb helper: `@@BORLAND_WATCH`, `@@BORLAND_BYTES` and
+  `@@BORLAND_FRAME` are consumed by `CDebugger` and never reach the Console.
+
+---
+
 ## 3. Dispatch: `DebuggerFactory` and `DebuggerManager`
 
 `DebuggerFactory` maps a `LanguageConfig` to a concrete debugger by extension:
@@ -135,7 +158,9 @@ two producers.
 | `file` | Absolute path the stop belongs to. |
 | `line` | 1-based line within `file`. |
 | `reason` | Free-form reason (e.g. `breakpoint`, `step`, `entry`). |
-| `vars` | Locals at the paused frame (`name` / `value` / `type`). |
+| `vars` | Locals at the paused frame (`name` / `value` / `type`, integers also `raw` / `size` / `signed`). |
+| `watches` | Optional results of the watch expressions. |
+| `bytes` | Optional memory for the Bytes view (C/C++). |
 | `stack` | Call stack, innermost frame first (`name` / `file` / `line`). |
 
 `DartDebugger` does **not** use this payload — it receives structured events
@@ -450,8 +475,11 @@ shouldShortCircuit == !allowRealProcesses && FLUTTER_TEST is set
 
 - Under a plain `flutter test`, `FLUTTER_TEST` is set and `allowRealProcesses`
   is `false`, so every debugger returns early instead of spawning a process.
-- `allowRealProcesses` is `true` only when **`BORLAND_REAL_VM_TEST=1`** (Dart)
-  or **`BORLAND_REAL_ASM_TEST=1`** (ARM64 Assembly) is present.
+- `allowRealProcesses` starts `true` only when **`BORLAND_REAL_VM_TEST=1`** is
+  set. Every other real test sets it itself in `setUp`.
+- Run the real tests **one file at a time**, never with the whole suite: the lldb
+  tests assert that no lldb process is left, and `BORLAND_REAL_VM_TEST=1` lifts
+  the guard for the unit tests too.
 
 This keeps CI deterministic and headless-safe.
 
@@ -459,7 +487,7 @@ This keeps CI deterministic and headless-safe.
 
 ```bash
 flutter analyze                 # must report "No issues found!"
-flutter test                    # 520 tests; 8 opt-in integration tests skipped
+flutter test                    # opt-in real-process tests are skipped
 
 # Opt-in: really spawn a Dart VM and attach over a real WebSocket
 BORLAND_REAL_VM_TEST=1 flutter test test/integration/dart_vm_pause_test.dart
@@ -682,10 +710,9 @@ section 8), which leaves a few honest gaps:
 - **Python needs `python3` on `PATH`** and is a tracer, not a full debugger: it
   stops on lines it is told about, so it is a breakpoint/step debugger rather
   than an attach-to-running-process debugger.
-- **Dart is the most complete engine.** Python and C/C++ expose
-  variables/call-stack through the shared snapshot contract; advanced features
-  (conditional breakpoints, watch expressions evaluated by the language runtime,
-  data breakpoints) are not implemented.
+- **No data breakpoints** in any engine.
+- **Python Step Over** equals Step Into.
+- **The Bytes view and frame variables are C/C++ only.**
 - **Only macOS is supported.** The app targets Flutter Desktop on macOS.
 - **The macOS App Sandbox is disabled** (`com.apple.security.app-sandbox =
   false`) because every engine spawns a child process.

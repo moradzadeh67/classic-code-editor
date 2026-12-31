@@ -135,33 +135,34 @@ class CanvasPatternPainter extends CustomPainter {
     for (var row = math.max(1, (-top / cell).floor()); ; row++) {
       final y = top + row * cell - 0.5 + drop;
       if (y > size.height) break;
-      _paintLine(canvas, Offset(0, y), Offset(size.width, y), color, 1, row);
+      paintRuleStroke(
+        canvas,
+        Offset(0, y),
+        Offset(size.width, y),
+        color,
+        1,
+        row,
+      );
     }
     canvas.restore();
 
     final header = headerColor;
     if (header != null) {
       final y = origin.dy - 1 + drop;
-      final halo = headerHaloColor;
-      // The same seed, so the tint follows the line exactly.
-      if (halo != null) {
-        _paintLine(
-          canvas,
-          Offset(0, y - 1.5),
-          Offset(size.width, y - 1.5),
-          halo,
-          1,
-          0,
-        );
-      }
-      _paintLine(canvas, Offset(0, y), Offset(size.width, y), header, 2.34, 0);
+      paintHeaderRule(
+        canvas,
+        Offset(0, y),
+        Offset(size.width, y),
+        header,
+        headerHaloColor,
+      );
     }
 
     final x = marginX;
     final ink = marginColor;
     if (x != null && ink != null) {
       for (final (dx, seed) in const [(0.0, 41), (3.5, 77)]) {
-        _paintLine(
+        paintRuleStroke(
           canvas,
           Offset(x + dx, 0),
           Offset(x + dx, size.height),
@@ -175,46 +176,6 @@ class CanvasPatternPainter extends CustomPainter {
     final paper = paperColor;
     if (paper != null) paintPaperWear(canvas, size, paper);
     canvas.restore();
-  }
-
-  /// One unbroken stroke of even strength that strays from straight by less
-  /// than half a pixel, in slow waves. The same [seed] gives the same waves.
-  void _paintLine(
-    Canvas canvas,
-    Offset from,
-    Offset to,
-    Color color,
-    double width,
-    int seed,
-  ) {
-    final run = to - from;
-    final length = run.distance;
-    if (length <= 0) return;
-    final along = run / length;
-    final across = Offset(-along.dy, along.dx);
-    final phase = math.Random(seed).nextDouble() * math.pi * 2;
-    final path = Path();
-    for (var t = 0.0; ; t += 8) {
-      final at = math.min(t, length);
-      final sway =
-          math.sin(at / 97 + phase) * 0.25 +
-          math.sin(at / 31 + phase * 2) * 0.1;
-      final point = from + along * at + across * sway;
-      if (t == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-      if (at == length) break;
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round
-        ..color = color,
-    );
   }
 
   /// Repeats [segments] over [size]. One tile beyond every edge is drawn too,
@@ -350,4 +311,62 @@ class PaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(PaperPainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// One unbroken stroke of even strength that strays from straight by less
+/// than half a pixel, in slow waves. The same [seed] gives the same waves.
+void paintRuleStroke(
+  Canvas canvas,
+  Offset from,
+  Offset to,
+  Color color,
+  double width,
+  int seed,
+) {
+  final run = to - from;
+  final length = run.distance;
+  if (length <= 0) return;
+  final along = run / length;
+  final across = Offset(-along.dy, along.dx);
+  final phase = math.Random(seed).nextDouble() * math.pi * 2;
+  final path = Path();
+  for (var t = 0.0; ; t += 8) {
+    final at = math.min(t, length);
+    final sway =
+        math.sin(at / 97 + phase) * 0.25 + math.sin(at / 31 + phase * 2) * 0.1;
+    final point = from + along * at + across * sway;
+    if (t == 0) {
+      path.moveTo(point.dx, point.dy);
+    } else {
+      path.lineTo(point.dx, point.dy);
+    }
+    if (at == length) break;
+  }
+  canvas.drawPath(
+    path,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..color = color,
+  );
+}
+
+/// The red rule under a notebook's header, with its [halo] beside it (above a
+/// line drawn left to right, to the right of one drawn downwards).
+void paintHeaderRule(
+  Canvas canvas,
+  Offset from,
+  Offset to,
+  Color color,
+  Color? halo,
+) {
+  final run = to - from;
+  if (run.distance <= 0) return;
+  // The same seed, so the tint follows the line exactly.
+  if (halo != null) {
+    final aside = Offset(run.dy, -run.dx) / run.distance * 1.5;
+    paintRuleStroke(canvas, from + aside, to + aside, halo, 1, 0);
+  }
+  paintRuleStroke(canvas, from, to, color, 2.34, 0);
 }

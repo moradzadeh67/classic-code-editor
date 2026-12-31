@@ -11,6 +11,7 @@ import '../../models/debugger_models.dart';
 import '../../models/language_config.dart';
 import '../retro/pin_icon.dart';
 import '../retro/retro_border.dart';
+import '../retro/retro_separator.dart';
 import '../retro/retro_colors.dart';
 import '../retro/retro_toolbar_icons.dart';
 import '../debugger/live_values_controller.dart';
@@ -160,7 +161,7 @@ class RetroToolbar extends StatelessWidget {
               ? 43
               // Room for the buttons' shadows without shrinking their faces.
               : ThemeService.instance.colors.frame.shadowsOnRequest
-              ? 38
+              ? 39
               : 35 + shadeHeight,
           color:
               ThemeService.instance.colors.toolbarColor ?? RetroColors.chrome,
@@ -366,7 +367,7 @@ class RetroToolbar extends StatelessWidget {
         key: const ValueKey<String>('toolbar-pin'),
         isPressed: pinned,
         onPressed: WindowPinService.instance.toggle,
-        child: PinIcon(),
+        child: PinIcon(pinned: pinned),
       ),
     );
   }
@@ -479,23 +480,7 @@ class RetroToolbar extends StatelessWidget {
     );
   }
 
-  Widget _buildSeparator() {
-    return Container(
-      width: 2,
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(
-            color: ThemeService.instance.colors.borderDark,
-            width: 1,
-          ),
-          right: BorderSide(
-            color: ThemeService.instance.colors.borderLight,
-            width: 1,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildSeparator() => RetroSeparator();
 }
 
 /// A classic 3D toolbar button: always raised, its own separate frame, sunken
@@ -525,6 +510,9 @@ class _RetroToolbarButtonState extends State<RetroToolbarButton>
   @override
   bool get latchedDown => widget.isPressed;
 
+  static Offset _wholePixels(Offset offset) =>
+      Offset(offset.dx.truncateToDouble(), offset.dy.truncateToDouble());
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -548,13 +536,17 @@ class _RetroToolbarButtonState extends State<RetroToolbarButton>
               RetroBorder.pressed(backgroundColor: panel, shadow: shadow),
             ),
             // The pressed icon moves 1px down-right, like a real 9x button.
+            // Whole pixels only: the pixel icons are drawn without smoothing,
+            // and on a 1x screen half a pixel makes their thin lines uneven.
             child: Transform.translate(
-              offset: pressOffset(
-                RetroBorder.contentShift(shadow: shadow),
-                RetroBorder.contentShift(
-                  pressed: true,
-                  classicPressed: const Offset(1, 1),
-                  shadow: shadow,
+              offset: _wholePixels(
+                pressOffset(
+                  RetroBorder.contentShift(shadow: shadow),
+                  RetroBorder.contentShift(
+                    pressed: true,
+                    classicPressed: const Offset(1, 1),
+                    shadow: shadow,
+                  ),
                 ),
               ),
               child: widget.child,

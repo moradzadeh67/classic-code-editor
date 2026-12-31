@@ -1,3 +1,6 @@
+import '../../services/shortcut_service.dart';
+import '../../utils/shortcut_registry.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/theme_service.dart';
@@ -244,7 +247,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Version 1.0.0 (macOS Edition)',
+                    'Version 2.0.0, build 15 (macOS Edition)',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -312,7 +315,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
 
         // Description
         Text(
-          'Classic Code Editor was built to recreate the dense, functional, and productive workflow of 90s IDEs with modern LSP support, interactive terminal, real-time debugging, and syntax highlighting across Dart, Python, C, and C++.',
+          'Classic Code Editor was built to recreate the dense, functional, and productive workflow of 90s IDEs with modern LSP support, interactive terminal, real-time debugging, and syntax highlighting across Dart, Python, C, C++, and ARM64 Assembly.',
           style: TextStyle(
             fontSize: 11,
             fontFamily: 'Arial',
@@ -347,18 +350,32 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
     );
   }
 
-  /// Every shortcut the app really handles, grouped like the menus. Keep it in
-  /// step with `IDEShell`'s key handler and `CodeEditorPanel._handleKeyEvent`.
-  static const List<(String, List<(String, String)>)> _shortcutGroups = [
+  static const List<AppCommand> _fontCommands = [
+    AppCommand.fontIncrease,
+    AppCommand.fontDecrease,
+    AppCommand.fontReset,
+  ];
+
+  /// One row of a command the user can re-bind; [also] names a second key.
+  static (String, String) _command(AppCommand command, {bool also = false}) {
+    final shortcuts = ShortcutService.instance;
+    final combos = shortcuts.combosFor(command);
+    return (
+      combos.isEmpty ? 'None' : combos.first.label,
+      also && combos.length > 1
+          ? '${command.title} (also ${combos[1].label})'
+          : command.title,
+    );
+  }
+
+  /// Every shortcut the app really handles, grouped like the menus, with the
+  /// user's own keys.
+  static List<(String, List<(String, String)>)> get _shortcutGroups => [
     (
       'File',
       [
-        ('Cmd + N', 'New File'),
-        ('Cmd + O', 'Open File'),
-        ('Cmd + Shift + O', 'Open Folder'),
-        ('Cmd + S', 'Save Current File'),
-        ('Cmd + Shift + S', 'Save As'),
-        ('Cmd + W', 'Close Tab'),
+        for (final command in AppCommand.values)
+          if (command.group == 'File') _command(command),
       ],
     ),
     (
@@ -375,11 +392,10 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
     (
       'Editor',
       [
-        ('Cmd + L', 'Go to Line'),
-        ('Cmd + /', 'Toggle Comment'),
-        ('Ctrl + D', 'Duplicate Line (also Cmd + Shift + D)'),
-        ('Option + ↑ / ↓', 'Move Line Up / Down'),
-        ('Cmd + Shift + K', 'Delete Line'),
+        for (final command in AppCommand.values)
+          if (command.group == 'Editor' &&
+              command != AppCommand.triggerCompletion)
+            _command(command, also: command == AppCommand.duplicateLine),
         ('J + H together', 'Go to Start of Line'),
         ('J + K together', 'Go to End of Line'),
         ('J + L together', 'Go to Next Line'),
@@ -389,7 +405,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ('Tab', 'Indent Line / Selection'),
         ('Shift + Tab', 'Outdent Line / Selection'),
         (
-          'Cmd + / Cmd - / Cmd 0',
+          _fontCommands.map(ShortcutService.instance.label).join(' / '),
           'Editor Font Size (Increase / Decrease / Reset)',
         ),
       ],
@@ -397,14 +413,15 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
     (
       'View',
       [
-        ('Cmd + B', 'Show / Hide File Explorer'),
-        ('Cmd + J', 'Show / Hide Console'),
+        for (final command in AppCommand.values)
+          if (command.group == 'View' && !_fontCommands.contains(command))
+            _command(command),
       ],
     ),
     (
       'Completion',
       [
-        ('Ctrl + Space', 'Trigger Completion (also Ctrl + Shift + Space)'),
+        _command(AppCommand.triggerCompletion, also: true),
         ('↑ / ↓', 'Navigate Autocomplete Suggestions'),
         ('Tab / Shift + Tab', 'Next / Previous Suggestion'),
         ('Enter', 'Accept Selected Completion'),
@@ -414,11 +431,15 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
     (
       'Run & Debug',
       [
-        ('F5', 'Run Active Code File'),
-        ('F9', 'Toggle Breakpoint'),
-        ('F10', 'Step Over'),
-        ('F11', 'Step Into'),
-        ('Shift + F11', 'Step Out'),
+        for (final command in AppCommand.values)
+          if (command.group == 'Run & Debug') _command(command),
+      ],
+    ),
+    (
+      'Music',
+      [
+        for (final command in AppCommand.values)
+          if (command.group == 'Music') _command(command),
       ],
     ),
     (
@@ -516,10 +537,10 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         const SizedBox(height: 8),
         _buildInfoRow(
           'Framework:',
-          'Flutter 3.x Desktop (macOS Native)',
+          'Flutter 3.50.0 Desktop (macOS Native)',
           colors,
         ),
-        _buildInfoRow('Language:', 'Dart 3.13.2+', colors),
+        _buildInfoRow('Language:', 'Dart 3.14.0', colors),
         _buildInfoRow(
           'Supported Languages:',
           'Dart (.dart), Python (.py), C (.c), C++ (.cpp), ARM64 Assembly (.s)',
@@ -527,7 +548,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ),
         _buildInfoRow(
           'Language Server:',
-          'LSP via stdio JSON-RPC (Dart Language Server)',
+          'LSP via stdio JSON-RPC (Dart, clangd, pyright / pylsp)',
           colors,
         ),
         _buildInfoRow(
@@ -542,7 +563,7 @@ class _RetroAboutDialogWidgetState extends State<_RetroAboutDialogWidget> {
         ),
         _buildInfoRow(
           'Themes Available:',
-          'VC++ 6.0, Borland Delphi, Visual Basic 6.0',
+          [for (final theme in ThemeType.values) theme.label].join(', '),
           colors,
         ),
       ],

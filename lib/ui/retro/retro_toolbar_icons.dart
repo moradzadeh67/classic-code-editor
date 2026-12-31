@@ -438,14 +438,25 @@ class RetroToolbarIcon extends StatelessWidget {
     final rows = retroToolbarIconRows(type);
     final dark = ThemeService.instance.colors.dark;
     final CustomPainter painter = rows != null
-        ? _PixelIconPainter(rows, dark: dark)
+        ? _PixelIconPainter(
+            rows,
+            dark: dark,
+            // Its drawing is small inside its grid, so it is drawn larger than
+            // its box and uses some of the button's padding.
+            zoom: type == RetroToolbarIconType.liveValues ? 22 / 18 : 1,
+          )
         : type == RetroToolbarIconType.debug
         ? _BugPainter(dark: dark)
         : _UTurnArrowPainter(
             mirrored: type == RetroToolbarIconType.redo,
             dark: dark,
           );
-    final side = rows == null ? size : size * rows.length / 16;
+    // The ladybug takes the same 18px box as Live Values.
+    final side = type == RetroToolbarIconType.debug
+        ? size * 18 / 16
+        : rows == null
+        ? size
+        : size * rows.length / 16;
     return SizedBox(
       width: side,
       height: side,
@@ -455,10 +466,13 @@ class RetroToolbarIcon extends StatelessWidget {
 }
 
 class _PixelIconPainter extends CustomPainter {
-  _PixelIconPainter(this.rows, {required this.dark})
+  _PixelIconPainter(this.rows, {required this.dark, this.zoom = 1})
     : shift = centeringShift(rows);
 
   final bool dark;
+
+  /// How much larger than its box the icon is drawn, around the center.
+  final double zoom;
 
   final List<String> rows;
   final ({int dx, int dy}) shift;
@@ -467,6 +481,10 @@ class _PixelIconPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final pixel = size.width / rows.length;
     final paint = Paint()..isAntiAlias = false;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(zoom);
+    canvas.translate(-size.width / 2, -size.height / 2);
     for (var y = 0; y < rows.length; y++) {
       final row = rows[y];
       for (var x = 0; x < row.length; x++) {
@@ -484,6 +502,7 @@ class _PixelIconPainter extends CustomPainter {
         );
       }
     }
+    canvas.restore();
   }
 
   @override
@@ -545,149 +564,101 @@ class _UTurnArrowPainter extends CustomPainter {
       oldDelegate.mirrored != mirrored || oldDelegate.dark != dark;
 }
 
-/// The Debug icon: a brown cockroach, drawn from the project owner's own SVG
-/// (viewBox 25 x 35), path for path.
+/// The Debug icon: a ladybug, drawn as vectors on a 28x28 art box.
 ///
-/// The tall artwork is scaled to [_bugHeight] icon pixels and centered on the
-/// 16x16 cell, so it may use the button's padding above and below by a
-/// pixel; that keeps the body readable at toolbar size.
+/// It fills an 18px box, which leaves the button's 4px padding clear on all
+/// sides inside its frame.
 class _BugPainter extends CustomPainter {
   const _BugPainter({required this.dark});
 
   final bool dark;
 
-  static const double _viewWidth = 25;
-  static const double _viewHeight = 35;
-  static const double _bugHeight = 18;
+  static const double _viewSide = 28;
 
-  static const Color _leg = Color(0xFF5C2E14);
-  static const Color _head = Color(0xFF3D1D0B);
-  static const Color _outline = Color(0xFF4A230D);
-  static const Color _shield = Color(0xFFA65A2A);
-  static const Color _wings = Color(0xFF8C461E);
-  static const Color _shine = Color(0xFFC97A42);
+  static const Color _black = Color(0xFF1A1A1A);
+  static const Color _chalk = Color(0xFFF4F1EA);
+  static const Color _red = Color(0xFFD8261C);
 
-  static Paint _stroke(Color color, double width, {double opacity = 1}) =>
-      Paint()
-        ..color = color.withValues(alpha: opacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
+  static Paint _stroke(Color color, double width) => Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..strokeCap = StrokeCap.round;
 
-  static Paint _fill(Color color, {double opacity = 1}) => Paint()
-    ..color = color.withValues(alpha: opacity)
-    ..style = PaintingStyle.fill;
+  static Paint _fill(Color color) => Paint()..color = color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final unit = size.height / 16;
-    final scale = _bugHeight * unit / _viewHeight;
+    final scale = size.height / _viewSide;
+    // On a dark button the thin black parts would vanish: chalk draws them.
+    final line = dark ? _chalk : _black;
     canvas.save();
-    canvas.translate(
-      (size.width - _viewWidth * scale) / 2,
-      (size.height - _viewHeight * scale) / 2,
-    );
+    canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
+    // The coordinates below start at (2, 2.5) of the approved drawing.
+    canvas.translate(-16, -16.5);
 
     // Antennae.
     canvas.drawPath(
       Path()
-        ..moveTo(11, 8)
-        ..cubicTo(9.5, 4.5, 6.5, 2.5, 3.5, 2)
-        ..moveTo(14, 8)
-        ..cubicTo(15.5, 4.5, 18.5, 2.5, 21.5, 2),
-      _stroke(dark ? const Color(0xFFF4F1EA) : _leg, 1),
+        ..moveTo(13, 7)
+        ..cubicTo(12, 4, 10, 2.5, 7.5, 2.5)
+        ..moveTo(19, 7)
+        ..cubicTo(20, 4, 22, 2.5, 24.5, 2.5),
+      _stroke(line, 1.6),
     );
 
-    // Front, middle and back legs.
+    // Three legs on each side.
     canvas.drawPath(
       Path()
-        ..moveTo(9.5, 13)
-        ..lineTo(5, 10.5)
-        ..lineTo(3.5, 8.5)
-        ..moveTo(15.5, 13)
-        ..lineTo(20, 10.5)
-        ..lineTo(21.5, 8.5)
-        ..moveTo(8.5, 17.5)
-        ..lineTo(4, 17.5)
-        ..lineTo(2.5, 20)
-        ..moveTo(16.5, 17.5)
-        ..lineTo(21, 17.5)
-        ..lineTo(22.5, 20)
-        ..moveTo(9, 22.5)
-        ..lineTo(5, 25.5)
-        ..lineTo(4, 30.5)
-        ..moveTo(16, 22.5)
-        ..lineTo(20, 25.5)
-        ..lineTo(21, 30.5),
-      _stroke(dark ? const Color(0xFFF4F1EA) : _leg, 1.2),
+        ..moveTo(8, 14)
+        ..lineTo(3, 11)
+        ..moveTo(7, 19)
+        ..lineTo(2, 19)
+        ..moveTo(8, 24)
+        ..lineTo(3.5, 28)
+        ..moveTo(24, 14)
+        ..lineTo(29, 11)
+        ..moveTo(25, 19)
+        ..lineTo(30, 19)
+        ..moveTo(24, 24)
+        ..lineTo(28.5, 28),
+      _stroke(line, 1.8),
     );
 
-    // Cerci (the two tail points).
-    canvas.drawPath(
-      Path()
-        ..moveTo(10.5, 29.5)
-        ..lineTo(9.5, 32)
-        ..moveTo(14.5, 29.5)
-        ..lineTo(15.5, 32),
-      _stroke(dark ? const Color(0xFFF4F1EA) : _leg, 1),
-    );
+    // Head and eyes.
+    const head = Offset(16, 10);
+    canvas.drawCircle(head, 5, _fill(_black));
+    if (dark) canvas.drawCircle(head, 5, _stroke(_chalk, 1));
+    canvas.drawCircle(const Offset(13.8, 8.6), 1.1, _fill(_chalk));
+    canvas.drawCircle(const Offset(18.2, 8.6), 1.1, _fill(_chalk));
 
-    // Head.
-    canvas.drawCircle(
-      const Offset(12.5, 8.5),
-      2,
-      _fill(dark ? const Color(0xFFF4F1EA) : _head),
+    // Red shell, its seam, the collar and the spots.
+    final shell = Rect.fromCenter(
+      center: const Offset(16, 20),
+      width: 20,
+      height: 21,
     );
-
-    // Pronotum (the shield behind the head) with its two dark spots.
-    final shield = Path()
-      ..moveTo(8.5, 12.5)
-      ..cubicTo(8.5, 10, 10.3, 8.8, 12.5, 8.8)
-      ..cubicTo(14.7, 8.8, 16.5, 10, 16.5, 12.5)
-      ..cubicTo(16.5, 13.5, 15, 14, 12.5, 14)
-      ..cubicTo(10, 14, 8.5, 13.5, 8.5, 12.5)
-      ..close();
-    canvas.drawPath(shield, _fill(dark ? const Color(0xFFFFAB00) : _shield));
-    canvas.drawPath(
-      shield,
-      _stroke(dark ? const Color(0xFFF4F1EA) : _outline, 0.8),
-    );
-    final spot = _fill(_outline, opacity: 0.7);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(11.2, 11.5), width: 2, height: 2.6),
-      spot,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(13.8, 11.5), width: 2, height: 2.6),
-      spot,
-    );
-
-    // Body and wings.
-    final body = Path()
-      ..moveTo(8.5, 13.2)
-      ..cubicTo(7.8, 17.5, 8.2, 25.5, 10.8, 29.5)
-      ..cubicTo(11.8, 30.8, 13.2, 30.8, 14.2, 29.5)
-      ..cubicTo(16.8, 25.5, 17.2, 17.5, 16.5, 13.2)
-      ..cubicTo(14.5, 13.8, 10.5, 13.8, 8.5, 13.2)
-      ..close();
-    canvas.drawPath(body, _fill(_wings));
-    canvas.drawPath(body, _stroke(_outline, 0.9));
-
-    // Wing seam and shine.
-    canvas.drawPath(
-      Path()
-        ..moveTo(12.5, 13.6)
-        ..lineTo(12.5, 29.8),
-      _stroke(dark ? const Color(0xFFF4F1EA) : _outline, 0.8),
+    canvas.drawOval(shell, _fill(_red));
+    canvas.drawOval(shell, _stroke(_black, 1.4));
+    canvas.drawLine(
+      const Offset(16, 10),
+      const Offset(16, 30.5),
+      _stroke(_black, 1.4),
     );
     canvas.drawPath(
       Path()
-        ..moveTo(10.5, 15.5)
-        ..cubicTo(10.2, 19, 10.3, 23.5, 11.2, 26.5),
-      _stroke(_shine, 0.8, opacity: 0.8),
+        ..moveTo(10.5, 13.5)
+        ..quadraticBezierTo(16, 9, 21.5, 13.5)
+        ..quadraticBezierTo(16, 16, 10.5, 13.5)
+        ..close(),
+      _fill(_black),
     );
+    final spot = _fill(_black);
+    canvas.drawCircle(const Offset(11, 19), 2.2, spot);
+    canvas.drawCircle(const Offset(21, 19), 2.2, spot);
+    canvas.drawCircle(const Offset(12.5, 25.5), 1.8, spot);
+    canvas.drawCircle(const Offset(19.5, 25.5), 1.8, spot);
 
     canvas.restore();
   }

@@ -5,7 +5,6 @@ import 'package:classic_code_editor/models/debugger_models.dart';
 import 'package:classic_code_editor/services/debugger_environment.dart';
 import 'package:classic_code_editor/services/dart_debugger.dart';
 import 'package:classic_code_editor/utils/vm_service_client.dart';
-import 'package:classic_code_editor/utils/watch_expression.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Watch expressions of the Dart debugger: evaluation at a pause through an
@@ -39,11 +38,6 @@ void main() {
 
     tearDown(() {
       debugger.dispose();
-    });
-
-    test('supports watches in the Dart expression syntax', () {
-      expect(debugger.supportsWatch, isTrue);
-      expect(debugger.watchLanguage, WatchLanguage.dart);
     });
 
     test(

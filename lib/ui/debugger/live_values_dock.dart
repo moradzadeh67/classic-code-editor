@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/base_debugger.dart';
 import '../../services/theme_service.dart';
+import '../fx/panel_fx.dart';
+import '../player/player_view.dart';
 import 'live_values_controller.dart';
 import 'live_values_panel.dart';
 
 /// Lays the floating Live Values window over the IDE shell when the bottom
-/// area is too narrow to dock it.
+/// area is collapsed or too narrow to dock it.
 ///
 /// The dock keeps the controller's position and size inside the shell and
 /// opens the window at the lower right of the editor area reported by
@@ -44,7 +46,12 @@ class _LiveValuesDockState extends State<LiveValuesDock> {
     return LayoutBuilder(
       builder: (context, constraints) {
         return ListenableBuilder(
-          listenable: Listenable.merge([controller, ThemeService.instance]),
+          listenable: Listenable.merge([
+            controller,
+            ThemeService.instance,
+            // The visualizer can bring the collapsed bottom area back.
+            PlayerViewController.instance,
+          ]),
           builder: (context, _) {
             final window = Size(constraints.maxWidth, constraints.maxHeight);
             controller.clampFloatSize = (size) => Size(
@@ -101,11 +108,14 @@ class _LiveValuesDockState extends State<LiveValuesDock> {
                   Positioned(
                     left: at.dx,
                     top: at.dy,
-                    child: _FloatingLiveValues(
-                      controller: controller,
-                      debugger: debugger,
-                      size: size,
-                      at: at,
+                    child: FxTarget(
+                      slot: FxSlot.liveFloating,
+                      child: _FloatingLiveValues(
+                        controller: controller,
+                        debugger: debugger,
+                        size: size,
+                        at: at,
+                      ),
                     ),
                   ),
               ],

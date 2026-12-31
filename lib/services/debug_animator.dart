@@ -7,9 +7,9 @@ import 'base_debugger.dart';
 
 /// How long `Run > Animate` stays on each line before the next Step Into.
 enum AnimationSpeed {
-  slow('slow', 'Slow', Duration(milliseconds: 1200)),
-  normal('normal', 'Normal', Duration(milliseconds: 700)),
-  fast('fast', 'Fast', Duration(milliseconds: 300));
+  slow('slow', 'Slow', Duration(milliseconds: 3600)),
+  normal('normal', 'Normal', Duration(milliseconds: 2100)),
+  fast('fast', 'Fast', Duration(milliseconds: 900));
 
   const AnimationSpeed(this.id, this.label, this.delay);
 

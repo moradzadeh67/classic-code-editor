@@ -25,6 +25,7 @@ class _RecordingRunner extends DartRunnerService {
     String? filePath,
     String content, {
     String? preferredLanguage,
+    bool memoryCheck = false,
   }) async {
     seenPath = filePath;
     seenLanguage = preferredLanguage;

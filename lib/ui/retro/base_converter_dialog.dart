@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/theme_service.dart';
 import '../../utils/number_format.dart';
+import '../fx/genie_dialog.dart';
+import '../fx/panel_fx.dart';
 import 'panel_text.dart';
 import 'retro_border.dart';
 import 'retro_button.dart';
@@ -10,9 +12,10 @@ import 'retro_button.dart';
 /// octal or binary and see DEC, HEX, OCT and BIN for the chosen size and
 /// signedness at once.
 Future<void> showBaseConverterDialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => const BaseConverterDialog(),
+  return showGenieDialog(
+    context,
+    anchorSlot: FxSlot.baseConverter,
+    builder: (boxKey) => BaseConverterDialog(boxKey: boxKey),
   );
 }
 
@@ -20,7 +23,10 @@ Future<void> showBaseConverterDialog(BuildContext context) {
 /// no language: it only talks to [parseInteger], [formatInteger] and the theme.
 class BaseConverterDialog extends StatefulWidget {
   /// Creates the base converter window.
-  const BaseConverterDialog({super.key});
+  const BaseConverterDialog({super.key, this.boxKey});
+
+  /// Marks the window's box for the opening animation.
+  final Key? boxKey;
 
   @override
   State<BaseConverterDialog> createState() => _BaseConverterDialogState();
@@ -96,17 +102,12 @@ class _BaseConverterDialogState extends State<BaseConverterDialog> {
     }
 
     final titleStyle = PanelText.title.copyWith(color: colors.menuActiveText);
-    final closeStyle = PanelText.body.copyWith(
-      fontWeight: FontWeight.bold,
-      height: 1.0,
-      color: colors.text,
-    );
-
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.all(20),
       child: SizedBox(
+        key: widget.boxKey,
         width: 540,
         child: Container(
           decoration: RetroBorder.popup(backgroundColor: colors.panel),
@@ -133,15 +134,20 @@ class _BaseConverterDialogState extends State<BaseConverterDialog> {
                       key: const ValueKey<String>('base-converter-close'),
                       onTap: () => Navigator.of(context).pop(),
                       child: Container(
-                        width: 18,
-                        height: 18,
+                        width: 22,
+                        height: 22,
                         decoration: RetroBorder.raised(
                           backgroundColor: colors.panel,
                         ),
                         child: Center(
                           child: Transform.translate(
                             offset: RetroBorder.contentShift(),
-                            child: Text('×', style: closeStyle),
+                            // Drawn: a "×" glyph sits off the middle of
+                            // its line box.
+                            child: CustomPaint(
+                              size: const Size.square(11),
+                              painter: _CrossPainter(colors.text),
+                            ),
                           ),
                         ),
                       ),
@@ -315,4 +321,27 @@ class _BaseConverterDialogState extends State<BaseConverterDialog> {
       ),
     );
   }
+}
+
+/// The close mark of the title bar, centred whatever the font.
+class _CrossPainter extends CustomPainter {
+  _CrossPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..strokeWidth = 2.4;
+    canvas.drawLine(Offset.zero, size.bottomRight(Offset.zero), pen);
+    canvas.drawLine(
+      size.topRight(Offset.zero),
+      size.bottomLeft(Offset.zero),
+      pen,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CrossPainter old) => old.color != color;
 }

@@ -45,11 +45,20 @@ class LiveValuesController extends ChangeNotifier {
   /// `LiveValuesDock`.
   Offset Function(Offset position) keepInside = (position) => position;
 
+  /// Whether the area the pane docks into is collapsed. Set by the shell and
+  /// read on demand, so the answer is right in the very frame the Console
+  /// opens or closes.
+  bool Function() bottomHidden = () => false;
+
   /// Whether the pane is currently shown.
   bool get isOpen => _open;
 
-  /// Whether the pane is docked next to the Console instead of floating.
-  bool get isDocked => _docked;
+  /// Whether the pane is docked next to the Console instead of floating: the
+  /// bottom area is on screen and wide enough.
+  bool get isDocked => _docked && !bottomHidden();
+
+  /// Whether the bottom area is wide enough to hold the pane, shown or not.
+  bool get fitsDocked => _docked;
 
   /// The debugger whose stops are captured, or null when none is attached.
   BaseDebugger? get debugger => _debugger;
@@ -63,11 +72,17 @@ class LiveValuesController extends ChangeNotifier {
   /// Whether the variable [name] has a value different from the value of the
   /// same name at the previous stop. New variables and the first stop of a
   /// session are not changed.
-  bool isChanged(String name) => _changedNames.contains(name);
+  bool isChanged(String name) =>
+      !_showsOtherFrame && _changedNames.contains(name);
 
   /// The exact integer value of [name] at the previous stop, or null when the
   /// variable had no raw value there or this is the first stop of the session.
-  BigInt? previousRaw(String name) => _previousRawValues[name];
+  BigInt? previousRaw(String name) =>
+      _showsOtherFrame ? null : _previousRawValues[name];
+
+  /// The marks belong to the top frame: in another frame the same name is a
+  /// different variable, so nothing is compared.
+  bool get _showsOtherFrame => (_debugger?.selectedFrameIndex ?? 0) != 0;
 
   /// Whether the bit view below the integer row [name] is open.
   bool isBitViewOpen(String name) => _openBitRows.contains(name);
@@ -151,7 +166,7 @@ class LiveValuesController extends ChangeNotifier {
   void setEditorRect(Rect rect) {
     if (_editorRect == rect) return;
     _editorRect = rect;
-    if (_open && !_docked && _floatAt == null) notifyListeners();
+    if (_open && !isDocked && _floatAt == null) notifyListeners();
   }
 
   /// Moves the floating window, clamped inside the shell.

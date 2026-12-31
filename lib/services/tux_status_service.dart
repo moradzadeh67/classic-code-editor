@@ -33,8 +33,8 @@ class TuxStatusService extends ChangeNotifier {
 
   bool _enabled = true;
 
-  /// Whether the active tab is in a language the monitor covers. Python and
-  /// ARM64 assembly are not covered: the strip is hidden and no sound plays.
+  /// Whether the active tab is in a language the monitor covers. ARM64
+  /// assembly is not covered: the strip is hidden and no sound plays.
   bool get enabled => _enabled;
 
   /// Set by the shell whenever the active tab (or its language) changes.
@@ -47,7 +47,7 @@ class TuxStatusService extends ChangeNotifier {
   /// Whether the monitor covers a tab whose highlight language is
   /// [highlightLanguage] (`LanguageConfig.highlightLanguage`).
   static bool coversLanguage(String highlightLanguage) =>
-      highlightLanguage != 'python' && highlightLanguage != 'armasm';
+      highlightLanguage != 'armasm';
 
   int _shakeCount = 0;
 

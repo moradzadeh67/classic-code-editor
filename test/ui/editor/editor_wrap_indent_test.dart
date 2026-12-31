@@ -5,10 +5,12 @@ import 'package:classic_code_editor/services/file_service.dart';
 import 'package:classic_code_editor/services/lsp_service.dart';
 import 'package:classic_code_editor/ui/editor/bracket_code_controller.dart';
 import 'package:classic_code_editor/ui/editor/code_editor_panel.dart';
+import 'package:classic_code_editor/utils/multi_language_highlighter.dart';
 import 'package:classic_code_editor/utils/wrap_indent.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:highlight/languages/cpp.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _QuietLspService extends LspService {
@@ -215,5 +217,41 @@ void main() {
         expect(text[wrap.space + 1], 'w');
       }
     });
+  });
+
+  // The C++ highlighter leaves an empty span where `function` ends, right on
+  // its `{`. A break there used to be painted twice, adding an empty row.
+  testWidgets('a lone brace on a continuation row adds no empty row', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    const code =
+        'void count_vowels(const char *str) {\n'
+        '    int n = 0;\n'
+        '}\n';
+    MultiLanguageHighlighter.patchSymbolModes();
+    final controller = BracketCodeController(text: code, language: cpp);
+    addTearDown(controller.dispose);
+
+    var loneBrace = 0;
+    for (var width = 200.0; width <= 700; width++) {
+      controller.wrapWidth = width;
+      final painted = controller
+          .buildTextSpan(context: context, style: const TextStyle(fontSize: 14))
+          .toPlainText();
+      expect(painted.length, code.length, reason: 'width $width');
+      if (painted.split('\n')[1] == '\uFFFC') loneBrace++;
+    }
+    expect(loneBrace, greaterThan(0), reason: 'the sweep must reach the break');
   });
 }

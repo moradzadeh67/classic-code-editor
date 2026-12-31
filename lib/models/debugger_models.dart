@@ -4,14 +4,22 @@ class Breakpoint {
   final int line;
   final bool verified;
 
+  /// Expression that must be true for the program to stop here, or null for
+  /// an unconditional breakpoint.
+  final String? condition;
+
   Breakpoint({
     required this.filePath,
     required this.line,
     this.verified = false,
+    this.condition,
   });
 
   @override
-  String toString() => 'Breakpoint($filePath:$line, verified: $verified)';
+  String toString() {
+    final suffix = condition != null ? ', condition: $condition' : '';
+    return 'Breakpoint($filePath:$line, verified: $verified$suffix)';
+  }
 }
 
 /// Represents a variable in the debugger's scope.
@@ -149,15 +157,28 @@ class ReturnValue {
 /// Represents a stack frame in the call stack.
 class StackFrame {
   final String name;
+
+  /// The full path when the runtime reports one, else the bare file name.
   final String filePath;
   final int line;
   final int column;
+
+  /// The file the editor can show at [line] (the debugged tab), or null when
+  /// the frame is inert: runtime or system code, or a file the IDE does not
+  /// show. Set by the debugger, never guessed by the UI.
+  final String? openPath;
+
+  /// The debugger's own number for this frame, when it can differ from the row
+  /// in the call stack because frames without source are left out (C/C++).
+  final int? nativeIndex;
 
   StackFrame({
     required this.name,
     required this.filePath,
     required this.line,
     required this.column,
+    this.openPath,
+    this.nativeIndex,
   });
 
   @override
@@ -166,3 +187,22 @@ class StackFrame {
 
 /// The current state of the debugger.
 enum DebugState { inactive, running, paused, stopped }
+
+/// One 8-byte word of the stack at a stop (ARM64 assembly).
+class StackWord {
+  const StackWord({
+    required this.offset,
+    required this.value,
+    required this.changed,
+  });
+
+  /// Bytes above `sp`.
+  final int offset;
+
+  /// The word as hexadecimal text.
+  final String value;
+
+  /// Whether this stop wrote it: the value differs from the previous stop, or
+  /// the stack has grown over this address.
+  final bool changed;
+}

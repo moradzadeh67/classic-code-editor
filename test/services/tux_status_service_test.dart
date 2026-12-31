@@ -40,7 +40,7 @@ void main() {
         TuxState.syntaxError: 11,
         TuxState.compileError: 12,
         TuxState.runtimeCrash: 12,
-        TuxState.warning: 11,
+        TuxState.warning: 6,
       };
       for (final state in TuxState.values) {
         final expectedCount = expectedLengths[state]!;
@@ -157,7 +157,7 @@ void main() {
       expect(TuxStatusService.coversLanguage('dart'), isTrue);
       expect(TuxStatusService.coversLanguage('c'), isTrue);
       expect(TuxStatusService.coversLanguage('cpp'), isTrue);
-      expect(TuxStatusService.coversLanguage('python'), isFalse);
+      expect(TuxStatusService.coversLanguage('python'), isTrue);
       expect(TuxStatusService.coversLanguage('armasm'), isFalse);
     });
 

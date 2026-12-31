@@ -35,6 +35,35 @@ BigInt? parseRegisterValue(String raw) {
   return negative ? -value : value;
 }
 
+/// The negative number [value] stands for, or null when it has none to show:
+/// a 64-bit value with its top bit set, or (as `w`) a 32-bit one in the low
+/// half of the register.
+String? signedRegisterValue(BigInt value) {
+  if (value >= BigInt.one << 63 && value < BigInt.one << 64) {
+    return '${value - (BigInt.one << 64)}';
+  }
+  if (value >= BigInt.one << 31 && value < BigInt.one << 32) {
+    return 'w: ${value - (BigInt.one << 32)}';
+  }
+  return null;
+}
+
+/// The condition flags held in the top four bits of `cpsr`.
+String conditionFlags(BigInt cpsr) {
+  String bit(int index) => ((cpsr >> index) & BigInt.one).toString();
+  return 'N ${bit(31)}   Z ${bit(30)}   C ${bit(29)}   V ${bit(28)}';
+}
+
+/// What changed at this stop is bold and underlined on the title-bar color, as
+/// in the Bytes view, so the mark does not depend on color alone.
+TextStyle _valueStyle(bool changed) => changed
+    ? PanelText.code.copyWith(
+        fontWeight: FontWeight.bold,
+        decoration: TextDecoration.underline,
+        backgroundColor: PanelText.titleBarFill,
+      )
+    : PanelText.code;
+
 /// Shows the CPU registers captured at a stop: one row per register with its
 /// name, hexadecimal value and unsigned decimal value.
 ///
@@ -101,12 +130,7 @@ class RegistersPanel extends StatelessWidget {
                           ),
                         ),
                       )
-                    : ListView.builder(
-                        itemCount: registers.length,
-                        itemBuilder: (context, index) {
-                          return _RegisterRow(register: registers[index]);
-                        },
-                      ),
+                    : _rows(registers),
               ),
             ],
           ),
@@ -114,12 +138,69 @@ class RegistersPanel extends StatelessWidget {
       },
     );
   }
+
+  /// The condition flags, the registers, then the top of the stack.
+  Widget _rows(List<Variable> registers) {
+    final changed = debugger.changedRegisters;
+    final cpsr = registers
+        .where((r) => r.name == 'cpsr')
+        .map((r) => parseRegisterValue(r.value))
+        .firstOrNull;
+    final rows = <Widget>[
+      if (cpsr != null)
+        Padding(
+          key: const ValueKey<String>('registers-flags'),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              conditionFlags(cpsr),
+              maxLines: 1,
+              style: _valueStyle(changed.contains('cpsr')),
+            ),
+          ),
+        ),
+      for (final register in registers)
+        _RegisterRow(
+          register: register,
+          changed: changed.contains(register.name),
+        ),
+      if (debugger.stackWords.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+          child: Text('Stack (from sp)', style: PanelText.secondary),
+        ),
+      for (final word in debugger.stackWords)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '+${word.offset.toString().padRight(3)} ',
+                    style: PanelText.code,
+                  ),
+                  TextSpan(text: word.value, style: _valueStyle(word.changed)),
+                ],
+              ),
+              maxLines: 1,
+            ),
+          ),
+        ),
+    ];
+    return ListView(children: rows);
+  }
 }
 
 class _RegisterRow extends StatelessWidget {
-  const _RegisterRow({required this.register});
+  const _RegisterRow({required this.register, required this.changed});
 
   final Variable register;
+  final bool changed;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +208,7 @@ class _RegisterRow extends StatelessWidget {
     final parsed = parseRegisterValue(raw);
     final hex = parsed == null ? raw : '0x${parsed.toRadixString(16)}';
     final decimal = parsed?.toString();
+    final signed = parsed == null ? null : signedRegisterValue(parsed);
     final nameWidth = PanelText.codeSize * 2.7;
 
     return Container(
@@ -160,7 +242,7 @@ class _RegisterRow extends StatelessWidget {
                     hex,
                     maxLines: 1,
                     softWrap: false,
-                    style: PanelText.code,
+                    style: _valueStyle(changed),
                   ),
                 ),
                 if (decimal != null)
@@ -174,6 +256,8 @@ class _RegisterRow extends StatelessWidget {
                       style: PanelText.code,
                     ),
                   ),
+                if (signed != null && register.name != 'cpsr')
+                  Text(signed, maxLines: 1, style: PanelText.code),
               ],
             ),
           ),

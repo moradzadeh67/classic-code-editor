@@ -13,16 +13,21 @@ class PlayerWords extends StatelessWidget {
     super.key,
     this.size = 11,
     this.color = PlayerPalette.black,
+    this.centered = false,
   });
 
   final String text;
   final double size;
   final Color color;
 
+  /// Without the drop below the line's middle, for lettering that has to sit
+  /// in the middle of a key or a bar.
+  final bool centered;
+
   @override
   Widget build(BuildContext context) {
     return Transform.translate(
-      offset: Offset(0, size * 0.13),
+      offset: Offset(0, centered ? 0 : size * 0.13),
       child: Text(
         text,
         maxLines: 1,
@@ -210,6 +215,13 @@ class VolumeSlider extends StatelessWidget {
 
   double get _knob => capsule ? 10 : 12;
 
+  /// Neon Concrete's sliders are square; the other themes round them by
+  /// [radius].
+  static BorderRadius _corners(double radius) =>
+      ThemeService.instance.currentTheme == ThemeType.neonConcrete
+      ? BorderRadius.zero
+      : BorderRadius.circular(radius);
+
   void _set(double x) =>
       onChanged(((x - _knob / 2) / (width - _knob)).clamp(0.0, 1.0));
 
@@ -238,7 +250,7 @@ class VolumeSlider extends StatelessWidget {
       decoration: BoxDecoration(
         color: PlayerPalette.trackDark,
         border: Border.all(color: color, width: 2),
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: _corners(5),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.centerLeft,
@@ -277,9 +289,7 @@ class VolumeSlider extends StatelessWidget {
                       : BoxDecoration(
                           color: knobColor,
                           border: Border.all(color: color, width: 2),
-                          borderRadius: BorderRadius.circular(
-                            capsule ? 3 : _knob,
-                          ),
+                          borderRadius: _corners(capsule ? 3 : _knob),
                         ),
                 ),
               ),

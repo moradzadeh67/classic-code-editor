@@ -8,8 +8,11 @@ import 'package:flutter_code_editor/flutter_code_editor.dart';
 
 import '../editor/bracket_code_controller.dart';
 import '../../models/debugger_models.dart';
+import '../../services/music_service.dart';
 import '../../services/base_debugger.dart';
+import '../../services/shortcut_service.dart';
 import '../../services/theme_service.dart';
+import '../../utils/shortcut_registry.dart';
 import '../../services/dart_runner_service.dart';
 import '../../services/file_explorer_service.dart';
 import '../../services/file_service.dart';
@@ -25,7 +28,6 @@ import '../debugger/live_values_controller.dart';
 import '../debugger/live_values_dock.dart';
 import '../debugger/watch_panel.dart';
 import '../../services/debugger_manager.dart';
-import '../../utils/app_shortcuts.dart';
 import '../../utils/line_edit.dart';
 import '../../utils/toggle_comment.dart';
 import '../../services/editor_settings_service.dart';
@@ -38,7 +40,10 @@ import '../../services/tux_activity_tracker.dart';
 import '../../services/tux_sound_service.dart';
 import '../../services/tux_status_service.dart';
 import '../editor/code_editor_panel.dart';
+import '../editor/find_replace_bar.dart';
 import '../editor/go_to_line_dialog.dart';
+import '../fx/panel_fx.dart';
+import '../player/player_view.dart';
 import '../player/player_dock.dart';
 import '../retro/canvas_pattern.dart';
 import '../retro/retro_colors.dart';
@@ -124,6 +129,7 @@ class _IDEShellState extends State<IDEShell> {
       GlobalKey<PanelLayoutState>();
 
   void _handleOpenSourceControlTab() {
+    PanelFx.watch();
     setState(() {
       _showConsole = true;
     });
@@ -185,6 +191,9 @@ class _IDEShellState extends State<IDEShell> {
   void initState() {
     super.initState();
     _fileService.addListener(_onFileServiceChanged);
+    _liveValues.bottomHidden = () =>
+        !_showConsole &&
+        PlayerViewController.instance.place != VisualizerPlace.console;
     // A missing or failing formatter is reported in the Console, not swallowed.
     _fileService.onFormatWarning = _dartRunnerService.emitOutput;
     _dartRunnerService.beforeRun = _saveModifiedPythonBeforeRun;
@@ -300,6 +309,7 @@ class _IDEShellState extends State<IDEShell> {
   /// the last debug stop would sit next to output they do not describe, so
   /// Live Values is emptied when a run starts.
   void _onRunnerChanged() {
+    _reportTuxBusy();
     final running = _dartRunnerService.isRunning;
     if (running && !_runnerWasRunning) {
       _liveValues.clearValues();
@@ -334,11 +344,19 @@ class _IDEShellState extends State<IDEShell> {
       analyzer: _analyzerService,
     );
     if (view.isAnalyzing) return;
-    _tuxTracker.reportDiagnostics(
-      errors: view.errorCount,
-      warnings: view.warningCount,
-    );
+    _tuxTracker.reportDiagnostics(warnings: view.warningCount);
   }
+
+  /// No idle complaints while a program runs or is being debugged.
+  void _reportTuxBusy() => _tuxTracker.reportBusy(
+    _dartRunnerService.isRunning || _debugSessionActive,
+  );
+
+  bool get _debugSessionActive => _debuggerManager.factory.all.any(
+    (debugger) =>
+        debugger.state == DebugState.running ||
+        debugger.state == DebugState.paused,
+  );
 
   /// Tells Tux about a keystroke: the same tab's text changed.
   void _reportTuxTyping() {
@@ -363,7 +381,7 @@ class _IDEShellState extends State<IDEShell> {
     final content = _fileService.fileContent;
 
     _reportTuxTyping();
-    // Tux is not shown (and stays silent) for Python and ARM64 tabs; the same
+    // Tux is not shown (and stays silent) for ARM64 tabs; the same
     // resolver as Run, the colors and the language logo.
     TuxStatusService.instance.enabled = TuxStatusService.coversLanguage(
       LanguageConfig.resolveTab(_fileService.activeTab)
@@ -479,17 +497,19 @@ class _IDEShellState extends State<IDEShell> {
   }
 
   void _toggleFileExplorer() {
+    PanelFx.watch();
     setState(() {
       _showFileExplorer = !_showFileExplorer;
     });
   }
 
-  /// Whether the bottom area is open. Live Values keeps it open only while it
-  /// is docked; a floating window does not hold the bottom area open.
+  /// Whether the bottom area is open: the Console, or a docked Live Values
+  /// pane that the visualizer keeps on screen.
   bool get _bottomOpen =>
       _showConsole || (_liveValues.isOpen && _liveValues.isDocked);
 
   void _toggleConsole() {
+    PanelFx.watch();
     if (_bottomOpen) {
       if (_liveValues.isDocked) _liveValues.hide();
       setState(() => _showConsole = false);
@@ -507,6 +527,7 @@ class _IDEShellState extends State<IDEShell> {
       _toggleConsole();
       return;
     }
+    PanelFx.watch();
     setState(() => _showConsole = true);
     layout?.selectBottomTab(BottomTab.diagnostics);
   }
@@ -521,17 +542,17 @@ class _IDEShellState extends State<IDEShell> {
 
   /// A Run or debug session that starts re-opens a collapsed Console.
   void _revealConsole() {
-    if (mounted && !_showConsole) setState(() => _showConsole = true);
+    if (mounted && !_showConsole) {
+      PanelFx.watch();
+      setState(() => _showConsole = true);
+    }
   }
 
   bool _debugWasActive = false;
 
   void _onDebugSessionChanged() {
-    final active = _debuggerManager.factory.all.any(
-      (debugger) =>
-          debugger.state == DebugState.running ||
-          debugger.state == DebugState.paused,
-    );
+    final active = _debugSessionActive;
+    _reportTuxBusy();
     if (active && !_debugWasActive) _revealConsole();
     _debugWasActive = active;
   }
@@ -633,6 +654,27 @@ class _IDEShellState extends State<IDEShell> {
     _flushPendingDocumentChange();
     // runActiveFile awaits [_dartRunnerService.beforeRun] (the save below).
     _dartRunnerService.runActiveFile(_fileService);
+  }
+
+  /// Run > Run with Memory Check: the same save and flush path as [_handleRun].
+  void _handleRunWithMemoryCheck() {
+    _flushPendingDocumentChange();
+    _dartRunnerService.runActiveFile(_fileService, memoryCheck: true);
+  }
+
+  /// Opens [line] of the debugged file at [path] (a Console memory-check link or
+  /// a Call Stack frame): activates its open tab (never opens another file) and
+  /// jumps to the line once it is shown.
+  void _openSourceLine(String path, int line) {
+    final index = _fileService.openTabs.indexWhere(
+      // An unsaved tab has no path; it is debugged and run under its name.
+      (tab) => (tab.filePath ?? tab.fileName) == path,
+    );
+    if (index < 0) return;
+    _fileService.switchTab(index);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _editorKey.currentState?.goToLine(line);
+    });
   }
 
   /// Python runs the file on disk, so an unsaved edit would be ignored and the
@@ -784,6 +826,19 @@ class _IDEShellState extends State<IDEShell> {
     editor.runEditCommand(EditorCommand.redo);
   }
 
+  /// Stops the running program and the debugger, like the toolbar's Stop.
+  void _handleStop() {
+    _dartRunnerService.stopExecution();
+    _debuggerManager.activeDebugger.stopDebugging();
+  }
+
+  /// Moves [delta] tabs along the strip, wrapping at both ends.
+  void _switchTabBy(int delta) {
+    final count = _fileService.openTabs.length;
+    if (count < 2) return;
+    _fileService.switchTab((_fileService.activeTabIndex + delta) % count);
+  }
+
   /// Runs a step key on the paused debugger. Like the toolbar's step buttons,
   /// it takes over from Animate.
   void _handleStep(Future<void> Function(BaseDebugger debugger) step) {
@@ -793,146 +848,119 @@ class _IDEShellState extends State<IDEShell> {
     unawaited(step(debugger));
   }
 
+  /// Runs the command of a key that bubbled up to the shell. A command's key
+  /// stops here, so that no text field also acts on it.
+  KeyEventResult _handleKey(KeyEvent event) {
+    // A key typed in a Watch or Find field belongs to that field.
+    final focused = FocusManager.instance.primaryFocus?.debugLabel;
+    if (focused == kWatchFieldLabel || focused == kFindFieldLabel) {
+      return KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final command = ShortcutService.instance.commandFor(event);
+    if (command != null) return _runCommand(command);
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed || keyboard.isMetaPressed) {
+      if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+        _handleUndo();
+      } else if (event.logicalKey == LogicalKeyboardKey.keyY) {
+        _handleRedo();
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _runCommand(AppCommand command) {
+    final editor = _editorKey.currentState;
+    final settings = EditorSettingsService.instance;
+    switch (command) {
+      case AppCommand.newFile:
+        _handleNewFile();
+      case AppCommand.openFile:
+        unawaited(_fileService.openFile());
+      case AppCommand.openFolder:
+        unawaited(_handleOpenFolder());
+      case AppCommand.save:
+        _handleSave();
+      case AppCommand.saveAs:
+        unawaited(_handleSaveAs());
+      case AppCommand.closeTab:
+        // Through the unsaved-changes guard.
+        unawaited(_handleCloseTab());
+      case AppCommand.nextTab:
+        _switchTabBy(1);
+      case AppCommand.previousTab:
+        _switchTabBy(-1);
+      case AppCommand.find:
+        editor?.openFind();
+      case AppCommand.replace:
+        editor?.openFind(replace: true);
+      case AppCommand.findNext:
+        editor?.findNext();
+      case AppCommand.findPrevious:
+        editor?.findNext(backwards: true);
+      case AppCommand.goToLine:
+        unawaited(_handleGoToLine());
+      case AppCommand.toggleComment:
+        _handleToggleComment();
+      case AppCommand.duplicateLine:
+        // Without Cmd it belongs to the editor (the terminal uses Ctrl+D).
+        if (!HardwareKeyboard.instance.isMetaPressed) {
+          return KeyEventResult.ignored;
+        }
+        _handleDuplicateLine();
+      case AppCommand.deleteLine:
+      case AppCommand.moveLineUp:
+      case AppCommand.moveLineDown:
+        // Only the editor moves and deletes lines.
+        return KeyEventResult.ignored;
+      case AppCommand.triggerCompletion:
+        editor?.triggerCompletionFromCommand();
+      case AppCommand.toggleExplorer:
+        _toggleFileExplorer();
+        _keepShortcutsAlive();
+      case AppCommand.toggleConsole:
+        _toggleConsole();
+      case AppCommand.fontIncrease:
+        settings.increase();
+      case AppCommand.fontDecrease:
+        settings.decrease();
+      case AppCommand.fontReset:
+        settings.reset();
+      case AppCommand.run:
+        _handleRun();
+      case AppCommand.stop:
+        _handleStop();
+      case AppCommand.toggleBreakpoint:
+        editor?.toggleBreakpointAtCaret();
+      case AppCommand.stepOver:
+        _handleStep((debugger) => debugger.stepOver());
+      case AppCommand.stepInto:
+        _handleStep((debugger) => debugger.stepInto());
+      case AppCommand.stepOut:
+        _handleStep((debugger) => debugger.stepOut());
+      case AppCommand.playPause:
+        unawaited(MusicService.instance.togglePlay());
+      case AppCommand.stopMusic:
+        unawaited(MusicService.instance.stop());
+      case AppCommand.previousSong:
+        unawaited(MusicService.instance.previous());
+      case AppCommand.nextSong:
+        unawaited(MusicService.instance.next());
+      case AppCommand.muteMusic:
+        unawaited(MusicService.instance.toggleMute());
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return KeyboardListener(
+    return Focus(
       // Not `autofocus: true`: grabbing the keyboard here kept the editor from
       // ever being focused on launch (no caret, no typing). Key events still
-      // reach this listener because they bubble up from the focused editor.
+      // reach this node because they bubble up from the focused editor.
       focusNode: _shellFocusNode,
-      onKeyEvent: (KeyEvent event) {
-        // A key typed in a Watch field belongs to that field: Cmd+S, Cmd+Z, F5
-        // and the rest must not act on the editor while an expression is typed.
-        if (FocusManager.instance.primaryFocus?.debugLabel ==
-            kWatchFieldLabel) {
-          return;
-        }
-        if (event is KeyDownEvent) {
-          final isControlOrMeta =
-              HardwareKeyboard.instance.isControlPressed ||
-              HardwareKeyboard.instance.isMetaPressed;
-
-          // 1. Save As (Cmd+Shift+S) — before the plain Cmd+S branch, which
-          // would otherwise swallow it as a normal Save.
-          if (event.logicalKey == LogicalKeyboardKey.keyS &&
-              isControlOrMeta &&
-              HardwareKeyboard.instance.isShiftPressed) {
-            unawaited(_handleSaveAs());
-          }
-          // 1b. Save (Ctrl+S / Cmd+S)
-          else if (event.logicalKey == LogicalKeyboardKey.keyS &&
-              isControlOrMeta) {
-            _handleSave();
-          }
-          // 2. New File (Ctrl+N / Cmd+N)
-          else if (event.logicalKey == LogicalKeyboardKey.keyN &&
-              isControlOrMeta) {
-            _handleNewFile();
-          }
-          // 3. Run (F5)
-          else if (event.logicalKey == LogicalKeyboardKey.f5) {
-            _handleRun();
-          }
-          // Debugger keys, as in Visual C++: F9 breakpoint, F10 Step Over,
-          // F11 Step Into, Shift+F11 Step Out.
-          else if (event.logicalKey == LogicalKeyboardKey.f9) {
-            _editorKey.currentState?.toggleBreakpointAtCaret();
-          } else if (event.logicalKey == LogicalKeyboardKey.f10) {
-            _handleStep((debugger) => debugger.stepOver());
-          } else if (event.logicalKey == LogicalKeyboardKey.f11) {
-            final out = HardwareKeyboard.instance.isShiftPressed;
-            _handleStep(
-              (debugger) => out ? debugger.stepOut() : debugger.stepInto(),
-            );
-          }
-          // 2b. Close Tab (Cmd+W) — through the unsaved-changes guard.
-          else if (event.logicalKey == LogicalKeyboardKey.keyW &&
-              isControlOrMeta) {
-            unawaited(_handleCloseTab());
-          }
-          // 2c. Open Folder (Cmd+Shift+O) — before the plain Cmd+O branch.
-          else if (event.logicalKey == LogicalKeyboardKey.keyO &&
-              isControlOrMeta &&
-              HardwareKeyboard.instance.isShiftPressed) {
-            unawaited(_handleOpenFolder());
-          }
-          // 2d. Open File (Cmd+O).
-          else if (event.logicalKey == LogicalKeyboardKey.keyO &&
-              isControlOrMeta) {
-            unawaited(_fileService.openFile());
-          }
-          // Show / hide the File Explorer (Cmd+B) and the Console (Cmd+J).
-          // Cmd only: Ctrl+B moves the caret in macOS text fields.
-          else if ((event.physicalKey == PhysicalKeyboardKey.keyB ||
-                  event.logicalKey == LogicalKeyboardKey.keyB) &&
-              HardwareKeyboard.instance.isMetaPressed) {
-            _toggleFileExplorer();
-            _keepShortcutsAlive();
-          } else if ((event.physicalKey == PhysicalKeyboardKey.keyJ ||
-                  event.logicalKey == LogicalKeyboardKey.keyJ) &&
-              HardwareKeyboard.instance.isMetaPressed) {
-            _toggleConsole();
-          }
-          // 3b. Go to Line (Cmd+L).
-          else if (event.logicalKey == LogicalKeyboardKey.keyL &&
-              isControlOrMeta) {
-            unawaited(_handleGoToLine());
-          }
-          // 3c. Toggle Comment (Cmd+/, Ctrl+/, also with Shift = `?`).
-          // Matched on the physical key: with Shift or a Persian layout the
-          // logical key is no longer `slash`.
-          else if ((event.physicalKey == PhysicalKeyboardKey.slash ||
-                  event.logicalKey == LogicalKeyboardKey.slash) &&
-              isControlOrMeta) {
-            _handleToggleComment();
-          }
-          // 3d. Duplicate Line (Cmd+Shift+D).
-          else if (event.logicalKey == LogicalKeyboardKey.keyD &&
-              isControlOrMeta &&
-              HardwareKeyboard.instance.isShiftPressed) {
-            _handleDuplicateLine();
-          }
-          // 4. Undo (Ctrl+Z / Cmd+Z)
-          else if (event.logicalKey == LogicalKeyboardKey.keyZ &&
-              isControlOrMeta) {
-            _handleUndo();
-          }
-          // 6. Trigger Completion (Ctrl+Shift+Space, plus Ctrl+Space).
-          // Deliberately before the zoom branch below, which swallows every
-          // other Ctrl/Cmd key. Cmd+Space is *not* bound: macOS uses it to
-          // switch the keyboard input source and never delivers it here.
-          else if (event.logicalKey == LogicalKeyboardKey.space &&
-              HardwareKeyboard.instance.isControlPressed) {
-            _editorKey.currentState?.triggerCompletionFromCommand();
-          }
-          // 5. Redo (Cmd+Y) — before the zoom branch below, which swallows
-          // every other Ctrl/Cmd key.
-          else if (event.logicalKey == LogicalKeyboardKey.keyY &&
-              isControlOrMeta) {
-            _handleRedo();
-          }
-          // 7. Editor zoom (Cmd + / Cmd - / Cmd 0)
-          else if (isControlOrMeta) {
-            final zoom = zoomActionFor(
-              event.logicalKey,
-              commandOrControl: isControlOrMeta,
-            );
-            if (zoom != null) {
-              switch (zoom) {
-                case EditorZoomAction.increase:
-                  EditorSettingsService.instance.increase();
-                  break;
-                case EditorZoomAction.decrease:
-                  EditorSettingsService.instance.decrease();
-                  break;
-                case EditorZoomAction.reset:
-                  EditorSettingsService.instance.reset();
-                  break;
-              }
-            }
-          }
-        }
-      },
+      onKeyEvent: (node, event) => _handleKey(event),
       child: ListenableBuilder(
         // Rebuild on theme changes, when the active debugger swaps language, and
         // when the language server for the focused file changes.
@@ -945,116 +973,139 @@ class _IDEShellState extends State<IDEShell> {
           return Scaffold(
             backgroundColor: ThemeService.instance.colors.background,
             body: SafeArea(
-              child: PlayerDock(
-                // Always there, for the same reason as the editor's pattern.
-                child: LiveValuesDock(
-                  controller: _liveValues,
-                  debugger: _debuggerManager.activeDebugger,
-                  child: CustomPaint(
-                    painter: ThemeService.instance.colors.paper
-                        ? PaperPainter(ThemeService.instance.colors.background)
-                        : null,
-                    // Always there, so a theme change keeps the panels' state.
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ThemeService.instance.colors.sideInset,
-                      ),
-                      child: Column(
-                        children: [
-                          RetroMenuBar(
-                            onToggleFileExplorer: _toggleFileExplorer,
-                            onToggleConsole: _toggleConsole,
-                            onToggleDiagnostics: _toggleDiagnostics,
-                            onRun: _handleRun,
-                            fileService: _fileService,
-                            analyzerService: _analyzerService,
-                            dartRunnerService: _dartRunnerService,
-                            codeEditorController: _codeController,
-                            onCloseTab: () => unawaited(_handleCloseTab()),
-                            onGoToLine: () => unawaited(_handleGoToLine()),
-                            onOpenRecent: (path) =>
-                                unawaited(_openRecent(path)),
-                            onOpenFolder: () => unawaited(_handleOpenFolder()),
-                            onCloseFolder: _handleCloseFolder,
-                            onTriggerCompletion: () => _editorKey.currentState
-                                ?.triggerCompletionFromCommand(),
-                            onUndo: () => _runEditorCommand(EditorCommand.undo),
-                            onRedo: () => _runEditorCommand(EditorCommand.redo),
-                            debugger: _debuggerManager.activeDebugger,
-                            animator: _debugAnimator,
-                            liveValues: _liveValues,
-                          ),
-                          // NOTE: deliberately NOT `const` so their build() re-runs when
-                          // the theme changes.
-                          RetroToolbar(
-                            onRun: _handleRun,
-                            onUndo: () => _runEditorCommand(EditorCommand.undo),
-                            onRedo: () => _runEditorCommand(EditorCommand.redo),
-                            onCut: () => _runEditorCommand(EditorCommand.cut),
-                            onCopy: () => _runEditorCommand(EditorCommand.copy),
-                            onPaste: () =>
-                                _runEditorCommand(EditorCommand.paste),
-                            fileService: _fileService,
-                            analyzerService: _analyzerService,
-                            dartRunnerService: _dartRunnerService,
-                            debugger: _debuggerManager.activeDebugger,
-                            animator: _debugAnimator,
-                            liveValues: _liveValues,
-                          ),
-                          Expanded(
-                            child: PanelLayout(
-                              key: _panelLayoutKey,
-                              showFileExplorer: _showFileExplorer,
-                              showConsole: _showConsole,
-                              onToggleExplorer: _toggleFileExplorer,
+              child: PanelFxLayer(
+                liveValues: _liveValues,
+                child: PlayerDock(
+                  // Always there, for the same reason as the editor's pattern.
+                  child: LiveValuesDock(
+                    controller: _liveValues,
+                    debugger: _debuggerManager.activeDebugger,
+                    child: CustomPaint(
+                      painter: ThemeService.instance.colors.paper
+                          ? PaperPainter(
+                              ThemeService.instance.colors.background,
+                            )
+                          : null,
+                      // Always there, so a theme change keeps the panels' state.
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ThemeService.instance.colors.sideInset,
+                        ),
+                        child: Column(
+                          children: [
+                            RetroMenuBar(
+                              onToggleFileExplorer: _toggleFileExplorer,
                               onToggleConsole: _toggleConsole,
-                              dartRunnerService: _dartRunnerService,
-                              analyzerService: _analyzerService,
-                              lspService: _lspService,
+                              onToggleDiagnostics: _toggleDiagnostics,
+                              onRun: _handleRun,
+                              onRunWithMemoryCheck: _handleRunWithMemoryCheck,
+                              onStop: _handleStop,
                               fileService: _fileService,
-                              explorerService: _explorerService,
-                              terminalService: _terminalService,
-                              gitController: _gitController,
-                              activeFilePath: _fileService.currentFilePath,
-                              onOpenFile: (path) =>
-                                  unawaited(_openFileFromExplorer(path)),
+                              analyzerService: _analyzerService,
+                              dartRunnerService: _dartRunnerService,
+                              codeEditorController: _codeController,
+                              onCloseTab: () => unawaited(_handleCloseTab()),
+                              onGoToLine: () => unawaited(_handleGoToLine()),
+                              onFind: () => _editorKey.currentState?.openFind(),
+                              onReplace: () => _editorKey.currentState
+                                  ?.openFind(replace: true),
+                              onFindNext: () =>
+                                  _editorKey.currentState?.findNext(),
+                              onFindPrevious: () => _editorKey.currentState
+                                  ?.findNext(backwards: true),
+                              onOpenRecent: (path) =>
+                                  unawaited(_openRecent(path)),
                               onOpenFolder: () =>
                                   unawaited(_handleOpenFolder()),
-                              onOpenFolderPath: (path) =>
-                                  unawaited(_handleOpenFolderPath(path)),
-                              onExplorerPathMoved: _handleExplorerPathMoved,
-                              onExplorerBeforeDelete:
-                                  _handleExplorerBeforeDelete,
+                              onCloseFolder: _handleCloseFolder,
+                              onTriggerCompletion: () => _editorKey.currentState
+                                  ?.triggerCompletionFromCommand(),
+                              onUndo: () =>
+                                  _runEditorCommand(EditorCommand.undo),
+                              onRedo: () =>
+                                  _runEditorCommand(EditorCommand.redo),
                               debugger: _debuggerManager.activeDebugger,
-                              codeEditorController: _codeController,
-                              editorKey: _editorKey,
-                              onCaretChanged: _onCaretChanged,
+                              animator: _debugAnimator,
                               liveValues: _liveValues,
-                              watchService: _watchService,
-                              bytesService: _bytesService,
-                              onMemoryGoToLine: (line) =>
-                                  _editorKey.currentState?.goToLine(line),
                             ),
-                          ),
-                          // The margin keeps the bar a full rectangle inside the
-                          // window's rounded bottom corners.
-                          Container(
-                            color: RetroColors.chrome,
-                            padding: EdgeInsets.fromLTRB(
-                              8 + ThemeService.instance.colors.leftInset,
-                              2,
-                              8,
-                              8,
-                            ),
-                            child: RetroStatusBar(
-                              positionText: 'Ln $_caretLine, Col $_caretColumn',
+                            // NOTE: deliberately NOT `const` so their build() re-runs when
+                            // the theme changes.
+                            RetroToolbar(
+                              onRun: _handleRun,
+                              onUndo: () =>
+                                  _runEditorCommand(EditorCommand.undo),
+                              onRedo: () =>
+                                  _runEditorCommand(EditorCommand.redo),
+                              onCut: () => _runEditorCommand(EditorCommand.cut),
+                              onCopy: () =>
+                                  _runEditorCommand(EditorCommand.copy),
+                              onPaste: () =>
+                                  _runEditorCommand(EditorCommand.paste),
+                              fileService: _fileService,
                               analyzerService: _analyzerService,
-                              lspService: _lspService,
-                              gitController: _gitController,
-                              onGitSegmentTap: _handleOpenSourceControlTab,
+                              dartRunnerService: _dartRunnerService,
+                              debugger: _debuggerManager.activeDebugger,
+                              animator: _debugAnimator,
+                              liveValues: _liveValues,
                             ),
-                          ),
-                        ],
+                            Expanded(
+                              child: PanelLayout(
+                                key: _panelLayoutKey,
+                                showFileExplorer: _showFileExplorer,
+                                showConsole: _showConsole,
+                                onToggleExplorer: _toggleFileExplorer,
+                                onToggleConsole: _toggleConsole,
+                                dartRunnerService: _dartRunnerService,
+                                analyzerService: _analyzerService,
+                                lspService: _lspService,
+                                fileService: _fileService,
+                                explorerService: _explorerService,
+                                terminalService: _terminalService,
+                                gitController: _gitController,
+                                activeFilePath: _fileService.currentFilePath,
+                                onOpenFile: (path) =>
+                                    unawaited(_openFileFromExplorer(path)),
+                                onOpenFolder: () =>
+                                    unawaited(_handleOpenFolder()),
+                                onOpenFolderPath: (path) =>
+                                    unawaited(_handleOpenFolderPath(path)),
+                                onExplorerPathMoved: _handleExplorerPathMoved,
+                                onExplorerBeforeDelete:
+                                    _handleExplorerBeforeDelete,
+                                debugger: _debuggerManager.activeDebugger,
+                                codeEditorController: _codeController,
+                                editorKey: _editorKey,
+                                onCaretChanged: _onCaretChanged,
+                                liveValues: _liveValues,
+                                watchService: _watchService,
+                                bytesService: _bytesService,
+                                onMemoryGoToLine: (line) =>
+                                    _editorKey.currentState?.goToLine(line),
+                                onOpenMemoryLine: _openSourceLine,
+                                onOpenSourceLine: _openSourceLine,
+                              ),
+                            ),
+                            // The margin keeps the bar a full rectangle inside the
+                            // window's rounded bottom corners.
+                            Container(
+                              color: RetroColors.chrome,
+                              padding: EdgeInsets.fromLTRB(
+                                8 + ThemeService.instance.colors.leftInset,
+                                2,
+                                8,
+                                8,
+                              ),
+                              child: RetroStatusBar(
+                                positionText:
+                                    'Ln $_caretLine, Col $_caretColumn',
+                                analyzerService: _analyzerService,
+                                lspService: _lspService,
+                                gitController: _gitController,
+                                onGitSegmentTap: _handleOpenSourceControlTab,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -28,11 +28,15 @@ class DebuggerSidebar extends StatefulWidget {
   /// its own, which is not attached to any debugger.
   final BytesService? bytesService;
 
+  /// A Call Stack row with a source line was clicked: the shell opens it.
+  final void Function(String path, int line)? onOpenFrame;
+
   const DebuggerSidebar({
     super.key,
     required this.debugger,
     this.width = 240,
     this.bytesService,
+    this.onOpenFrame,
   });
 
   @override
@@ -131,7 +135,10 @@ class _DebuggerSidebarState extends State<DebuggerSidebar> {
   }
 
   Widget _selectedPanel() => switch (_selectedTab) {
-    _DebuggerTab.stack => CallStackPanel(debugger: widget.debugger),
+    _DebuggerTab.stack => CallStackPanel(
+      debugger: widget.debugger,
+      onOpenFrame: widget.onOpenFrame,
+    ),
     _DebuggerTab.breakpoints => BreakpointsPanel(debugger: widget.debugger),
     _DebuggerTab.registers => RegistersPanel(debugger: widget.debugger),
     _DebuggerTab.bytes => BytesPanel(debugger: widget.debugger, bytes: _bytes),

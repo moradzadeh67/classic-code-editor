@@ -45,11 +45,14 @@ SectionSizes? parseSizeOutput(String out) {
   return null;
 }
 
+/// The control character GNU as puts into the names of its local labels.
+final RegExp _localLabelMark = RegExp(r'[\x01\x02]');
+
 /// Parses `nm -S --size-sort -l` output.
 ///
 /// Lines are `address size type name[TAB file:line]` with hex address and
 /// size. Keeps only types `T t D d B b R r V W`, drops names starting with
-/// `.`, drops size 0 and drops lines without a size column. Names may contain
+/// `.`, the assembler's local labels, drops size 0 and drops lines without a size column. Names may contain
 /// spaces. Sorted by size, largest first.
 List<ChipSymbol> parseNmOutput(String out) {
   final result = <ChipSymbol>[];
@@ -70,6 +73,8 @@ List<ChipSymbol> parseNmOutput(String out) {
     if (address == null || size == null) continue;
     if (!_allowedNmTypes.contains(type)) continue;
     if (name.isEmpty || name.startsWith('.')) continue;
+    // The assembler's own local labels (`L0` + U+0001): nothing the user wrote.
+    if (name.contains(_localLabelMark)) continue;
     if (size == 0) continue;
 
     String? file;

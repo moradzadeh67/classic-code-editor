@@ -16,7 +16,9 @@ import '../../models/lsp_models.dart';
 import 'editor_metrics.dart';
 import '../../services/file_service.dart';
 import '../../services/lsp_service.dart';
+import '../../services/shortcut_service.dart';
 import '../../services/theme_service.dart';
+import '../../utils/shortcut_registry.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/base_debugger.dart';
 import '../../utils/completion_filter.dart';
@@ -28,10 +30,13 @@ import '../../utils/dart_snippets.dart';
 import '../../utils/angle_pair.dart';
 import '../../utils/line_edit.dart';
 import '../../utils/toggle_comment.dart';
+import '../../utils/text_search.dart';
 
 // Not exported by the package; needed to replace its Ctrl+/ action.
 // ignore: implementation_imports
 import 'package:flutter_code_editor/src/code_field/actions/comment_uncomment.dart';
+// ignore: implementation_imports
+import 'package:flutter_code_editor/src/code_field/actions/search.dart';
 
 import '../../utils/multi_language_highlighter.dart';
 import '../retro/canvas_pattern.dart';
@@ -41,8 +46,10 @@ import 'autocomplete_popup.dart';
 import 'bracket_code_controller.dart';
 import 'completion_doc_panel.dart';
 import 'editor_context_menu.dart';
+import 'find_replace_bar.dart';
 import 'hover_tooltip.dart';
 import '../retro/pencil_textures.dart';
+import '../debugger/breakpoint_condition_dialog.dart';
 
 /// Font size of the code editor's text.
 ///
@@ -284,6 +291,14 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   /// window coordinates (a `Positioned` inside a Stack is relative to it).
   final GlobalKey _editorStackKey = GlobalKey();
 
+  bool _findOpen = false;
+  bool _replaceShown = false;
+  bool _matchCase = false;
+  final TextEditingController _findController = TextEditingController();
+  final TextEditingController _replaceController = TextEditingController();
+  late final FocusNode _findFocus = _findFieldFocus();
+  late final FocusNode _replaceFocus = _findFieldFocus();
+
   Offset _cursorScreenOffset = Offset.zero;
   List<CompletionItem> _completionItems = [];
 
@@ -412,16 +427,13 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
           filePath: _filePath,
           preferredLanguage: widget.languageOverride,
         );
-    // CodeField binds Ctrl+/ and Cmd+/ to its own comment action, whose table
-    // has no C, C++ or Python, so the keys did nothing and never reached the
-    // shell. Route them to the project's toggleComment instead.
+    // CodeField binds Ctrl/Cmd + `/` and F to its own comment action and search
+    // box. Both are switched off: the keys are the user's to change, and
+    // _handleKeyEvent handles them.
     _controller.actions[CommentUncommentIntent] =
-        CallbackAction<CommentUncommentIntent>(
-          onInvoke: (_) {
-            _toggleCommentInEditor();
-            return null;
-          },
-        );
+        _DisabledAction<CommentUncommentIntent>();
+    _controller.actions[SearchIntent] = _DisabledAction<SearchIntent>();
+    _findController.addListener(_onFindQueryChanged);
     // A controller handed in by the shell (`CodeController()` with no language)
     // renders every token in the default text color, so the initial file needs
     // its grammar applied here — not only on the next tab switch.
@@ -556,6 +568,10 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     _editorScrollController.dispose();
     _gutterScrollController.dispose();
     _controller.dispose();
+    _findController.dispose();
+    _replaceController.dispose();
+    _findFocus.dispose();
+    _replaceFocus.dispose();
     widget.lspService.removeListener(_onDiagnosticsChanged);
     _focusNode.removeListener(_onEditorFocusChanged);
     _focusNode.dispose();
@@ -979,6 +995,235 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     return rows.isEmpty ? 0 : rows.length - 1;
   }
 
+  FocusNode _findFieldFocus() => FocusNode(
+    debugLabel: kFindFieldLabel,
+    onKeyEvent: (_, event) => _handleFindKey(event),
+  );
+
+  /// Keys typed in the Find bar's fields.
+  KeyEventResult _handleFindKey(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      closeFind();
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      if (_replaceFocus.hasFocus) {
+        replaceCurrent();
+      } else {
+        findNext(backwards: keyboard.isShiftPressed);
+      }
+    } else if (_tryFindCommand(ShortcutService.instance.commandFor(event))) {
+      return KeyEventResult.handled;
+    } else if (key == LogicalKeyboardKey.tab && _replaceShown) {
+      (_findFocus.hasFocus ? _replaceFocus : _findFocus).requestFocus();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  bool _tryFindCommand(AppCommand? command) {
+    switch (command) {
+      case AppCommand.find:
+        openFind();
+      case AppCommand.replace:
+        openFind(replace: true);
+      case AppCommand.findNext:
+        findNext();
+      case AppCommand.findPrevious:
+        findNext(backwards: true);
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  /// Opens the Find bar, with the Replace row when [replace] is set. A
+  /// selection on one line becomes the text to look for.
+  void openFind({bool replace = false}) {
+    final selection = _controller.selection;
+    if (selection.isValid && !selection.isCollapsed) {
+      final selected = selection.textInside(_controller.text);
+      if (!selected.contains('\n')) _findController.text = selected;
+    }
+    _dismissCompletion();
+    setState(() {
+      _findOpen = true;
+      _replaceShown = _replaceShown || replace;
+    });
+    _applySearch();
+    _findController.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _findController.text.length,
+    );
+    _findFocus.requestFocus();
+  }
+
+  /// Closes the Find bar and hands the keyboard back to the code.
+  void closeFind() {
+    setState(() {
+      _findOpen = false;
+      _replaceShown = false;
+    });
+    _applySearch();
+    _focusNode.requestFocus();
+  }
+
+  void _applySearch() {
+    final controller = _controller;
+    if (controller is! BracketCodeController) return;
+    controller.setSearch(
+      _findOpen ? _findController.text : '',
+      caseSensitive: _matchCase,
+    );
+  }
+
+  /// The last text looked for, so that moving the caret in the Find field
+  /// does not jump through the matches.
+  String _lastFindQuery = '';
+
+  void _onFindQueryChanged() {
+    if (_findController.text == _lastFindQuery) return;
+    _lastFindQuery = _findController.text;
+    if (!_findOpen) return;
+    _applySearch();
+    // Search as you type, from where the selection starts.
+    final selection = _controller.selection;
+    _selectMatchFrom(selection.isValid ? selection.start : 0);
+  }
+
+  /// Selects the next (or previous) match, wrapping at both ends. Opens the
+  /// bar when there is nothing to look for yet.
+  void findNext({bool backwards = false}) {
+    final controller = _controller;
+    if (controller is! BracketCodeController) return;
+    if (!_findOpen || controller.searchQuery.isEmpty) {
+      openFind();
+      return;
+    }
+    final selection = controller.selection;
+    final from = !selection.isValid
+        ? 0
+        : backwards
+        ? selection.start
+        : selection.end;
+    _selectMatchFrom(from, backwards: backwards);
+  }
+
+  void _selectMatchFrom(int from, {bool backwards = false}) {
+    final controller = _controller;
+    if (controller is! BracketCodeController) return;
+    final matches = controller.searchMatches;
+    if (matches.isEmpty) return;
+    final start = backwards
+        ? matches.lastWhere((m) => m < from, orElse: () => matches.last)
+        : matches.firstWhere((m) => m >= from, orElse: () => matches.first);
+    controller.selection = TextSelection(
+      baseOffset: start,
+      extentOffset: start + controller.searchQuery.length,
+    );
+    _revealOffset(start);
+  }
+
+  /// Scrolls so that the row of [offset] is in view and not under the bar.
+  void _revealOffset(int offset) {
+    if (!_editorScrollController.hasClients) return;
+    final line =
+        '\n'.allMatches(_controller.text.substring(0, offset)).length + 1;
+    final rows = _gutterRowsCache?.rows ?? const <int>[];
+    final row = rows.isEmpty ? line - 1 : _visualRowForLine(rows, line);
+    final lineHeight = _metrics.lineHeight;
+    final position = _editorScrollController.position;
+    final top = row * lineHeight - position.pixels;
+    if (top >= 72 && top + lineHeight * 2 <= position.viewportDimension) return;
+    _editorScrollController.jumpTo(
+      (row * lineHeight - position.viewportDimension / 3).clamp(
+        0.0,
+        position.maxScrollExtent,
+      ),
+    );
+  }
+
+  /// Replaces the selected match and moves to the next one. Without a selected
+  /// match it only moves to one.
+  void replaceCurrent() {
+    final controller = _controller;
+    if (controller is! BracketCodeController) return;
+    if (controller.currentSearchMatch < 0) {
+      findNext();
+      return;
+    }
+    final selection = controller.selection;
+    final replacement = _replaceController.text;
+    final end = selection.start + replacement.length;
+    _editText(
+      controller.text.replaceRange(selection.start, selection.end, replacement),
+      end,
+    );
+    _selectMatchFrom(end);
+  }
+
+  /// Replaces every match as one edit, so one Undo brings them all back.
+  void replaceAll() {
+    final controller = _controller;
+    if (controller is! BracketCodeController) return;
+    if (controller.searchMatches.isEmpty) return;
+    final text = replaceAllMatches(
+      controller.text,
+      controller.searchQuery,
+      _replaceController.text,
+      caseSensitive: _matchCase,
+    );
+    final caret = controller.selection.isValid ? controller.selection.start : 0;
+    _editText(text, caret.clamp(0, text.length));
+  }
+
+  /// A real edit (not `_programmaticText`): the tab must see it. It is not
+  /// typing, so no completion follows.
+  void _editText(String text, int caret) {
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: caret),
+    );
+    _dismissCompletion();
+  }
+
+  Widget _buildFindBar() => Positioned(
+    top: 4,
+    right: 18,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_controller, _findController]),
+      builder: (context, _) {
+        final controller = _controller;
+        final search = controller is BracketCodeController ? controller : null;
+        return FindReplaceBar(
+          queryController: _findController,
+          replaceController: _replaceController,
+          queryFocus: _findFocus,
+          replaceFocus: _replaceFocus,
+          showReplace: _replaceShown,
+          caseSensitive: _matchCase,
+          current: (search?.currentSearchMatch ?? -1) + 1,
+          total: search?.searchMatches.length ?? 0,
+          onNext: findNext,
+          onPrevious: () => findNext(backwards: true),
+          onReplace: replaceCurrent,
+          onReplaceAll: replaceAll,
+          onToggleCase: () {
+            setState(() => _matchCase = !_matchCase);
+            _applySearch();
+          },
+          onToggleReplace: () => setState(() => _replaceShown = !_replaceShown),
+          onClose: closeFind,
+        );
+      },
+    ),
+  );
+
   /// Total number of logical lines in the buffer.
   int get lineCount => '\n'.allMatches(_controller.text).length + 1;
 
@@ -1134,16 +1379,60 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     setState(() {});
   }
 
-  bool _hasBreakpoint(int line) {
+  bool _hasBreakpoint(int line) => _breakpointsOn(line).isNotEmpty;
+
+  /// The debugger's breakpoints on [line] of this file (same path rule as
+  /// [_hasBreakpoint]).
+  Iterable<Breakpoint> _breakpointsOn(int line) {
     final path = _filePath;
-    if (widget.debugger == null) return false;
-    return widget.debugger!.breakpoints.any(
+    final debugger = widget.debugger;
+    if (debugger == null) return const <Breakpoint>[];
+    return debugger.breakpoints.where(
       (bp) =>
           (bp.filePath == path ||
               bp.filePath == widget.fileService.currentFilePath ||
               bp.filePath == widget.fileService.fileName) &&
           bp.line == line,
     );
+  }
+
+  /// The condition of the breakpoint on [line], or null.
+  String? _conditionOn(int line) {
+    for (final bp in _breakpointsOn(line)) {
+      if (bp.condition != null) return bp.condition;
+    }
+    return null;
+  }
+
+  /// Right click on a line with a breakpoint: `Condition...` for it. Nothing
+  /// opens for a line without one, or when the debugger takes no conditions.
+  Future<void> _onGutterSecondaryTap(int line, Offset globalPosition) async {
+    final debugger = widget.debugger;
+    if (line <= 0 ||
+        debugger == null ||
+        !debugger.supportsBreakpointConditions ||
+        !_hasBreakpoint(line)) {
+      return;
+    }
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final local = overlay.globalToLocal(globalPosition);
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(local.dx, local.dy, 0, 0),
+      Offset.zero & overlay.size,
+    );
+    final result = await showBreakpointConditionEditor(
+      context,
+      position: position,
+      current: _conditionOn(line) ?? '',
+      language: debugger.watchLanguage,
+    );
+    if (result == null || !mounted) return;
+    final paths = _breakpointsOn(line).map((bp) => bp.filePath).toSet();
+    for (final path in paths) {
+      debugger.setBreakpointCondition(path, line, result);
+    }
+    setState(() {});
   }
 
   void _toggleBreakpoint(int line) {
@@ -2413,24 +2702,12 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
     _dismissCompletion();
   }
 
-  /// Option+Up / Option+Down move the current line (or the selected lines);
-  /// Cmd+Shift+K deletes them.
-  bool _tryLineCommand(KeyDownEvent event) {
-    final keyboard = HardwareKeyboard.instance;
-    final key = event.logicalKey;
-    final move =
-        (key == LogicalKeyboardKey.arrowUp ||
-            key == LogicalKeyboardKey.arrowDown) &&
-        keyboard.isAltPressed &&
-        !keyboard.isMetaPressed &&
-        !keyboard.isControlPressed &&
-        !keyboard.isShiftPressed;
-    final delete =
-        event.physicalKey == PhysicalKeyboardKey.keyK &&
-        keyboard.isMetaPressed &&
-        keyboard.isShiftPressed &&
-        !keyboard.isAltPressed;
-    if (!move && !delete) return false;
+  /// Moves the current line (or the selected lines) up or down, or deletes
+  /// them.
+  bool _tryLineCommand(AppCommand? command) {
+    final delete = command == AppCommand.deleteLine;
+    final up = command == AppCommand.moveLineUp;
+    if (!delete && !up && command != AppCommand.moveLineDown) return false;
 
     final selection = _controller.selection;
     if (!selection.isValid) return true;
@@ -2444,7 +2721,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
             text: _controller.text,
             selectionStart: selection.start,
             selectionEnd: selection.end,
-            up: key == LogicalKeyboardKey.arrowUp,
+            up: up,
           );
     // A real edit (not `_programmaticText`): the tab must see it.
     _controller.value = TextEditingValue(
@@ -2462,15 +2739,8 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
   /// F9: sets or removes a breakpoint on the caret's line.
   void toggleBreakpointAtCaret() => _toggleBreakpoint(_caretLine);
 
-  bool _tryDuplicateLine(KeyDownEvent event) {
-    final keyboard = HardwareKeyboard.instance;
-    if (event.logicalKey != LogicalKeyboardKey.keyD ||
-        !keyboard.isControlPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isShiftPressed ||
-        keyboard.isAltPressed) {
-      return false;
-    }
+  bool _tryDuplicateLine(AppCommand? command) {
+    if (command != AppCommand.duplicateLine) return false;
     final selection = _controller.selection;
     if (!selection.isValid) return true;
     final result = duplicateLines(
@@ -2496,9 +2766,21 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
       // Any key press resets the documentation idle clock (and hides the panel
       // at once); navigation keys re-arm it through _scheduleCompletionDoc.
       _hideCompletionDoc();
+      final command = ShortcutService.instance.commandFor(event);
+      if (_tryFindCommand(command)) return KeyEventResult.handled;
+      if (command == AppCommand.toggleComment) {
+        _toggleCommentInEditor();
+        return KeyEventResult.handled;
+      }
+      if (_findOpen &&
+          !_showAutocomplete &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        closeFind();
+        return KeyEventResult.handled;
+      }
       // Ctrl+D replaces macOS' "delete forward" inside the editor.
-      if (_tryDuplicateLine(event) ||
-          _tryLineCommand(event) ||
+      if (_tryDuplicateLine(command) ||
+          _tryLineCommand(command) ||
           _tryStatementChord(event)) {
         return KeyEventResult.handled;
       }
@@ -2523,6 +2805,11 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
         }
         return KeyEventResult.handled;
       } else if (event.logicalKey == LogicalKeyboardKey.tab) {
+        // Ctrl+Tab switches tabs: the shell handles it.
+        if (HardwareKeyboard.instance.isControlPressed) {
+          _dismissCompletion();
+          return KeyEventResult.ignored;
+        }
         if (_showAutocomplete) {
           // Tab only walks the list (Shift+Tab walks back); Enter or a click
           // accepts the highlighted item.
@@ -3172,6 +3459,14 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                 onTap: () => _toggleBreakpoint(
                                                   lineNumber,
                                                 ),
+                                                onSecondaryTapUp: hasBp
+                                                    ? (details) =>
+                                                          _onGutterSecondaryTap(
+                                                            lineNumber,
+                                                            details
+                                                                .globalPosition,
+                                                          )
+                                                    : null,
                                                 behavior:
                                                     HitTestBehavior.opaque,
                                                 child: SizedBox(
@@ -3199,10 +3494,9 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                                         MainAxisSize
                                                                             .min,
                                                                     children: [
-                                                                      // The paused arrow is drawn on top
-                                                                      // of the breakpoint dot in one slot,
-                                                                      // so pausing on a breakpoint shows
-                                                                      // both and the strip stays narrow.
+                                                                      // One slot: the paused arrow replaces
+                                                                      // the dot, whose edges would stick out
+                                                                      // around the arrow.
                                                                       if (hasBp ||
                                                                           isPausedLine)
                                                                         SizedBox(
@@ -3216,24 +3510,28 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
                                                                             clipBehavior:
                                                                                 Clip.none,
                                                                             children: [
-                                                                              if (hasBp)
+                                                                              if (hasBp && !isPausedLine)
                                                                                 Container(
                                                                                   width: markerDiameter,
                                                                                   height: markerDiameter,
                                                                                   decoration: BoxDecoration(color: colors.error, shape: BoxShape.circle),
                                                                                 ),
+                                                                              if (hasBp && !isPausedLine && _conditionOn(lineNumber) != null)
+                                                                                Text(
+                                                                                  '?',
+                                                                                  style: TextStyle(
+                                                                                    fontFamily: 'Arial',
+                                                                                    color: _higherContrast(colors.error, colors.text, colors.editorBackground),
+                                                                                    fontSize: _metrics.markerFontSize,
+                                                                                    fontWeight: FontWeight.bold,
+                                                                                    height: 1,
+                                                                                  ),
+                                                                                ),
                                                                               if (isPausedLine)
                                                                                 Text(
                                                                                   '▶',
                                                                                   style: TextStyle(
-                                                                                    // On a breakpoint the arrow
-                                                                                    // takes whichever theme colour
-                                                                                    // reads better on the dot.
-                                                                                    color: hasBp
-                                                                                        ? _higherContrast(colors.error, colors.text, colors.editorBackground)
-                                                                                        : colors.frame.isBrutalist
-                                                                                        ? colors.text
-                                                                                        : colors.selection,
+                                                                                    color: colors.frame.isBrutalist ? colors.text : colors.selection,
                                                                                     fontSize: _metrics.markerFontSize,
                                                                                     // One line box, so the arrow
                                                                                     // never makes the strip's row
@@ -3652,6 +3950,7 @@ class CodeEditorPanelState extends State<CodeEditorPanel> {
               ],
             ),
           ),
+          if (_findOpen) _buildFindBar(),
           if (_gutterTooltipLines != null && _gutterTooltipPosition != null)
             GutterDiagnosticTooltip(
               lines: _gutterTooltipLines!,
@@ -3702,4 +4001,14 @@ class _CaretChord {
 
   /// Whether a selection the first key typed over is put back instead.
   final bool keepsSelection;
+}
+
+/// Turns off one of the editor package's own key bindings: a disabled action
+/// lets the key travel on.
+class _DisabledAction<T extends Intent> extends Action<T> {
+  @override
+  bool isEnabled(T intent) => false;
+
+  @override
+  Object? invoke(T intent) => null;
 }

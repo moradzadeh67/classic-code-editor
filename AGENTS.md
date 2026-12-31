@@ -34,7 +34,7 @@
 - All borders are 2px, sharp, no BoxShadow
 - Colors come from `ThemeService` (NOT hardcoded)
 - Nine themes: VC++ 6.0, Borland Delphi, Visual Basic 6.0, Turbo Pascal 7.0, Sketchbook, Hand Drawn, Neon Concrete, Chalkboard, Quest
-- Vertical UI metrics (px): menu bar 24, toolbar 28, button 22 (fixed), status bar 30
+- Vertical UI metrics (px): menu bar 40 (Chalkboard 45; the player in it is magnified 1.25x), toolbar 28, button 22 (fixed), status bar 30
 
 ### Rule 4: No Fabrication
 - If something does not work, say so
@@ -253,6 +253,13 @@
   then the item's own documentation — never from the offline fallback list, which
   carries no `raw` item to resolve (the synthesized keyword list is not resolved)
 
+### Rule 15: A shortcut is bound in one place
+- A menu or shell command's keys live in `AppCommand` (`shortcut_registry.dart`);
+  the shell, the editor, menu rows, tooltips and Help read them through
+  `ShortcutService`. Never test a key combination or write its label by hand
+- The editor package's own `/` and `F` bindings stay disabled, or a key the
+  user moved would still act
+
 ## File Structure (MUST follow)
 
 ```text
@@ -265,19 +272,28 @@ lib/
 │   │   ├── retro_colors.dart        (delegates to ThemeService)
 │   │   ├── retro_border.dart        (raised/sunken/flat, BorderRadius.zero)
 │   │   ├── retro_button.dart        (fixed 22px, Arial 12/w500)
+│   │   ├── retro_separator.dart     (the `|` of the menu bar and toolbar)
 │   │   ├── notebook_paper.dart      (ruled-paper editor background)
 │   │   ├── retro_theme.dart         (ThemeData + global TextTheme)
 │   │   ├── syntax_colors.dart       (per-theme syntax palette)
 │   │   ├── panel_text.dart          (the only text styles and row sizes for panels)
 │   │   ├── base_converter_dialog.dart (showBaseConverterDialog — DEC/HEX/OCT/BIN window)
+│   │   ├── canvas_pattern.dart, pattern_tiles.dart, pencil_textures.dart, spiral_notebook.dart, theme_frame.dart
+│   │   ├── pin_icon.dart            (per-theme pictures of the window pin button)
+│   │   ├── retro_toolbar_icons.dart
+│   │   ├── retro_confirm_dialog.dart, retro_input_dialog.dart
+│   │   ├── shortcuts_dialog.dart    (Tools > Customize Shortcuts...)
 │   │   ├── language_logo.dart       (per-language icon + vector fallback)
 │   │   └── retro_about_dialog.dart  (showRetroAboutDialog — 3 tabs)
 │   │
 │   ├── shell/ ← IDE shell
 │   │   ├── ide_shell.dart           (layout + theme-aware rebuild root)
-│   │   ├── retro_menu_bar.dart      (24px, File/Edit/View/Run/Tools/Help)
+│   │   ├── retro_menu_bar.dart      (40px, File/Edit/View/Run/Tools/Help)
 │   │   ├── retro_toolbar.dart       (28px, New/Open/Save/Run/Stop, Theme ▾)
 │   │   ├── base_converter_gauge.dart (bottom tab row, pinned after the tabs: 0xA5 gauge, opens the base converter)
+│   │   ├── retro_menu_item.dart     (shared dropdown rows)
+│   │   ├── close_guard.dart         (unsaved-changes confirmation)
+│   │   ├── sketch_corners.dart
 │   │   ├── theme_menu.dart          (theme list: toolbar button and View > Theme...)
 │   │   ├── retro_status_bar.dart    (30px)
 │   │   ├── panel_layout.dart        (explorer + editor + bottom panel)
@@ -288,6 +304,8 @@ lib/
 │   ├── editor/ ← Editor surface
 │   │   ├── code_editor_panel.dart   (editor + gutter: lines, breakpoints, ▶)
 │   │   ├── editor_metrics.dart      (font-size driven metrics)
+│   │   ├── editor_context_menu.dart, go_to_line_dialog.dart
+│   │   ├── find_replace_bar.dart    (the Find / Replace box; the editor panel searches)
 │   │   ├── bracket_code_controller.dart (highlights the bracket pair at the caret)
 │   │   ├── tab_bar.dart             (multi-file tab strip)
 │   │   ├── autocomplete_popup.dart  (LSP + offline completion popup)
@@ -302,17 +320,35 @@ lib/
 │   │              equalizer_window.dart (13 bands + presets),
 │   │              pencil_player.dart (hand-made control panels in three themes),
 │   │              playlist_window.dart (ten playlists, songs, up next)
+│   ├── fx/ ← panel open/close animations: panel_fx.dart (FxTarget, FxAnchor, PanelFxLayer),
+│   │              crt_effect.dart (VC++/Delphi/VB/Turbo Pascal), genie_effect.dart (the player, every theme),
+│   │              zoom_effect.dart (Sketchbook), fold_effect.dart (Hand Drawn),
+│   │              eraser_effect.dart (Neon Concrete), flicker_effect.dart (Chalkboard),
+│   │              scroll_effect.dart (Quest), fx_side.dart (the side a panel retreats to),
+│   │              genie_dialog.dart (the Base Converter springs out of its gauge).
+│   │              The layout changes at once and only a snapshot moves; call PanelFx.watch()
+│   │              before a shell state change that shows or hides a panel. Off under flutter test
 │   ├── console/ ← ConsolePanel (program + debug output)
 │   ├── terminal/ ← TerminalPanel (integrated shell)
 │   ├── analyzer/ ← DiagnosticsPanel
+│   ├── git/ ← source_control_panel.dart (the Source Control tab)
+│   ├── memory/ ← memory_panel.dart (Memory tab), memory_sections.dart (stack, heap calls, structs),
+│   │              memory_style.dart (per-theme colors of the tab)
 │   ├── debugger/ ← registers / call stack / breakpoints panels, live_values_panel + live_values_dock (docked or floating),
-│   │                watch_panel (the Watch tab), bytes_panel.dart (the Bytes tab)
+│   │                watch_panel (the Watch tab), bytes_panel.dart (the Bytes tab),
+│   │                debugger_sidebar.dart, breakpoint_condition_dialog.dart, live_values_controller.dart
 │   ├── tux/ ← tux_status_monitor.dart (44px strip under the bottom tabs: framed message left, 40px Tux right)
 │   └── explorer/ ← File explorer panel
 │
 ├── services/ ← Business logic, SDK interaction
 │   ├── music_service.dart           (MP3 playlists and playback over a native channel)
 │   ├── theme_service.dart           (9 themes + persistence)
+│   ├── chip_memory_service.dart     (compiles the buffer for a chip: size, symbols, stack, structs)
+│   ├── memory_controller.dart       (Memory tab state: chip, last result, outdated)
+│   ├── window_pin_service.dart      (window stays on top, native channel)
+│   ├── tool_path_resolver.dart      (finds compilers and tools)
+│   ├── diagnostics_source.dart, tab_language_server_sync.dart
+│   ├── file_explorer_service.dart, git_service.dart, git_controller.dart
 │   ├── session_service.dart         (open tabs + 10-entry MRU, session.json)
 │   ├── file_service.dart            (open/save, multi-tab, format-on-save)
 │   ├── dart_runner_service.dart     (execute Dart code)
@@ -325,10 +361,12 @@ lib/
 │   ├── unsaved_buffer_workspace.dart (temp workspace for untitled buffers)
 │   ├── terminal_service.dart        (shell commands)
 │   ├── editor_settings_service.dart (font-size persistence + ChangeNotifier)
+│   ├── shortcut_service.dart        (user's keys per command, shortcuts.json)
 │   ├── base_debugger.dart           (abstract debugger contract + output stream)
 │   ├── dart_debugger.dart           (Dart VM Service debugger)
 │   ├── python_debugger.dart         (Python sys.settrace debugger)
 │   ├── c_debugger.dart              (C/C++ clang + lldb debugger)
+│   ├── arm64_asm_parser.dart        (source line ⇄ instruction offset)
 │   ├── asm_debugger.dart            (ARM64 assembly debugger: registers + step-inst)
 │   ├── debugger_factory.dart        (language → debugger dispatch)
 │   ├── debugger_manager.dart        (active debugger follows the active tab)
@@ -338,12 +376,14 @@ lib/
 │   ├── debugger_snapshot.dart       (shared stop-payload decoder)
 │   ├── debugger_environment.dart    (FLUTTER_TEST real-process gate)
 │   ├── tux_status_service.dart      (Tux monitor state + random message, setTuxState)
-│   ├── tux_activity_tracker.dart    (Run results + 60 s idle → Tux state; diagnostics only on Run)
+│   ├── tux_activity_tracker.dart    (Run / Debug results + 60 s idle → Tux state)
 │   ├── tux_sound_service.dart       (afplay the state's .wav on a switch, unless muted)
 │   └── lldb_command_queue.dart      (the only writer to lldb stdin: gate + ack + retry)
 │
 ├── models/ ← Pure Dart data classes
 │   ├── tab_file.dart
+│   ├── chip_profile.dart            (the supported microcontrollers)
+│   ├── file_node.dart, git_models.dart, syntax_scheme.dart
 │   ├── playlist.dart
 │   ├── diagnostic.dart
 │   ├── lsp_models.dart
@@ -352,7 +392,6 @@ lib/
 │   └── debugger_models.dart
 │
 └── utils/ ← Helpers, constants
-    ├── app_shortcuts.dart
     ├── brace_indent.dart            (pure: `{}`-depth indent when a formatter cannot cope)
     ├── asm_format.dart              (pure: ARM64 indentation on save)
     ├── completion_filter.dart
@@ -362,12 +401,24 @@ lib/
     ├── dart_snippets.dart           (built-in snippets: Dart/Flutter + `main` per language)
     ├── snippet_expander.dart        (LSP snippet syntax → text + caret)
     ├── json_rpc_client.dart
+    ├── shortcut_registry.dart       (commands, default keys, KeyCombo; the only place a key is bound)
+    ├── text_search.dart             (pure: plain-text matches and Replace All)
     ├── line_edit.dart               (pure: duplicate / move / delete lines, caret jumps)
     ├── bracket_match.dart           (pure: the bracket pair at the caret)
     ├── multi_language_highlighter.dart
     ├── watch_expression.dart        (pure: refuses watches that could assign)
+    ├── breakpoint_condition.dart    (pure: checks and quotes a breakpoint condition)
+    ├── number_format.dart           (pure: DEC / HEX / OCT / BIN and bit math)
+    ├── dart_value_format.dart       (pure: VM Service values as text)
+    ├── chip_output_parser.dart      (pure: `size`, `nm`, `.su` output)
+    ├── chip_symbols.dart            (pure: symbol sections; is a variable never written)
+    ├── struct_layout.dart           (pure: `ptype /o` output, ordered size)
+    ├── c_heap_calls.dart, c_source_strip.dart (pure: heap calls; comments/strings blanked)
+    ├── sanitizer_report.dart        (pure: ASan / UBSan summary)
+    ├── angle_pair.dart, wrap_indent.dart, completion_kind.dart, completion_retry.dart
     ├── byte_view.dart               (pure: hex/ASCII rows, word sizes, changed bytes)
     ├── toggle_comment.dart          (pure: line comments per language)
+    ├── partial_line_splitter.dart   (debugger output lines; releases a prompt without a newline)
     ├── python_indent_repair.dart    (pure: fixes slightly wrong Python indentation before black retries)
     └── vm_service_client.dart
 
@@ -424,8 +475,10 @@ played by `TuxSoundService` through macOS `afplay` (no audio package); the sound
 follows a state *switch* only, idle only on a wake-up, and never plays while
 muted (`tuxSoundMuted`) or while the monitor is hidden.
 
-Tux reports **Run results only**: Diagnostics never change its state while the
-user types (an unfinished line is not an error yet); a failed build reads them
-once to pick `syntax_error` over `compile_error`. Tux is hidden and silent for
-Python and ARM64 tabs (`TuxStatusService.coversLanguage` / `enabled`, set by
+Tux reports **Run and Debug results only**: Diagnostics never change its state
+while the user types (an unfinished line is not an error yet). The kind of error
+comes from the compiler's or interpreter's own output, matched in
+`TuxActivityTracker`; Diagnostics supply only the Dart warning count. The idle
+timer is off while a program runs or is debugged (`reportBusy`). Tux is hidden
+and silent for ARM64 tabs (`TuxStatusService.coversLanguage` / `enabled`, set by
 the shell from the same resolver as Run), and their runs are ignored.

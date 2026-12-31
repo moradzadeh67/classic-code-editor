@@ -212,6 +212,12 @@ final class MusicPlayerChannel: NSObject {
       }
       node.play()
       playing = true
+    } else if resumeSeconds > 0 {
+      // A seek to the very end left nothing to play: the song is over. (Not for
+      // an empty file at 0, which would then skip round the playlist for ever.)
+      playing = true
+      let scheduled = generation
+      DispatchQueue.main.async { [weak self] in self?.finished(scheduled) }
     }
     result(nil)
   }

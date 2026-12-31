@@ -7,6 +7,11 @@
 
 | مدل | تسک | فایل‌های رزرو | وضعیت |
 |---|---|---|---|
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T5.3 تابع خالص شرط و تست (جلسهٔ M) | `utils/breakpoint_condition.dart`، `test/utils/breakpoint_condition_test.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T5.3 قرارداد، موتورها و رابط کاربری | مدل، دیباگرها، `code_editor_panel.dart`، `breakpoints_panel.dart`، `breakpoint_condition_dialog.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| DeepSeek v4.1 Flash 1214 (OpenRouter) | T5.1 parser گزارش sanitizer و تست (جلسهٔ L) | `utils/sanitizer_report.dart`، `test/utils/sanitizer_report_test.dart` | تمام شد؛ Claude اولویت ASan را اصلاح کرد، فایل‌ها آزادند |
+| Haiku (زیرعامل) | T5.1 اجرا، منو و نوار Console | `language_runner_service.dart`، `retro_menu_bar.dart`، `ide_shell.dart`، `panel_layout.dart`، `console_panel.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
+| Haiku (همان زیرعامل) | T5.2 پرش از Call Stack | دیباگرها، `call_stack_panel.dart`، `debugger_sidebar.dart`، `panel_layout.dart`، `ide_shell.dart`، `live_values_controller.dart` | تمام شد؛ Claude دو ایراد را اصلاح کرد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash 1214 (OpenRouter) | T4.4/T4.5 تابع‌های خالص و تست parser | `c_heap_calls.dart`، `struct_layout.dart`، `struct_layout_test.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | Haiku (زیرعامل) | T4.4/T4.5 سرویس و پنل | `chip_memory_service.dart`، `memory_panel.dart`، `memory_sections.dart` | تمام شد؛ بررسی و تست شد، فایل‌ها آزادند |
 | DeepSeek v4.1 Flash 1214 (OpenRouter) | T4.3 تابع‌های خالص (جلسهٔ K) | `utils/c_source_strip.dart`، `utils/chip_symbols.dart` | دو فایل کامل نوشته شد؛ فرایند گیر کرد و متوقف شد؛ بررسی شد، فایل‌ها آزادند |
@@ -49,6 +54,8 @@
 
 | مدل | چه شد | فایل‌ها | بررسی‌شده؟ |
 |---|---|---|---|
+| Claude | T5.4 (۲۰۲۶-۱۲-۳۱): بازبینی و مستندات؛ ایراد شمارهٔ فریم در Call Stack پیدا شد | `AGENTS.md`، `ARCHITECTURE.md`، `README.md`، `docs/DEBUGGING.md` | `analyze`، ۱۱۳۸ تست و ۳۳ رد‌شده، ۱۶ فایل تست واقعی |
+| DeepSeek + Haiku + Claude | T5.3 (۲۰۲۶-۱۲-۳۱): نقطهٔ توقف شرطی؛ Claude سطر دوم پنل را ساخت | دیباگرها، `breakpoint_condition*`، گاتر و پنل | `analyze`، کل تست‌ها، تست‌های واقعی، build، اسکرین‌شات `t53_*`؛ تست دستی مانده |
 | DeepSeek + Haiku + Claude | T4.4 و T4.5 (۲۰۲۶-۱۲-۳۱)؛ Claude چهار ایراد را اصلاح کرد (عضو پرانتزدار، struct تعریف‌نشده، class دارای virtual، نام `cpp)`) | `memory_sections.dart`، سرویس، `utils/` | `analyze`، کل تست‌ها، تست واقعی، آزمایش موقت پنل، build؛ کامیت شد |
 | DeepSeek + Haiku + Claude | T4.3 (۲۰۲۶-۱۲-۳۱) و ظاهر تب Memory؛ Claude راهنمای `const`/`PROGMEM` را به فایل‌های C محدود کرد | `c_source_strip.dart`، `chip_symbols.dart`، `memory_panel.dart`، `memory_style.dart`، سرویس و شل | `analyze`، کل تست‌ها، تست واقعی، آزمایش موقت پنل، build؛ تست دستی مانده |
 | DeepSeek + Haiku + Claude | جلسهٔ J: T4.1، T4.2 و ATmega32 | `chip_*`، `memory_*`، `panel_layout.dart`، تنظیمات | `analyze`، کل تست‌ها، تست واقعی سه تراشه، build، اسکرین‌شات `t42_*`؛ تست دستی مانده |

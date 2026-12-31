@@ -7,7 +7,14 @@ import '../retro/theme_frame.dart';
 class VerticalSplitter extends StatefulWidget {
   final ValueChanged<double> onDragUpdate;
 
-  const VerticalSplitter({super.key, required this.onDragUpdate});
+  /// Added to the theme's splitter width.
+  final double grow;
+
+  const VerticalSplitter({
+    super.key,
+    required this.onDragUpdate,
+    this.grow = 0,
+  });
 
   @override
   State<VerticalSplitter> createState() => _VerticalSplitterState();
@@ -23,7 +30,7 @@ class _VerticalSplitterState extends State<VerticalSplitter> {
           widget.onDragUpdate(details.delta.dx);
         },
         child: Container(
-          width: ThemeService.instance.colors.splitterWidth,
+          width: ThemeService.instance.colors.splitterWidth + widget.grow,
           decoration: ThemeService.instance.colors.drawnDividers
               // Painted over the whole layout; the box still takes the drag.
               ? const BoxDecoration()
@@ -38,6 +45,7 @@ class _VerticalSplitterState extends State<VerticalSplitter> {
                     color: ThemeService.instance.colors.dark
                         ? ThemeService.instance.colors.columnSplitter!
                         : ThemeService.instance.colors.frame.ink,
+                    width: 2,
                   ),
                 )
               : ThemeService.instance.colors.frame.isBrutalist

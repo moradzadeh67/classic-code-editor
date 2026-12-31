@@ -10,7 +10,11 @@ import '../../services/dart_runner_service.dart';
 import '../../services/debug_animator.dart';
 import '../../services/file_service.dart';
 import '../../services/analyzer_service.dart';
+import '../../models/language_config.dart';
+import '../../services/shortcut_service.dart';
 import '../../services/theme_service.dart';
+import '../../utils/shortcut_registry.dart';
+import '../retro/shortcuts_dialog.dart';
 import '../../models/syntax_scheme.dart';
 import '../../services/editor_settings_service.dart';
 import '../../services/session_service.dart';
@@ -30,13 +34,13 @@ import 'theme_menu.dart';
 import 'retro_toolbar.dart';
 
 class RetroMenuBar extends StatelessWidget {
-  /// The names on the bar are larger than the rows of their menus.
-  static const double _headerFontSize = 15;
-
   final VoidCallback? onToggleFileExplorer;
   final VoidCallback? onToggleConsole;
   final VoidCallback? onToggleDiagnostics;
   final VoidCallback? onRun;
+
+  /// Run > Run with Memory Check (C and C++ only).
+  final VoidCallback? onRunWithMemoryCheck;
   final VoidCallback? onStop;
 
   /// Closes the active tab through the unsaved-changes guard.
@@ -44,6 +48,10 @@ class RetroMenuBar extends StatelessWidget {
 
   /// Opens the retro "Go to Line" prompt (Cmd+L).
   final VoidCallback? onGoToLine;
+  final VoidCallback? onFind;
+  final VoidCallback? onReplace;
+  final VoidCallback? onFindNext;
+  final VoidCallback? onFindPrevious;
 
   /// Opens a file from the "Open Recent" section of the File menu.
   final ValueChanged<String>? onOpenRecent;
@@ -76,9 +84,14 @@ class RetroMenuBar extends StatelessWidget {
     this.onToggleConsole,
     this.onToggleDiagnostics,
     this.onRun,
+    this.onRunWithMemoryCheck,
     this.onStop,
     this.onCloseTab,
     this.onGoToLine,
+    this.onFind,
+    this.onReplace,
+    this.onFindNext,
+    this.onFindPrevious,
     this.onOpenRecent,
     this.onOpenFolder,
     this.onCloseFolder,
@@ -93,6 +106,34 @@ class RetroMenuBar extends StatelessWidget {
     this.animator,
     this.liveValues,
   });
+
+  /// Whether the active tab resolves to C or C++, the two languages the memory
+  /// check covers. Same resolver as Run, so the tab's own language choice counts.
+  bool _memoryCheckAvailable() {
+    if (fileService == null) return false;
+    final extension = LanguageConfig.resolveTab(fileService!.activeTab)
+        .language
+        .extension;
+    return extension == '.c' || extension == '.cpp';
+  }
+
+  /// The Run path used when no shell callback is given: save first (the same
+  /// `beforeRun` hook as the toolbar), then run the active tab.
+  Future<void> _runFromMenu({required bool memoryCheck}) async {
+    if (dartRunnerService == null || fileService == null) return;
+    await dartRunnerService!.beforeRun?.call();
+    final path = fileService!.currentFilePath;
+    final content = fileService!.activeTab?.content ?? fileService!.fileContent;
+    if (content.isNotEmpty) {
+      debugPrint('Run menu clicked, executing code...');
+      dartRunnerService!.runCode(
+        path,
+        content,
+        preferredLanguage: fileService!.activeTab?.languageOverride ?? 'Auto',
+        memoryCheck: memoryCheck,
+      );
+    }
+  }
 
   /// `Run > Animate` / `Pause Animation`.
   void _toggleAnimation() {
@@ -121,7 +162,7 @@ class RetroMenuBar extends StatelessWidget {
       listenable: SessionService.instance,
       builder: (context, _) => Container(
         // The chalk board's bar has 2 px more above its titles, 3 below.
-        height: ThemeService.instance.colors.frame.chalk ? 37 : 32,
+        height: ThemeService.instance.colors.frame.chalk ? 45 : 40,
         decoration: RetroBorder.bar(backgroundColor: RetroColors.panel),
         padding: EdgeInsets.only(
           left: 4 + ThemeService.instance.colors.leftInset,
@@ -176,7 +217,7 @@ class RetroMenuBar extends StatelessWidget {
             _buildMenuHeader(
               context: context,
               label: 'Edit',
-              items: () => const <PopupMenuEntry<String>>[
+              items: () => <PopupMenuEntry<String>>[
                 RetroMenuItem<String>(
                   value: 'undo',
                   label: 'Undo',
@@ -210,24 +251,52 @@ class RetroMenuBar extends StatelessWidget {
                   shortcut: 'Cmd + A',
                 ),
                 RetroMenuItem<String>(
+                  value: 'find',
+                  label: 'Find',
+                  shortcut: ShortcutService.instance.label(AppCommand.find),
+                ),
+                RetroMenuItem<String>(
+                  value: 'find_next',
+                  label: 'Find Next',
+                  shortcut: ShortcutService.instance.label(AppCommand.findNext),
+                ),
+                RetroMenuItem<String>(
+                  value: 'find_previous',
+                  label: 'Find Previous',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.findPrevious,
+                  ),
+                ),
+                RetroMenuItem<String>(
+                  value: 'replace',
+                  label: 'Replace',
+                  shortcut: ShortcutService.instance.label(AppCommand.replace),
+                ),
+                RetroMenuItem<String>(
                   value: 'go_to_line',
                   label: 'Go to Line',
-                  shortcut: 'Cmd + L',
+                  shortcut: ShortcutService.instance.label(AppCommand.goToLine),
                 ),
                 RetroMenuItem<String>(
                   value: 'trigger_completion',
                   label: 'Trigger Completion',
-                  shortcut: 'Ctrl + Shift + Space',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.triggerCompletion,
+                  ),
                 ),
                 RetroMenuItem<String>(
                   value: 'toggle_comment',
                   label: 'Toggle Comment',
-                  shortcut: 'Cmd + /',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.toggleComment,
+                  ),
                 ),
                 RetroMenuItem<String>(
                   value: 'duplicate_line',
                   label: 'Duplicate Line',
-                  shortcut: 'Cmd + Shift + D',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.duplicateLine,
+                  ),
                 ),
               ],
               onSelected: (value) {
@@ -243,6 +312,14 @@ class RetroMenuBar extends StatelessWidget {
                   _pasteText();
                 } else if (value == 'select_all') {
                   _selectAllText();
+                } else if (value == 'find') {
+                  onFind?.call();
+                } else if (value == 'find_next') {
+                  onFindNext?.call();
+                } else if (value == 'find_previous') {
+                  onFindPrevious?.call();
+                } else if (value == 'replace') {
+                  onReplace?.call();
                 } else if (value == 'go_to_line') {
                   onGoToLine?.call();
                 } else if (value == 'trigger_completion') {
@@ -268,15 +345,19 @@ class RetroMenuBar extends StatelessWidget {
                       '(${ThemeService.instance.currentTheme.shortName})',
                 ),
                 const RetroMenuSeparator<String>(),
-                const RetroMenuItem<String>(
+                RetroMenuItem<String>(
                   value: 'toggle_explorer',
                   label: 'Toggle File Explorer',
-                  shortcut: 'Cmd + B',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.toggleExplorer,
+                  ),
                 ),
-                const RetroMenuItem<String>(
+                RetroMenuItem<String>(
                   value: 'toggle_console',
                   label: 'Toggle Console',
-                  shortcut: 'Cmd + J',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.toggleConsole,
+                  ),
                 ),
                 const RetroMenuItem<String>(
                   value: 'toggle_diagnostics',
@@ -295,20 +376,26 @@ class RetroMenuBar extends StatelessWidget {
                   checked: EditorSettingsService.instance.showTuxMonitor,
                 ),
                 const RetroMenuSeparator<String>(),
-                const RetroMenuItem<String>(
+                RetroMenuItem<String>(
                   value: 'font_increase',
                   label: 'Increase Font Size',
-                  shortcut: 'Cmd +',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.fontIncrease,
+                  ),
                 ),
-                const RetroMenuItem<String>(
+                RetroMenuItem<String>(
                   value: 'font_decrease',
                   label: 'Decrease Font Size',
-                  shortcut: 'Cmd -',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.fontDecrease,
+                  ),
                 ),
-                const RetroMenuItem<String>(
+                RetroMenuItem<String>(
                   value: 'font_reset',
                   label: 'Reset Font Size',
-                  shortcut: 'Cmd 0',
+                  shortcut: ShortcutService.instance.label(
+                    AppCommand.fontReset,
+                  ),
                 ),
                 // Pick a size directly: one-click preset buttons plus a field
                 // for any whole size, in one prompt, so the View menu stays
@@ -415,12 +502,21 @@ class RetroMenuBar extends StatelessWidget {
               // Built when the popup opens, so the Animate label and the speed
               // check mark are always live.
               items: () => <PopupMenuEntry<String>>[
-                const RetroMenuItem<String>(
+                RetroMenuItem<String>(
                   value: 'run',
                   label: 'Run',
-                  shortcut: 'F5',
+                  shortcut: ShortcutService.instance.label(AppCommand.run),
                 ),
-                const RetroMenuItem<String>(value: 'stop', label: 'Stop'),
+                RetroMenuItem<String>(
+                  value: 'run_memory',
+                  label: 'Run with Memory Check',
+                  enabled: _memoryCheckAvailable(),
+                ),
+                RetroMenuItem<String>(
+                  value: 'stop',
+                  label: 'Stop',
+                  shortcut: ShortcutService.instance.label(AppCommand.stop),
+                ),
                 if (animator != null) ...[
                   const RetroMenuSeparator<String>(),
                   RetroMenuItem<String>(
@@ -442,21 +538,14 @@ class RetroMenuBar extends StatelessWidget {
                 if (value == 'run') {
                   if (onRun != null) {
                     onRun!();
-                  } else if (dartRunnerService != null && fileService != null) {
-                    await dartRunnerService!.beforeRun?.call();
-                    final path = fileService!.currentFilePath;
-                    final content =
-                        fileService!.activeTab?.content ??
-                        fileService!.fileContent;
-                    if (content.isNotEmpty) {
-                      debugPrint('Run menu clicked, executing code...');
-                      dartRunnerService!.runCode(
-                        path,
-                        content,
-                        preferredLanguage:
-                            fileService!.activeTab?.languageOverride ?? 'Auto',
-                      );
-                    }
+                  } else {
+                    await _runFromMenu(memoryCheck: false);
+                  }
+                } else if (value == 'run_memory') {
+                  if (onRunWithMemoryCheck != null) {
+                    onRunWithMemoryCheck!();
+                  } else {
+                    await _runFromMenu(memoryCheck: true);
                   }
                 } else if (value == 'animate') {
                   _toggleAnimation();
@@ -486,6 +575,10 @@ class RetroMenuBar extends StatelessWidget {
                   value: 'base_converter',
                   label: 'Base Converter...',
                 ),
+                RetroMenuItem<String>(
+                  value: 'customize_shortcuts',
+                  label: 'Customize Shortcuts...',
+                ),
               ],
               onSelected: (value) {
                 if (value == 'run_analysis') {
@@ -495,6 +588,8 @@ class RetroMenuBar extends StatelessWidget {
                   }
                 } else if (value == 'base_converter') {
                   showBaseConverterDialog(context);
+                } else if (value == 'customize_shortcuts') {
+                  showShortcutsDialog(context);
                 }
               },
             ),
@@ -525,12 +620,18 @@ class RetroMenuBar extends StatelessWidget {
                 }
               },
             ),
-            // The mini music player sits at the right end and shrinks rather
-            // than overflow a narrow window.
+            // The mini music player sits at the right end, magnified, and
+            // shrinks rather than overflow a narrow window.
             Expanded(
               child: Align(
                 alignment: Alignment.centerRight,
-                child: FittedBox(fit: BoxFit.scaleDown, child: MiniPlayerBar()),
+                child: SizedBox(
+                  height: miniPlayerHeight() * kMiniPlayerScale,
+                  child: FittedBox(
+                    alignment: Alignment.centerRight,
+                    child: MiniPlayerBar(),
+                  ),
+                ),
               ),
             ),
           ],
@@ -547,36 +648,36 @@ class RetroMenuBar extends StatelessWidget {
   List<PopupMenuEntry<String>> _fileMenuItems() {
     final recents = SessionService.instance.recentFiles;
     return <PopupMenuEntry<String>>[
-      const RetroMenuItem<String>(
+      RetroMenuItem<String>(
         value: 'new',
         label: 'New File',
-        shortcut: 'Cmd + N',
+        shortcut: ShortcutService.instance.label(AppCommand.newFile),
       ),
-      const RetroMenuItem<String>(
+      RetroMenuItem<String>(
         value: 'open',
         label: 'Open File',
-        shortcut: 'Cmd + O',
+        shortcut: ShortcutService.instance.label(AppCommand.openFile),
       ),
-      const RetroMenuItem<String>(
+      RetroMenuItem<String>(
         value: 'open_folder',
         label: 'Open Folder...',
-        shortcut: 'Cmd + Shift + O',
+        shortcut: ShortcutService.instance.label(AppCommand.openFolder),
       ),
       const RetroMenuItem<String>(value: 'close_folder', label: 'Close Folder'),
-      const RetroMenuItem<String>(
+      RetroMenuItem<String>(
         value: 'save',
         label: 'Save',
-        shortcut: 'Cmd + S',
+        shortcut: ShortcutService.instance.label(AppCommand.save),
       ),
-      const RetroMenuItem<String>(
+      RetroMenuItem<String>(
         value: 'save_as',
         label: 'Save As',
-        shortcut: 'Cmd + Shift + S',
+        shortcut: ShortcutService.instance.label(AppCommand.saveAs),
       ),
-      const RetroMenuItem<String>(
+      RetroMenuItem<String>(
         value: 'close_tab',
         label: 'Close Tab',
-        shortcut: 'Cmd + W',
+        shortcut: ShortcutService.instance.label(AppCommand.closeTab),
       ),
       const RetroMenuSeparator<String>(),
       if (recents.isEmpty)
@@ -814,7 +915,7 @@ class RetroMenuBar extends StatelessWidget {
       itemBuilder: (context) {
         return _sizedRows(items());
       },
-      offset: const Offset(0, 22),
+      offset: const Offset(0, 28),
       color: RetroColors.panel,
       elevation: 0,
       shape: const RetroPopupShape(),
@@ -824,23 +925,26 @@ class RetroMenuBar extends StatelessWidget {
         maxWidth: RetroMenuMetrics.maxMenuWidth,
       ),
       child: Padding(
-        // A pencil theme keeps its titles 3px further apart.
         padding: EdgeInsets.symmetric(
-          horizontal: ThemeService.instance.colors.frame.pencilFill ? 9.5 : 8,
+          horizontal: ThemeService.instance.colors.menuTitlePadding,
           vertical: 2,
         ),
         child: Transform.translate(
           offset: RetroTheme.centring(
             ThemeService.instance.colors.chromeFont ??
                 ThemeService.instance.colors.uiFont,
-            _headerFontSize,
+            ThemeService.instance.colors.menuFontSize,
           ),
           child: Text(
             label,
             style: RetroMenuMetrics.textStyle.copyWith(
-              fontSize: _headerFontSize,
+              fontSize: ThemeService.instance.colors.menuFontSize,
               color: RetroColors.text,
               fontFamily: ThemeService.instance.colors.chromeFont,
+              // Quest alone has bold menu titles.
+              fontWeight: ThemeService.instance.currentTheme == ThemeType.quest
+                  ? FontWeight.bold
+                  : null,
             ),
           ),
         ),

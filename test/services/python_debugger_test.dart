@@ -62,6 +62,32 @@ void main() {
       expect(output, contains('[Paused at main.py:4 (breakpoint)]'));
     });
 
+    test(
+      'a condition the driver could not evaluate is reported once',
+      () async {
+        await debugger.startDebugging('/tmp/main.py', content: 'x = 1');
+        final output = capture(debugger.output);
+
+        debugger.handleStdoutLine(
+          '${PythonDebugger.pauseMarker}'
+          '{"file":"/tmp/main.py","line":4,"reason":"breakpoint",'
+          '"condition":"nosuch == 1",'
+          '"condition_error":"NameError: name \'nosuch\' is not defined",'
+          '"vars":[],"stack":[]}',
+        );
+        await flushOutput();
+
+        expect(debugger.state, DebugState.paused);
+        expect(
+          output,
+          contains(
+            '[Python debugger: condition "nosuch == 1" could not be evaluated: '
+            "NameError: name 'nosuch' is not defined]",
+          ),
+        );
+      },
+    );
+
     test('a malformed pause payload is reported rather than thrown', () async {
       await debugger.startDebugging('/tmp/main.py', content: 'x = 1');
       final output = capture(debugger.output);

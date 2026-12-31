@@ -13,6 +13,14 @@ List<String> capture(Stream<String> stream) {
 /// Yields so queued broadcast-stream events are delivered before asserting.
 Future<void> flushOutput() => Future<void>.delayed(Duration.zero);
 
+/// A [CDebugger] whose source is set as a running session would set it.
+class _PrimedCDebugger extends CDebugger {
+  void prime(String source) {
+    sourcePath = source;
+    compiledSource = source;
+  }
+}
+
 /// Unit tests for [CDebugger].
 ///
 /// `FLUTTER_TEST` keeps clang and lldb out of the loop, so the tests drive the
@@ -170,6 +178,26 @@ void main() {
 
       debugger.clearBreakpointsForFile('/tmp/other.c');
       expect(debugger.breakpoints, isEmpty);
+    });
+
+    test('a condition reaches breakpoint set once, with no duplicates', () {
+      final primed = _PrimedCDebugger()..prime('/tmp/main.c');
+      addTearDown(primed.dispose);
+      primed.setBreakpoint('/tmp/main.c', 5);
+      primed.setBreakpointCondition('/tmp/main.c', 5, ' i == 5 ');
+      primed.handleStdoutLine('Breakpoint 3: where = main.c:5');
+
+      final first = primed.resyncCommandsForTesting();
+      expect(first, contains('breakpoint delete 3'));
+      expect(
+        first.where((c) => c.startsWith('breakpoint set')),
+        <String>['breakpoint set --file "main.c" --line 5 --condition "i == 5"'],
+      );
+
+      // A repeat resync finds no ids left to delete and sets the line once.
+      final second = primed.resyncCommandsForTesting();
+      expect(second.where((c) => c.startsWith('breakpoint delete')), isEmpty);
+      expect(second.where((c) => c.startsWith('breakpoint set')), hasLength(1));
     });
   });
 }

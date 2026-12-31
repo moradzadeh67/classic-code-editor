@@ -142,7 +142,10 @@ TextSpan applyWrapBreaks(TextSpan span, List<WrapBreak> breaks) {
     var changed = false;
 
     final own = node.text;
-    if (own != null) {
+    // The highlighter leaves empty spans behind (a mode that ends on `{`). One
+    // right after a break's space would pass for the span ending on that space
+    // and paint the break a second time.
+    if (own != null && own.isNotEmpty) {
       var from = 0;
       while (next < breaks.length) {
         final at = breaks[next].space - offset;

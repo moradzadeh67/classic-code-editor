@@ -175,7 +175,11 @@ class DebugSnapshot {
             stack.add(
               StackFrame(
                 name: entry['name'] as String? ?? '<unknown>',
-                filePath: entry['file'] as String? ?? file,
+                // `path` (full path, C/C++) wins over the bare `file` name.
+                filePath:
+                    entry['path'] as String? ??
+                    entry['file'] as String? ??
+                    file,
                 line: (entry['line'] as num?)?.toInt() ?? 0,
                 column: 0,
               ),

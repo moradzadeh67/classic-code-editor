@@ -4,7 +4,7 @@ import '../../services/theme_service.dart';
 import '../retro/base_converter_dialog.dart';
 
 /// The Base Converter's dashboard gauge, pinned at the end of the bottom tab
-/// row: a square raised bezel with two screws, and a recessed black screen
+/// row: a square raised bezel with two screws, and an evenly framed black screen
 /// with lit green digits (`0xA5`) over unlit ghost digits, labelled `BASE`.
 ///
 /// A click opens [showBaseConverterDialog] (or [onPressed] when given). While
@@ -67,8 +67,12 @@ class _BaseConverterGaugeState extends State<BaseConverterGauge> {
     // the bezel reads as sunk.
     final light = colors.borderLight;
     final dark = colors.borderDark;
-    final topLeft = _pressed ? dark : light;
-    final bottomRight = _pressed ? light : dark;
+    // Chalk has no light side to draw with (it is the board's own color), so
+    // the whole bezel is chalked.
+    final chalk = colors.frame.chalk ? colors.frame.ink : null;
+    final whole = colors.gaugeFrame ?? chalk;
+    final topLeft = whole ?? (_pressed ? dark : light);
+    final bottomRight = whole ?? (_pressed ? light : dark);
     return Container(
       width: _width,
       height: _height,
@@ -123,26 +127,17 @@ class _BaseConverterGaugeState extends State<BaseConverterGauge> {
     );
   }
 
-  /// The recessed screen: a sunken frame, a black glass with a dark inner
-  /// edge, then the label and the digits.
+  /// The screen: black glass in one even frame, then the label and the digits.
   Widget _screen(ThemeColorsData colors) {
+    final frame =
+        colors.gaugeFrame ??
+        (colors.frame.chalk ? colors.frame.ink : colors.borderDark);
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: colors.borderDark, width: 2),
-          left: BorderSide(color: colors.borderDark, width: 2),
-          bottom: BorderSide(color: colors.borderLight, width: 1),
-          right: BorderSide(color: colors.borderLight, width: 1),
-        ),
+        color: colors.gaugeScreen,
+        border: Border.all(color: frame, width: 2),
       ),
       child: Container(
-        decoration: BoxDecoration(
-          color: colors.gaugeScreen,
-          border: Border(
-            top: BorderSide(color: colors.shadow, width: 1),
-            left: BorderSide(color: colors.shadow, width: 1),
-          ),
-        ),
         padding: const EdgeInsets.only(left: 4, right: 3),
         alignment: Alignment.centerLeft,
         child: Column(

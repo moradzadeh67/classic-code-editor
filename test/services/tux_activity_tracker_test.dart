@@ -49,12 +49,12 @@ void main() {
       expect(status.state, TuxState.success);
     });
 
-    test('a failed clang build without diagnostic errors: compile error', () {
+    test('a failed clang build without a parse error: compile error', () {
       runC(result: '\n[Compilation failed with code 1]\n');
       expect(status.state, TuxState.compileError);
     });
 
-    test('Dart exit code 254 without diagnostic errors: compile error', () {
+    test('Dart exit code 254 without a parse error: compile error', () {
       runner.add('[Running Dart...]\n');
       runner.add('\n[Process exited with code: 254]\n');
       expect(status.state, TuxState.compileError);
@@ -89,11 +89,7 @@ void main() {
       expect(status.state, TuxState.runtimeCrash);
     });
 
-    test('Python and ARM64 runs are ignored', () {
-      runner.add('[Running Python 3...]\n');
-      runner.add('\n[Process exited with code: 1]\n');
-      expect(status.state, TuxState.idle);
-
+    test('ARM64 runs are ignored', () {
       runner.add('[Compiling ARM64 assembly with clang...]\n');
       runner.add('\n[Compilation failed with code 1]\n');
       expect(status.state, TuxState.idle);
@@ -114,48 +110,115 @@ void main() {
     });
   });
 
-  group('diagnostics only count on Run', () {
+  group('each language', () {
     setUp(setUpTracker);
     tearDown(tearDownTracker);
 
-    test('errors while typing change nothing', () {
-      tracker.reportDiagnostics(errors: 2, warnings: 3);
-      expect(status.state, TuxState.idle);
-      tracker.reportDiagnostics(errors: 0, warnings: 1);
-      expect(status.state, TuxState.idle);
-      tracker.reportDiagnostics(errors: 0, warnings: 0);
-      expect(status.state, TuxState.idle);
+    TuxState after(List<String> chunks) {
+      chunks.forEach(runner.add);
+      return status.state;
+    }
+
+    String exit(int code) => '\n[Process exited with code: $code]\n';
+
+    test('C: parse errors are syntax errors, the rest compile errors', () {
+      const failed = '\n[Compilation failed with code 1]\n';
+      const banner = '[Compiling C code with clang...]\n';
+      expect(
+        after([banner, "main.c:2:3: error: expected ';'\n", failed]),
+        TuxState.syntaxError,
+      );
+      expect(
+        after([banner, "main.c:2:3: error: undeclared 'x'\n", failed]),
+        TuxState.compileError,
+      );
     });
 
-    test('a failed build with diagnostic errors is a syntax error', () {
-      tracker.reportDiagnostics(errors: 1, warnings: 0);
-      runC(result: '\n[Compilation failed with code 1]\n');
+    test('C: build warnings and UBSan errors are not a success', () {
+      const banner = '[Compiling C code with clang...]\n';
+      const running = '[Running C executable...]\n';
+      expect(
+        after([banner, 'main.c:1:1: warning: odd\n', running, exit(0)]),
+        TuxState.warning,
+      );
+      expect(TuxState.warning.messages, contains(status.message));
+      expect(
+        after([banner, running, 'main.c:3:5: runtime error: x\n', exit(0)]),
+        TuxState.runtimeCrash,
+      );
+      expect(after([banner, running, exit(0)]), TuxState.success);
+    });
+
+    test('Dart: parse errors, and warnings from the Diagnostics panel', () {
+      const banner = '[Running Dart...]\n';
+      expect(
+        after([banner, "m.dart:1:9: Error: Expected ';'.\n", exit(254)]),
+        TuxState.syntaxError,
+      );
+      tracker.reportDiagnostics(warnings: 1);
       expect(status.state, TuxState.syntaxError);
+      expect(after([banner, exit(0)]), TuxState.warning);
     });
 
-    test('Dart 254 with diagnostic errors is a syntax error', () {
-      tracker.reportDiagnostics(errors: 3, warnings: 0);
+    test('Python: syntax errors, crashes and success', () {
+      const banner = '[Running Python 3...]\n';
+      expect(
+        after([banner, 'IndentationError: unexpected indent\n', exit(1)]),
+        TuxState.syntaxError,
+      );
+      expect(
+        after([banner, 'ZeroDivisionError: division\n', exit(1)]),
+        TuxState.runtimeCrash,
+      );
+      expect(after([banner, exit(0)]), TuxState.success);
+    });
+
+    test('a debug session reports like a Run', () {
+      expect(
+        after([
+          '[Compiling with clang...]',
+          '[Debugging C: main.c]',
+          '[C program exited with code 0]',
+        ]),
+        TuxState.success,
+      );
+      expect(
+        after(['[Debugging C: main.c]', '[Paused at main.c:4 (6)]']),
+        TuxState.runtimeCrash,
+      );
+      expect(after(['[C debugging stopped]']), TuxState.idle);
+      expect(
+        after([
+          '[Debugging Python 3: a.py]',
+          'SyntaxError: invalid syntax',
+          '[Python debugging session ended (exit code 1)]',
+        ]),
+        TuxState.syntaxError,
+      );
+      expect(
+        after([
+          '[Debugging Dart: a.dart]',
+          '[Dart debugging session ended (exit code 255)]',
+        ]),
+        TuxState.runtimeCrash,
+      );
+    });
+
+    testWidgets('no idle warning while busy; 60 s after the result', (
+      tester,
+    ) async {
+      tracker.reportBusy(true);
+      await tester.pump(const Duration(minutes: 3));
+      expect(status.state, TuxState.idle);
+
       runner.add('[Running Dart...]\n');
-      runner.add('\n[Process exited with code: 254]\n');
-      expect(status.state, TuxState.syntaxError);
-    });
-
-    test('a later diagnostics update never overrides a run result', () {
-      tracker.reportDiagnostics(errors: 0, warnings: 0);
-      runC(result: '[Running C executable...]\n');
-      runner.add('\n[Process exited with code: 0]\n');
+      runner.add(exit(0));
+      tracker.reportBusy(false);
+      await tester.pump(const Duration(seconds: 59));
       expect(status.state, TuxState.success);
-
-      // The server republishes after Run flushes the document.
-      tracker.reportDiagnostics(errors: 2, warnings: 1);
-      expect(status.state, TuxState.success);
-    });
-
-    test('a program that runs is a success even with stale errors', () {
-      tracker.reportDiagnostics(errors: 1, warnings: 0);
-      runC(result: '[Running C executable...]\n');
-      runner.add('\n[Process exited with code: 0]\n');
-      expect(status.state, TuxState.success);
+      await tester.pump(const Duration(seconds: 1));
+      expect(TuxState.idleTimeoutMessages, contains(status.message));
+      tracker.dispose();
     });
   });
 
@@ -198,8 +261,8 @@ void main() {
       expect(status.state, TuxState.idle);
 
       // A syntax error, too: the user is fixing it.
-      tracker.reportDiagnostics(errors: 1, warnings: 0);
-      runC(result: '\n[Compilation failed with code 1]\n');
+      runC(result: "error: expected ';'\n");
+      runner.add('\n[Compilation failed with code 1]\n');
       expect(status.state, TuxState.syntaxError);
       tracker.reportTyping();
       expect(status.state, TuxState.idle);

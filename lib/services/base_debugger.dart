@@ -35,6 +35,20 @@ abstract class BaseDebugger extends ChangeNotifier {
   /// returned, or null. Only debuggers that can read it fill this in (C/C++).
   ReturnValue? lastReturn;
 
+  /// Index into [callStack] of the frame the Call Stack selected and the
+  /// variables, watches and Bytes show. 0 is the paused top frame, where the
+  /// paused arrow stays. -1 when the variables belong to a frame that is not
+  /// listed (a C/C++ stop inside code without source).
+  int selectedFrameIndex = 0;
+
+  /// Whether [selectFrame] shows another frame's variables at a stop (C/C++).
+  /// Other debuggers only jump the editor to a frame.
+  bool get supportsFrameSelection => false;
+
+  /// Selects frame [index] of the paused program. A no-op unless
+  /// [supportsFrameSelection] is true.
+  void selectFrame(int index) {}
+
   /// Whether [sendProgramInput] can deliver a line to the debugged program
   /// right now. Debuggers without a stdin channel of their own keep `false`.
   bool get acceptsProgramInput => false;
@@ -83,6 +97,13 @@ abstract class BaseDebugger extends ChangeNotifier {
   /// When true the debugger sidebar offers a Registers tab and makes it the
   /// default, and Live Values does not open by itself at session start.
   bool get showsRegisters => false;
+
+  /// Names of the registers whose value differs from the previous stop.
+  Set<String> get changedRegisters => const <String>{};
+
+  /// The words at the top of the stack at a stop, lowest address first. Empty
+  /// for every debugger that does not show registers.
+  List<StackWord> get stackWords => const <StackWord>[];
 
   /// Whether this debugger can evaluate watch expressions at a stop.
   ///
@@ -336,6 +357,51 @@ abstract class BaseDebugger extends ChangeNotifier {
     breakpoints.add(bp);
     notifyListeners();
   }
+
+  /// The condition of the breakpoint at [filePath] and [line], or null when
+  /// there is no breakpoint there or it has no condition.
+  String? breakpointCondition(String filePath, int line) {
+    for (final bp in breakpoints) {
+      if (bp.filePath == filePath && bp.line == line) return bp.condition;
+    }
+    return null;
+  }
+
+  /// Whether this debugger accepts breakpoint conditions (Right click >
+  /// Condition... in the gutter). ARM64 assembly keeps the default false.
+  bool get supportsBreakpointConditions => true;
+
+  /// Sets the condition of the breakpoint at [filePath] and [line].
+  ///
+  /// [condition] is trimmed; an empty value removes the condition. Matching
+  /// breakpoints are replaced by copies in the same list position, each passed
+  /// to [onBreakpointConditionChanged]. Does nothing when no breakpoint matches.
+  void setBreakpointCondition(String filePath, int line, String? condition) {
+    final trimmed = condition?.trim();
+    final value = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    var changed = false;
+    for (var i = 0; i < breakpoints.length; i++) {
+      final bp = breakpoints[i];
+      if (bp.filePath != filePath || bp.line != line) continue;
+      final updated = Breakpoint(
+        filePath: bp.filePath,
+        line: bp.line,
+        verified: bp.verified,
+        condition: value,
+      );
+      breakpoints[i] = updated;
+      onBreakpointConditionChanged(updated);
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// Called after [setBreakpointCondition] replaced [bp] with its new copy.
+  ///
+  /// The default does nothing; concrete debuggers override it to push the
+  /// condition to their engine.
+  @protected
+  void onBreakpointConditionChanged(Breakpoint bp) {}
 
   void removeBreakpoint(String filePath, int line) {
     breakpoints.removeWhere((bp) => bp.filePath == filePath && bp.line == line);

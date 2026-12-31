@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'visualizer_levels.dart';
 
+/// Ties the keys that open and close the playlist window to the window, so a
+/// click on one is not a click outside it.
+const String kPlaylistTapGroup = 'playlist';
+
 /// Where the visualizer box is shown.
 enum VisualizerPlace {
   closed,
@@ -52,6 +56,13 @@ class PlayerViewController extends ChangeNotifier {
   /// Opens the playlist window at the list that is playing.
   void openPlaylist() {
     _playlistOpen = true;
+    _shownList = null;
+    notifyListeners();
+  }
+
+  void closePlaylist() {
+    if (!_playlistOpen) return;
+    _playlistOpen = false;
     _shownList = null;
     notifyListeners();
   }

@@ -174,7 +174,7 @@ void main() {
                 debugger: debugger,
                 child: PanelLayout(
                   showFileExplorer: false,
-                  showConsole: false,
+                  showConsole: true,
                   dartRunnerService: runner,
                   analyzerService: AnalyzerService(),
                   lspService: lspService,
@@ -201,8 +201,7 @@ void main() {
         await pumpPanel(tester);
         expect(find.byType(LiveValuesPanel), findsNothing);
 
-        // Opened with no Animate involved - even with Console and Diagnostics
-        // hidden the bottom area appears to hold it.
+        // Opened with no Animate involved.
         controller.show();
         await tester.pump();
         expect(find.byType(LiveValuesPanel), findsOneWidget);

@@ -93,11 +93,28 @@ class BreakpointsPanel extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
-                                  child: Text(
-                                    '$fileName : line ${bp.line}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: PanelText.body,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '$fileName : line ${bp.line}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: PanelText.body,
+                                      ),
+                                      if (bp.condition != null)
+                                        Tooltip(
+                                          message: 'if ${bp.condition}',
+                                          child: Text(
+                                            'if ${bp.condition}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: PanelText.secondary,
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                                 GestureDetector(
