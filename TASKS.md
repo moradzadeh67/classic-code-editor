@@ -3534,3 +3534,11 @@ T1.6 (the stop snapshot is lost after output without a newline).
   spare takes out of the commit.
 - **Committed (user's request):** squashed with the earlier unpushed commit; not pushed. Spare player
   takes left untracked. Next: push, CI, DMG, release `v2.0.0` (ask first).
+- **Pushed (by the user, 2026-12-31):** `b145e20` is on `origin/main`; several earlier tries failed
+  with HTTP 408 (slow upload). This line is not committed. Next: CI result, DMG, release `v2.0.0` (ask).
+- **DMG built (user's request, 2026-12-31):** `build/distributions/Classic Code Editor-2.0.0+15.dmg`
+  with `.sha256`, from `b145e20`; build, launch smoke test and `hdiutil verify` passed. Not published.
+- **Published (user's request, 2026-12-31):** release `v2.0.0` with the DMG and `.sha256`, full notes in
+  `docs/RELEASE_NOTES_2.0.0.md` (features, uses, removals). CI for `b145e20` passed.
+  README and `docs/RELEASE.md` brought up to date and pushed. **Open:** delete the 11 spare player
+  GIFs (ask); the Console-clearing bug when the visualizer docks.

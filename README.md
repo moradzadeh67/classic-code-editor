@@ -165,7 +165,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
 - **Panel animations:** panels open and close with an effect that matches the theme (CRT, genie,
   zoom, fold, eraser, flicker, scroll)
 - **Window pin:** the pin button on the toolbar keeps the window on top
-- **Retro Panels:** Console, Terminal, Diagnostics, Debugger, Variables, Breakpoints
+- **Retro Panels:** Console, Terminal, Diagnostics, Debugger, Live Values, Breakpoints
 
 ### ℹ️ Help & About
 - **Help menu:** About, Keyboard Shortcuts, and System Info
@@ -302,7 +302,7 @@ file with its status letter and its own `Stage` button, and a commit box whose f
   pops the whole panel open
 - **Breakpoints Panel:** Set, remove, clear all breakpoints (auto-cleaned when
   the surrounding code is edited away)
-- **Variables Panel:** Live variable inspection at the paused frame
+- **Variables:** shown in **Live Values** (above) at the paused frame
 - **Call Stack Panel:** Full call stack visualization
 - **Per-language engines:** Dart drives a real **Dart VM Service** client
   (JSON-RPC over WebSocket — no extra package), Python runs a `sys.settrace`
